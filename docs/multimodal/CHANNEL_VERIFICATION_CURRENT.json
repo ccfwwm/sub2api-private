@@ -1,15 +1,15 @@
 {
-  "version": "v1.3.38",
+  "version": "v1.3.39",
   "status": "recorded",
-  "acceptance_state": "documentation-browser-and-regression-verified; main-application-production-acceptance-pending; prior-real-channel-evidence-historical-only",
+  "acceptance_state": "isolated-regression-tested; production-acceptance-pending; prior-real-channel-evidence-historical-only",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
-  "verified_at": "2026-11-27T17:02:27Z",
+  "verified_at": "2026-11-29T12:24:53Z",
   "new_paid_submissions": 0,
   "requests_attempted": 0,
   "credentials_recorded": false,
-  "environment": "The public documentation rollout was checked in desktop and mobile browsers. Validated onboarding links, the debugger entry and legacy link redirects. Frontend route tests and a production build passed. No paid request was submitted. The release fixture also covers the updated documentation title.",
-  "source_release": "v1.3.36",
-  "reuse_scope": "No gateway routing or database migrations change. Historical real channel results retain their original versions and dates.",
+  "environment": "GitHub Actions run 46260097307 tested source c005e67a06e774a4b9f825db5b06edcfcaa079df with isolated fixtures. Go unit and integration tests, application startup with PostgreSQL and Redis, documentation health and anonymous GHCR pulls passed. Gateway tests covered stream accounting, account failover, media submission and pricing.",
+  "source_release": "v1.3.38",
+  "reuse_scope": "v1.3.38 supplied the historical cases and production observations below, including historical billing amounts. They describe earlier versions. Live provider requests and paid submissions for v1.3.39 both total zero.",
   "prior_cases_source_release": "v1.3.19",
   "reused_for_release": true,
   "cases": [
@@ -227,7 +227,7 @@
       "credentials_recorded": false
     }
   ],
-  "source_release_commit": "4bfa7cdfd427b78aa0a267768914c58868c5fdc9",
+  "source_release_commit": "6dcd2a5578201d191ffb09891c5287019fe56f84",
   "previous_production": {
     "automatic_job": "b7d487f997df49d9a3d6c6bb0f42aca7",
     "manager_job": "9588e292f20f4b8b81cc80db1b8bd9ac",
