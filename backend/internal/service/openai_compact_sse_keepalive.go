@@ -87,16 +87,6 @@ func startOpenAISSEKeepalive(c *gin.Context, interval time.Duration) func() {
 		return func() {}
 	}
 	originalWriter := c.Writer
-	// A second upstream attempt may start its own keepalive. Preserve the
-	// accounting for comments sent while the first attempt was in flight.
-	if _, nested := originalWriter.(*openAICompactKeepaliveWriter); !nested {
-		previous, _ := c.Get(openAICompactSSEKeepaliveKey)
-		if prior, ok := previous.(*openAICompactSSEKeepalive); ok && prior != nil {
-			prior.mu.Lock()
-			recordOpenAIStreamKeepaliveBytes(c, prior.bytes)
-			prior.mu.Unlock()
-		}
-	}
 	k := &openAICompactSSEKeepalive{
 		writer:     originalWriter,
 		accounting: openAICompactSSEKeepaliveAccountingFor(c),
