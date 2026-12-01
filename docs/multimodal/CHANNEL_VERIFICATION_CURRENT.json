@@ -1,5 +1,5 @@
 {
-  "version": "v1.3.41",
+  "version": "v1.3.42",
   "status": "recorded",
   "acceptance_state": "image-studio-sso-isolated-regression-tested; production-acceptance-pending; prior-real-channel-evidence-historical-only",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
@@ -9,7 +9,7 @@
   "credentials_recorded": false,
   "environment": "Image Studio sign-in was exercised with Chromium, isolated PostgreSQL and Redis against both applications. Checked account switching, browser restart, session recovery and independent password sign-in. The media and billing gateway code is inherited from v1.3.40.",
   "source_release": "v1.3.40",
-  "reuse_scope": "v1.3.40 carries the historical channel cases below. v1.3.41 adds the sidebar and sign-in handoff. This release has zero new paid submissions and zero requests to live providers.",
+  "reuse_scope": "v1.3.40 carries the historical channel cases below. v1.3.42 adds the sidebar and sign-in handoff. This release has zero new paid submissions and zero requests to live providers.",
   "prior_cases_source_release": "v1.3.19",
   "reused_for_release": true,
   "cases": [

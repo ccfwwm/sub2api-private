@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -43,7 +42,12 @@ func LoadImageStudioConfig() ImageStudioConfig {
 			Origin string `json:"origin"`
 			Secret string `json:"secret"`
 		}
-		data, err := os.ReadFile(filepath.Join(dataDir, ".image-studio.json"))
+		root, err := os.OpenRoot(dataDir)
+		if err != nil {
+			return ImageStudioConfig{}
+		}
+		defer func() { _ = root.Close() }()
+		data, err := root.ReadFile(".image-studio.json")
 		if err != nil || json.Unmarshal(data, &settings) != nil {
 			return ImageStudioConfig{}
 		}
@@ -59,7 +63,8 @@ func LoadImageStudioConfig() ImageStudioConfig {
 	}
 	host := u.Hostname()
 	loopback := host == "localhost" || host == "127.0.0.1" || host == "::1"
-	if u.Scheme != "https" && !(u.Scheme == "http" && loopback) {
+	supportedScheme := u.Scheme == "https" || (u.Scheme == "http" && loopback)
+	if !supportedScheme {
 		return ImageStudioConfig{}
 	}
 	return ImageStudioConfig{Origin: origin, secret: secret}
