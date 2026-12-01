@@ -424,6 +424,16 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/image-studio',
+    name: 'ImageStudio',
+    component: () => import('@/views/user/ImageStudioLaunchView.vue'),
+    meta: {
+      requiresAuth: false,
+      title: 'Image Studio',
+      titleKey: 'nav.imageStudio',
+    }
+  },
+  {
     path: '/custom/:id',
     name: 'CustomPage',
     component: () => import('@/views/user/CustomPageView.vue'),
