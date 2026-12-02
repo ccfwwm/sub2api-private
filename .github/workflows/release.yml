@@ -291,6 +291,8 @@ jobs:
           cp backend/migrations/260_group_force_openai_ultrafast.sql ./260_group_force_openai_ultrafast.sql
           cp backend/migrations/261_group_usage_rollup_nonblocking_build.sql ./261_group_usage_rollup_nonblocking_build.sql
           cp backend/migrations/262_channel_pricing_ultrafast_multiplier.sql ./262_channel_pricing_ultrafast_multiplier.sql
+          cp backend/migrations/263_media_artifact_delivery.sql .
+          sha256sum 263_media_artifact_delivery.sql >> checksums.txt
           sha256sum 257_add_usage_logs_api_key_cost_index_notx.sql 258_mcp_oauth.sql 259_openai_cache_write_ttl.sql 260_group_force_openai_ultrafast.sql 261_group_usage_rollup_nonblocking_build.sql 262_channel_pricing_ultrafast_multiplier.sql >> checksums.txt
           git rev-parse HEAD > management-source.txt
           python3 deploy/private/package_manager.py --output server-management.tar.gz
@@ -329,4 +331,5 @@ jobs:
             260_group_force_openai_ultrafast.sql
             261_group_usage_rollup_nonblocking_build.sql
             262_channel_pricing_ultrafast_multiplier.sql
+            263_media_artifact_delivery.sql
             docs-image-inspect.json
