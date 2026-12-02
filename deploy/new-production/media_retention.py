@@ -150,7 +150,9 @@ def process(conn, root, task, now, apply, log, totals):
             else:
                 protected.add(name)
         for name in os.listdir(fd):
-            intermediate = bool(INTERMEDIATE.fullmatch(name)) and latest + window <= now
+            # Request, submission and normalization receipts carry audit hashes. Retire
+            # superseded polling snapshots only, preserving the final response.
+            intermediate = bool(re.fullmatch(r'result-\d+', name)) and latest + window <= now
             if name in protected or (name not in expired and not intermediate):
                 continue
             meta = file_meta(fd, name)
@@ -158,6 +160,8 @@ def process(conn, root, task, now, apply, log, totals):
                 continue
             # Also protect files referenced by another artifact (including unusual legacy paths).
             ref = str(Path('data/media') / task / name)
+            if intermediate and conn.execute('SELECT 1 FROM media_tasks WHERE result_path=%s LIMIT 1', (ref,)).fetchone():
+                continue
             if conn.execute("""SELECT 1 FROM media_artifacts WHERE file_path=%s AND
                     (task_id<>%s OR available OR unavailable_reason IS DISTINCT FROM 'expired') LIMIT 1""",
                             (ref, task)).fetchone() and (apply or name not in expired):
