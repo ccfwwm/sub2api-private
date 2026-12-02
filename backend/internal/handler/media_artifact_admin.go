@@ -17,6 +17,37 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func (h *MediaHandler) AdminGetRetention(c *gin.Context) {
+	if !requireMediaAdmin(c) {
+		return
+	}
+	days, err := h.Engine.Store.RetentionDays(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	response.Success(c, gin.H{"retention_days": days})
+}
+
+func (h *MediaHandler) AdminSetRetention(c *gin.Context) {
+	if !requireMediaAdmin(c) {
+		return
+	}
+	var input struct {
+		Days int `json:"retention_days" binding:"required,min=1,max=3650"`
+	}
+	if c.ShouldBindJSON(&input) != nil {
+		response.BadRequest(c, "Retention must be an integer between 1 and 3650 days")
+		return
+	}
+	if err := h.Engine.Store.SetRetentionDays(c.Request.Context(), input.Days); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"retention_days": input.Days})
+}
+
 type adminArtifactTicket struct {
 	Admin      int64  `json:"admin"`
 	Task       string `json:"task"`

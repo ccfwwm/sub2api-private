@@ -12,7 +12,18 @@ import stat
 import subprocess
 
 
-RETENTION = timedelta(hours=168)
+RETENTION_KEY = 'media_artifact_retention_days'
+
+
+def retention_window(conn, lock=False):
+    # The apply path creates the default row before taking per-task share locks.
+    query = 'SELECT value FROM settings WHERE key=%s' + (' FOR SHARE' if lock else '')
+    row = conn.execute(query, (RETENTION_KEY,)).fetchone()
+    days = int(row['value']) if row else 7
+    if not 1 <= days <= 3650:
+        raise ValueError('invalid media retention setting')
+    return timedelta(days=days)
+
 MIGRATION_END = datetime(2026, 11, 17, 16, tzinfo=timezone.utc)
 STATE = Path('/var/lib/codeme-deploy/sub2api')
 LIVE = 'migration-sub-app-production'
@@ -70,7 +81,7 @@ def file_meta(fd, name):
     return result
 
 
-def classify(row, meta, now):
+def classify(row, meta, now, window):
     reason = row['unavailable_reason']
     if reason:
         return row['delivered_at'], reason
@@ -82,7 +93,7 @@ def classify(row, meta, now):
         return row['delivered_at'], 'size_mismatch'
     delivered = row['delivered_at'] or max(row['completed_at'] or row['created_at'],
                                            datetime.fromtimestamp(meta.st_mtime, timezone.utc))
-    return delivered, 'expired' if delivered + RETENTION <= now else None
+    return delivered, 'expired' if delivered + window <= now else None
 
 
 def emit(log, **fields):
@@ -92,6 +103,7 @@ def emit(log, **fields):
 
 def process(conn, root, task, now, apply, log, totals):
     with conn.transaction(), task_directory(root, task) as fd:
+        window = retention_window(conn, lock=apply)
         if apply:
             task_row = conn.execute(f'SELECT id FROM media_tasks t WHERE id=%s AND {TERMINAL} FOR UPDATE',
                                     (task,)).fetchone()
@@ -104,7 +116,7 @@ def process(conn, root, task, now, apply, log, totals):
             if path.parent != Path('data/media') / task or path.name in ('', '.', '..'):
                 raise ValueError('unexpected media reference')
             meta = file_meta(fd, path.name)
-            delivered, reason = classify(row, meta, now)
+            delivered, reason = classify(row, meta, now, window)
             if row['delivered_at'] == delivered and row['unavailable_reason'] == reason:
                 continue
             totals[reason or 'dated'] += 1
@@ -116,6 +128,7 @@ def process(conn, root, task, now, apply, log, totals):
 
     # Status commits before unlink. Another run can finish interrupted removals.
     with conn.transaction(), task_directory(root, task) as fd:
+        window = retention_window(conn, lock=apply)
         if fd is None:
             return
         task_row = conn.execute(f"""SELECT t.completed_at,t.created_at FROM media_tasks t
@@ -129,7 +142,7 @@ def process(conn, root, task, now, apply, log, totals):
         for row in rows:
             name = Path(row['file_path']).name
             meta = file_meta(fd, name)
-            delivered, reason = classify(row, meta, now)
+            delivered, reason = classify(row, meta, now, window)
             if delivered:
                 latest = max(latest, delivered)
             if reason == 'expired' and (not apply or not row['available']):
@@ -137,11 +150,11 @@ def process(conn, root, task, now, apply, log, totals):
             else:
                 protected.add(name)
         for name in os.listdir(fd):
-            intermediate = bool(INTERMEDIATE.fullmatch(name)) and latest + RETENTION <= now
+            intermediate = bool(INTERMEDIATE.fullmatch(name)) and latest + window <= now
             if name in protected or (name not in expired and not intermediate):
                 continue
             meta = file_meta(fd, name)
-            if meta is None or datetime.fromtimestamp(meta.st_mtime, timezone.utc) + RETENTION > now:
+            if meta is None or datetime.fromtimestamp(meta.st_mtime, timezone.utc) + window > now:
                 continue
             # Also protect files referenced by another artifact (including unusual legacy paths).
             ref = str(Path('data/media') / task / name)
@@ -170,6 +183,9 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if not args.apply:
             conn.execute('SET default_transaction_read_only=on')
+        else:
+            conn.execute("INSERT INTO settings(key,value,updated_at) VALUES(%s,'7',now()) ON CONFLICT(key) DO NOTHING", (RETENTION_KEY,))
+        emit(log, retention_days=retention_window(conn).days, as_of=now)
         # Include failed tasks with no artifact to retire their old receipts too.
         tasks = conn.execute(f'SELECT id FROM media_tasks t WHERE {TERMINAL} ORDER BY id').fetchall()
         root = os.open(BASE, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)

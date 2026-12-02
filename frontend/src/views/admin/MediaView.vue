@@ -6,6 +6,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import MediaAccountsManager from '@/components/media/MediaAccountsManager.vue'
 import MediaProtocolManager from '@/components/media/MediaProtocolManager.vue'
 import MediaDiagnostics from '@/components/media/MediaDiagnostics.vue'
+import MediaRetentionSetting from '@/components/media/MediaRetentionSetting.vue'
 import MediaTaskHistory from '@/components/media/MediaTaskHistory.vue'
 const route = useRoute(), router = useRouter(), { locale } = useI18n()
 const tr = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
@@ -35,7 +36,7 @@ function navigate(id: string) { void router.replace({ query: { ...route.query, t
           <MediaAccountsManager v-if="tab === 'accounts'" />
           <MediaProtocolManager v-else-if="tab === 'templates'" />
           <MediaDiagnostics v-else-if="tab === 'diagnostics'" />
-          <MediaTaskHistory v-else admin />
+          <div v-else class="space-y-5"><MediaRetentionSetting /><MediaTaskHistory admin /></div>
         </main>
       </div>
     </div>

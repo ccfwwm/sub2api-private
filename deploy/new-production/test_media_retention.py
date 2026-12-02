@@ -17,15 +17,17 @@ class RetentionTests(unittest.TestCase):
             asset.write_bytes(b'x')
             mtime = (now - timedelta(days=6)).timestamp()
             os.utime(asset, (mtime, mtime))
-            delivered, reason = retention.classify(row, asset.stat(), now)
+            delivered, reason = retention.classify(row, asset.stat(), now, timedelta(days=7))
             self.assertIsNone(reason)
+            self.assertEqual(retention.classify(row, asset.stat(), now, timedelta(days=3))[1], 'expired')
+            self.assertIsNone(retention.classify(row, asset.stat(), now, timedelta(days=14))[1])
             row['delivered_at'] = delivered
-            self.assertEqual(retention.classify(row, asset.stat(), delivered + retention.RETENTION)[1], 'expired')
+            self.assertEqual(retention.classify(row, asset.stat(), delivered + timedelta(days=7), timedelta(days=7))[1], 'expired')
 
     def test_missing_is_not_reclaimable(self):
         row = dict(available=True, delivered_at=None, unavailable_reason=None,
                    created_at=retention.MIGRATION_END-timedelta(days=1))
-        self.assertEqual(retention.classify(row,None,datetime.now(timezone.utc)), (None, 'missing_at_migration'))
+        self.assertEqual(retention.classify(row,None,datetime.now(timezone.utc), timedelta(days=7)), (None, 'missing_at_migration'))
 
     def test_only_known_intermediates(self):
         for name in ('request-5-2101', 'submission-5', 'result-101', 'artifact-normalization-audio1-2'):

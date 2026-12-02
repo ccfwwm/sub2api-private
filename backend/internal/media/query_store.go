@@ -36,7 +36,24 @@ func (s *Store) TaskList(ctx context.Context, userID int64, limit int, cursor ..
 }
 
 // DeliveredAt is assigned only once, even if a worker verifies the same output again.
-const artifactExpirySQL = "delivered_at + interval '168 hours'"
+const retentionDaysKey = "media_artifact_retention_days"
+const retentionDaysSQL = "COALESCE((SELECT value::integer FROM settings WHERE key='" + retentionDaysKey + "'), 7)"
+const artifactExpirySQL = "delivered_at + interval '24 hours' * " + retentionDaysSQL
+
+func (s *Store) RetentionDays(ctx context.Context) (int, error) {
+	var days int
+	err := s.DB.QueryRowContext(ctx, "SELECT "+retentionDaysSQL).Scan(&days)
+	return days, err
+}
+
+func (s *Store) SetRetentionDays(ctx context.Context, days int) error {
+	if days < 1 || days > 3650 {
+		return fail(400, "invalid_retention_days", "Retention must be between 1 and 3650 days")
+	}
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO settings(key,value,updated_at) VALUES($1,$2,now())
+        ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()`, retentionDaysKey, strconv.Itoa(days))
+	return err
+}
 
 func (a *Artifact) setDownloadStatus(id string, now time.Time) {
 	if a.UnavailableReason == "" && a.ExpiresAt != nil && !now.Before(*a.ExpiresAt) {

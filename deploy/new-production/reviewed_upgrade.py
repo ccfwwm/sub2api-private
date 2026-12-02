@@ -17,15 +17,15 @@ SEALED = {
 }
 
 
-RETENTION_RELEASE = 'v1.3.43'
+RETENTION_RELEASES = ('v1.3.43', 'v1.3.44')
 RETENTION_SQL = {'263_media_artifact_delivery.sql': '129a587cc1415eaa10bddebeebb46d80264addf172ea0b18be68bf2e573aaa1f'}
 
 
 def validate(version, before, target, folder):
     if before == target:
         return []
-    inventory = RETENTION_SQL if version == RETENTION_RELEASE else SEALED
-    if version not in (VERSION, RETENTION_RELEASE):
+    inventory = RETENTION_SQL if version in RETENTION_RELEASES else SEALED
+    if version != VERSION and version not in RETENTION_RELEASES:
         raise ValueError('new migrations require an explicitly reviewed release')
     missing = set(target) - set(before)
     if not missing or not missing <= inventory.keys():

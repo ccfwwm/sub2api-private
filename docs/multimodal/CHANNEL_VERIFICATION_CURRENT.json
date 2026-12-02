@@ -1,9 +1,9 @@
 {
-  "version": "v1.3.43",
+  "version": "v1.3.44",
   "status": "recorded",
-  "acceptance_state": "retention handlers tested; rollback image and additive schema rehearsed on a restored production snapshot",
+  "acceptance_state": "Migration 263 and rollback rehearsed on a restored production snapshot for v1.3.43. Configurable retention reconciler tests passed for 3, 7 and 14 days.",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
-  "verified_at": "2026-12-02T07:20:46.791077+00:00",
+  "verified_at": "2026-12-02T07:28:07.865547+00:00",
   "new_paid_submissions": 0,
   "requests_attempted": 0,
   "credentials_recorded": false,
