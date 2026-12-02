@@ -7,7 +7,9 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/redis/go-redis/v9"
 	"log/slog"
 	"sort"
 	"strconv"
@@ -1153,9 +1155,13 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 	preferLowUpstreamRate := useUpstreamTokenCost && s.isOpenAILowUpstreamRatePriorityEnabled(ctx)
 	needsUpstreamCheck := s.needsUpstreamChannelRestrictionCheck(ctx, groupID)
 	var stickyAccountID int64
+	bindingKnown := false
 	if sessionHash != "" && s.cache != nil {
 		if accountID, err := s.getStickySessionAccountID(ctx, groupID, sessionHash); err == nil {
 			stickyAccountID = accountID
+			bindingKnown = true
+		} else if errors.Is(err, redis.Nil) {
+			bindingKnown = true
 		}
 	}
 	if prefix := prefixAffinityInContext(ctx); prefix != nil && stickyAccountID == 0 && sessionHash != "" && cfg.LoadBatchEnabled && s.concurrencyService != nil {
@@ -1404,6 +1410,9 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 			selectionOrder = append(selectionOrder, available...)
 		}
 
+		if bindingKnown && stickyAccountID == 0 && len(excludedIDs) == 0 && !requireCompact {
+			newSessionCanary.prefer(ctx, groupID, requestedModel, sessionHash, selectionOrder, rateOrder)
+		}
 		for _, item := range selectionOrder {
 			fresh := s.resolveFreshSchedulableOpenAIAccount(ctx, item.account, platform, requestedModel, false, requiredCapability)
 			if fresh == nil {

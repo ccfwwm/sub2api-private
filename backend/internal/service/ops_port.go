@@ -298,7 +298,9 @@ type OpsUpsertJobHeartbeatInput struct {
 }
 
 type OpsJobHeartbeat struct {
-	JobName string `json:"job_name"`
+	NextDueAt        *time.Time `json:"next_due_at,omitempty"`
+	scheduleDisabled bool
+	JobName          string `json:"job_name"`
 
 	LastRunAt      *time.Time `json:"last_run_at"`
 	LastSuccessAt  *time.Time `json:"last_success_at"`

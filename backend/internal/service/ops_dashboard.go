@@ -61,10 +61,12 @@ func (s *OpsService) GetDashboardOverview(ctx context.Context, filter *OpsDashbo
 
 	if heartbeats, err := s.opsRepo.ListJobHeartbeats(ctx); err == nil {
 		overview.JobHeartbeats = heartbeats
+		s.setJobDeadlines(ctx, heartbeats)
 	} else {
 		log.Printf("[Ops] ListJobHeartbeats failed: %v", err)
 	}
 
+	overview.LiveMemory = readOpsLiveMemory()
 	overview.HealthScore = computeDashboardHealthScore(time.Now().UTC(), overview)
 
 	return overview, nil

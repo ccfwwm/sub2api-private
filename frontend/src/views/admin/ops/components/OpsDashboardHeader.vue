@@ -49,7 +49,13 @@ interface Emits {
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const tr = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
+const deductionLabels: Record<string, [string, string]> = {
+  errors: ['错误率', 'Errors'], ttft: ['首 Token P99', 'TTFT P99'], storage: ['数据库及 Redis', 'Database and Redis'],
+  cpu: ['CPU', 'CPU'], memory: ['内存', 'Memory'], jobs: ['后台任务', 'Background jobs']
+}
+function formatMiB(n?: number | null) { return n == null ? '—' : (n / 1048576).toFixed(0) + ' MiB' }
 const adminSettingsStore = useAdminSettingsStore()
 
 const realtimeWindow = ref<RealtimeWindow>('1min')
@@ -525,7 +531,7 @@ const diagnosisReport = computed<DiagnosisItem[]>(() => {
     }
 
     const memPct = sm.memory_usage_percent ?? 0
-    if (memPct > 90) {
+    if (memPct > 90 && (!ov.live_memory || (ov.live_memory.psi_full_avg60 ?? 0) >= 1)) {
       report.push({
         type: 'critical',
         message: t('admin.ops.diagnosis.memoryCritical', { usage: memPct.toFixed(1) }),
@@ -810,7 +816,7 @@ const jobsStatus = computed<'ok' | 'warn' | 'unknown'>(() => {
   if (!list.length) return 'unknown'
   for (const hb of list) {
     if (!hb) continue
-    if (hb.last_error_at && (!hb.last_success_at || hb.last_error_at > hb.last_success_at)) return 'warn'
+    if ((hb.next_due_at && Date.parse(hb.next_due_at) < Date.now()) || (hb.last_error_at && (!hb.last_success_at || hb.last_error_at > hb.last_success_at))) return 'warn'
   }
   return 'ok'
 })
@@ -819,7 +825,7 @@ const jobsWarnCount = computed(() => {
   let warn = 0
   for (const hb of jobHeartbeats.value) {
     if (!hb) continue
-    if (hb.last_error_at && (!hb.last_success_at || hb.last_error_at > hb.last_success_at)) warn++
+    if ((hb.next_due_at && Date.parse(hb.next_due_at) < Date.now()) || (hb.last_error_at && (!hb.last_success_at || hb.last_error_at > hb.last_success_at))) warn++
   }
   return warn
 })
@@ -1009,6 +1015,21 @@ function handleToolbarRefresh() {
                   {{ t('admin.ops.diagnosis.title') }}
                 </h4>
 
+                <div v-if="overview.health_deductions" class="mb-3 space-y-1 text-xs">
+                  <p>{{ new Date(overview.start_time).toLocaleString() }} – {{ new Date(overview.end_time).toLocaleString() }}</p>
+                  <p>{{ tr('请求数', 'Requests') }} {{ overview.request_count_total }} · {{ tr('首 Token 样本', 'TTFT samples') }} {{ overview.ttft_sample_count ?? '—' }}</p>
+                  <p v-for="(label, key) in deductionLabels" :key="key" class="flex justify-between">
+                    <span>{{ tr(label[0], label[1]) }}</span><span>−{{ (overview.health_deductions[key] ?? 0).toFixed(2) }}</span>
+                  </p>
+                </div>
+                <div v-if="overview.live_memory" class="mb-3 space-y-1 text-xs">
+                  <p>{{ tr('实时内存', 'Live memory') }} · {{ new Date(overview.live_memory.read_at).toLocaleTimeString() }}</p>
+                  <p>{{ tr('占用 / 限额','Usage / limit') }} {{ formatMiB(overview.live_memory.raw_bytes) }} / {{ formatMiB(overview.live_memory.limit_bytes || null) }}</p>
+                  <p>{{ tr('工作集','Working set') }} {{ formatMiB(overview.live_memory.working_set_bytes) }}</p>
+                  <p>{{ tr('匿名内存 / 文件缓存','Anonymous / file cache') }} {{ formatMiB(overview.live_memory.anon_bytes) }} / {{ formatMiB(overview.live_memory.file_bytes) }}</p>
+                  <p>{{ tr('宿主机可用','Host available') }} {{ formatMiB(overview.live_memory.host_available_bytes) }}</p>
+                  <p>PSI full (60 s) {{ overview.live_memory.psi_full_avg60 ?? '—' }}% · OOM {{ overview.live_memory.oom ?? '—' }} · OOM kills {{ overview.live_memory.oom_kills ?? '—' }}</p>
+                </div>
                 <div class="space-y-3">
                   <div v-for="(item, idx) in diagnosisReport" :key="idx" class="flex gap-3">
                     <div class="mt-0.5 shrink-0">

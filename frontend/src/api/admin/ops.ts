@@ -34,6 +34,20 @@ export interface OpsDashboardOverview {
   group_id?: number | null
 
   health_score?: number
+  health_deductions?: Record<string, number>
+  ttft_sample_count?: number
+  live_memory?: {
+    read_at: string
+    raw_bytes: number
+    limit_bytes: number
+    working_set_bytes: number | null
+    file_bytes: number | null
+    anon_bytes: number | null
+    host_available_bytes: number | null
+    psi_full_avg60: number | null
+    oom: number | null
+    oom_kills: number | null
+  }
 
   system_metrics?: OpsSystemMetricsSnapshot | null
   job_heartbeats?: OpsJobHeartbeat[] | null
@@ -285,6 +299,7 @@ export interface OpsSystemMetricsSnapshot {
 }
 
 export interface OpsJobHeartbeat {
+  next_due_at?: string | null
   job_name: string
   last_run_at?: string | null
   last_success_at?: string | null

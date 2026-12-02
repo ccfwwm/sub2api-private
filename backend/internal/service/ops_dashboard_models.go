@@ -46,7 +46,10 @@ type OpsDashboardOverview struct {
 
 	// HealthScore is a backend-computed overall health score (0-100).
 	// It is derived from the monitored metrics in this overview, plus best-effort system metrics/job heartbeats.
-	HealthScore int `json:"health_score"`
+	HealthScore      int                `json:"health_score"`
+	HealthDeductions map[string]float64 `json:"health_deductions,omitempty"`
+	TTFTSampleCount  int64              `json:"ttft_sample_count"`
+	LiveMemory       *OpsLiveMemory     `json:"live_memory,omitempty"`
 
 	// Latest system-level snapshot (window=1m, global).
 	SystemMetrics *OpsSystemMetricsSnapshot `json:"system_metrics"`

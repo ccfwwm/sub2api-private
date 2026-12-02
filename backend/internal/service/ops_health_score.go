@@ -23,6 +23,7 @@ func computeDashboardHealthScore(now time.Time, overview *OpsDashboardOverview) 
 		return 100
 	}
 
+	overview.HealthDeductions = map[string]float64{}
 	businessHealth := computeBusinessHealth(overview)
 	infraHealth := computeInfraHealth(now, overview)
 
@@ -63,6 +64,10 @@ func computeBusinessHealth(overview *OpsDashboardOverview) float64 {
 	}
 
 	// Weighted combination: 50% error rate + 50% TTFT
+	if d := overview.HealthDeductions; d != nil {
+		d["errors"] = (100 - errorScore) * 0.35
+		d["ttft"] = (100 - ttftScore) * 0.35
+	}
 	return errorScore*0.5 + ttftScore*0.5
 }
 
@@ -80,9 +85,8 @@ func computeInfraHealth(now time.Time, overview *OpsDashboardOverview) float64 {
 	}
 
 	// Compute resources score: CPU + Memory
-	computeScore := 100.0
+	cpuScore, memScore := 100.0, 100.0
 	if overview.SystemMetrics != nil {
-		cpuScore := 100.0
 		if overview.SystemMetrics.CPUUsagePercent != nil {
 			cpuPct := clampFloat64(*overview.SystemMetrics.CPUUsagePercent, 0, 100)
 			if cpuPct > 80 {
@@ -94,9 +98,13 @@ func computeInfraHealth(now time.Time, overview *OpsDashboardOverview) float64 {
 			}
 		}
 
-		memScore := 100.0
-		if overview.SystemMetrics.MemoryUsagePercent != nil {
-			memPct := clampFloat64(*overview.SystemMetrics.MemoryUsagePercent, 0, 100)
+		usage := overview.SystemMetrics.MemoryUsagePercent
+		if m := overview.LiveMemory; m != nil && m.WorkingSetBytes != nil && m.LimitBytes > 0 {
+			pct := 100 * float64(*m.WorkingSetBytes) / float64(m.LimitBytes)
+			usage = &pct
+		}
+		if usage != nil {
+			memPct := clampFloat64(*usage, 0, 100)
 			if memPct > 85 {
 				if memPct <= 100 {
 					memScore = (100 - memPct) / 15 * 100
@@ -106,7 +114,6 @@ func computeInfraHealth(now time.Time, overview *OpsDashboardOverview) float64 {
 			}
 		}
 
-		computeScore = (cpuScore + memScore) / 2
 	}
 
 	// Background jobs score
@@ -114,13 +121,13 @@ func computeInfraHealth(now time.Time, overview *OpsDashboardOverview) float64 {
 	failedJobs := 0
 	totalJobs := 0
 	for _, hb := range overview.JobHeartbeats {
-		if hb == nil {
+		if hb == nil || hb.scheduleDisabled {
 			continue
 		}
 		totalJobs++
 		if hb.LastErrorAt != nil && (hb.LastSuccessAt == nil || hb.LastErrorAt.After(*hb.LastSuccessAt)) {
 			failedJobs++
-		} else if hb.LastSuccessAt != nil && now.Sub(*hb.LastSuccessAt) > 15*time.Minute {
+		} else if hb.LastSuccessAt != nil && hb.overdue(now) {
 			failedJobs++
 		}
 	}
@@ -129,7 +136,13 @@ func computeInfraHealth(now time.Time, overview *OpsDashboardOverview) float64 {
 	}
 
 	// Weighted combination
-	return storageScore*0.4 + computeScore*0.3 + jobScore*0.3
+	if d := overview.HealthDeductions; d != nil {
+		d["storage"] = (100 - storageScore) * 0.12
+		d["cpu"] = (100 - cpuScore) * 0.045
+		d["memory"] = (100 - memScore) * 0.045
+		d["jobs"] = (100 - jobScore) * 0.09
+	}
+	return storageScore*0.4 + (cpuScore+memScore)*0.15 + jobScore*0.3
 }
 
 func clampFloat64(v float64, min float64, max float64) float64 {
