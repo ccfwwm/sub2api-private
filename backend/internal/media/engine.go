@@ -664,22 +664,7 @@ func (e *Engine) collectArtifacts(ctx context.Context, t StoredTask, artifacts [
 		var path, hash string
 		var err error
 		if strings.HasPrefix(artifact.Source, "data:") {
-			var raw []byte
-			raw, artifact.MIME, err = decodeArtifact(artifact.Source)
-			if err == nil && (len(raw) == 0 || len(raw) > 256<<20 || !strings.HasPrefix(artifact.MIME, artifact.Type+"/")) {
-				err = fmt.Errorf("invalid inline artifact")
-			}
-			if err == nil {
-				path, err = e.Blobs.Path(t.ID, artifact.Key)
-			}
-			if err == nil {
-				err = atomicWrite(path, raw)
-				size := int64(len(raw))
-				artifact.Size = &size
-				sum := sha256.Sum256(raw)
-				hash = hex.EncodeToString(sum[:])
-				artifact.Available = true
-			}
+			artifact, path, hash, err = e.Blobs.writeInlineArtifact(ctx, t.ID, artifact, 256<<20)
 		} else {
 			artifact, path, hash, err = e.Blobs.Download(ctx, e.Adapter.Client, t, artifact, account, 512<<20)
 		}
@@ -742,6 +727,11 @@ func (e *Engine) collectArtifacts(ctx context.Context, t StoredTask, artifacts [
 
 func validateArtifact(ctx context.Context, path string, a *Artifact) error {
 	if a.Type == "image" {
+		finish, err := probeSlots.start(ctx, "")
+		if err != nil {
+			return err
+		}
+		defer finish(0)
 		file, err := os.Open(path)
 		if err != nil {
 			return err
@@ -769,6 +759,11 @@ func validateArtifact(ctx context.Context, path string, a *Artifact) error {
 	return nil
 }
 func probeMedia(ctx context.Context, path, kind string) (string, error) {
+	finish, err := probeSlots.start(ctx, "")
+	if err != nil {
+		return "", err
+	}
+	defer finish(0)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-show_entries", "format=duration:stream=codec_type", "-of", "json", path)

@@ -2,8 +2,6 @@ package media
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"net/http"
 	"os"
@@ -35,21 +33,7 @@ func (b *BlobStore) CaptureTestArtifact(ctx context.Context, client *http.Client
 	var path, hash string
 	var err error
 	if len(artifact.Source) > 5 && artifact.Source[:5] == "data:" {
-		var raw []byte
-		raw, artifact.MIME, err = decodeArtifact(artifact.Source)
-		if err == nil && (len(raw) == 0 || len(raw) > 256<<20) {
-			err = fmt.Errorf("invalid inline artifact size")
-		}
-		if err == nil {
-			path, err = b.Path(id, artifact.Key)
-		}
-		if err == nil {
-			err = atomicWrite(path, raw)
-			size := int64(len(raw))
-			artifact.Size = &size
-			sum := sha256.Sum256(raw)
-			hash = hex.EncodeToString(sum[:])
-		}
+		artifact, path, hash, err = b.writeInlineArtifact(ctx, id, artifact, 256<<20)
 	} else {
 		artifact, path, hash, err = b.Download(ctx, client, t, artifact, account, 256<<20)
 	}

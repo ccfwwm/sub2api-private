@@ -1,11 +1,13 @@
 package media
 
 import (
+	"bufio"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -257,6 +259,12 @@ func originURL(account Account, path string) (string, error) {
 	return base.String(), nil
 }
 func (b *BlobStore) Download(ctx context.Context, client *http.Client, t StoredTask, a Artifact, account Account, max int64) (Artifact, string, string, error) {
+	finish, e := transferSlots.start(ctx, t.ID)
+	if e != nil {
+		return a, "", "", e
+	}
+	var transferred int64
+	defer func() { finish(transferred) }()
 	target, e := url.Parse(a.Source)
 	if e != nil {
 		return a, "", "", e
@@ -297,31 +305,89 @@ func (b *BlobStore) Download(ctx context.Context, client *http.Client, t StoredT
 	if resp.StatusCode != 200 {
 		return a, "", "", fmt.Errorf("artifact HTTP %d", resp.StatusCode)
 	}
-	raw, e := io.ReadAll(io.LimitReader(resp.Body, max+1))
-	if e != nil || int64(len(raw)) > max || len(raw) == 0 {
-		return a, "", "", fmt.Errorf("artifact missing or exceeds limit")
+	if max <= 0 || resp.ContentLength > max {
+		return a, "", "", fmt.Errorf("artifact exceeds limit")
+	}
+	reader := bufio.NewReader(io.LimitReader(resp.Body, max+1))
+	head, readErr := reader.Peek(512)
+	if readErr != nil && readErr != io.EOF {
+		return a, "", "", readErr
+	}
+	if len(head) == 0 {
+		return a, "", "", fmt.Errorf("empty artifact")
 	}
 	mime := strings.Split(resp.Header.Get("Content-Type"), ";")[0]
 	if template := t.Snapshot.Capability.Template; template != nil && pcmMIMEConfigured(template.Response.PCMToWAV, resp.Header.Get("Content-Type")) {
 		mime = resp.Header.Get("Content-Type")
 	}
 	if mime == "" || mime == "application/octet-stream" {
-		mime = http.DetectContentType(raw)
+		mime = http.DetectContentType(head)
 	}
 	if !strings.HasPrefix(mime, a.Type+"/") {
 		return a, "", "", fmt.Errorf("unexpected artifact MIME")
 	}
-	path, e := b.Path(t.ID, a.Key)
+	a.MIME = mime
+	a, path, hash, err := b.writeArtifact(ctx, t.ID, a, reader, max, resp.ContentLength)
+	if err == nil {
+		transferred = *a.Size
+	}
+	return a, path, hash, err
+}
+
+// writeArtifact streams validated bytes to a private file in the task directory.
+func (b *BlobStore) writeArtifact(ctx context.Context, id string, a Artifact, reader io.Reader, max, expected int64) (Artifact, string, string, error) {
+	path, e := b.Path(id, a.Key)
 	if e != nil {
 		return a, "", "", e
 	}
-	if e = atomicWrite(path, raw); e != nil {
-		return a, "", "", e
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".media-")
+	if err != nil {
+		return a, "", "", err
 	}
-	size := int64(len(raw))
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	digest := sha256.New()
+	size, err := io.Copy(io.MultiWriter(tmp, digest), reader)
+	if err == nil && (size == 0 || size > max || (expected > 0 && size != expected)) {
+		err = fmt.Errorf("invalid artifact size")
+	}
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err == nil {
+		err = tmp.Sync()
+	}
+	closeErr := tmp.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		return a, "", "", err
+	}
 	a.Size = &size
-	a.MIME = mime
 	a.Available = true
-	sum := sha256.Sum256(raw)
-	return a, path, hex.EncodeToString(sum[:]), nil
+	return a, path, hex.EncodeToString(digest.Sum(nil)), nil
+}
+
+func (b *BlobStore) writeInlineArtifact(ctx context.Context, id string, a Artifact, max int64) (Artifact, string, string, error) {
+	header, encoded, ok := strings.Cut(a.Source, ",")
+	mime, valid := strings.CutSuffix(strings.TrimPrefix(header, "data:"), ";base64")
+	if !ok || !valid || !strings.HasPrefix(mime, a.Type+"/") {
+		return a, "", "", fmt.Errorf("invalid inline artifact")
+	}
+	finish, err := transferSlots.start(ctx, id)
+	if err != nil {
+		return a, "", "", err
+	}
+	a.MIME = mime
+	reader := base64.NewDecoder(base64.StdEncoding, strings.NewReader(encoded))
+	out, path, hash, err := b.writeArtifact(ctx, id, a, io.LimitReader(reader, max+1), max, -1)
+	var size int64
+	if err == nil {
+		size = *out.Size
+	}
+	finish(size)
+	return out, path, hash, err
 }
