@@ -11,6 +11,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"strings"
+	"sync"
 )
 
 func (a *Adapter) submitTemplate(ctx context.Context, cap Capability, req Request, account Account) (UpstreamResult, error) {
@@ -20,10 +21,9 @@ func (a *Adapter) submitTemplate(ctx context.Context, cap Capability, req Reques
 	}
 	var body io.Reader
 	contentType := "application/json"
-	raw, err := json.Marshal(wire.Body)
-	if err != nil {
-		return UpstreamResult{}, err
-	}
+	var raw []byte
+	var err error
+	var pieces multipartBody
 	switch wire.Encoding {
 	case "multipart":
 		buffer := &bytes.Buffer{}
@@ -51,19 +51,18 @@ func (a *Adapter) submitTemplate(ctx context.Context, cap Capability, req Reques
 			header := textproto.MIMEHeader{}
 			header.Set("Content-Disposition", fmt.Sprintf(`form-data; name=%q; filename=%q`, file.Field, file.Name))
 			header.Set("Content-Type", file.MIME)
-			part, e := writer.CreatePart(header)
+			_, e := writer.CreatePart(header)
 			if e != nil {
 				return UpstreamResult{}, e
 			}
-			if _, e = part.Write(file.Data); e != nil {
-				return UpstreamResult{}, e
-			}
+			pieces.addFile(buffer, file.Data)
 		}
 		if err = writer.Close(); err != nil {
 			return UpstreamResult{}, err
 		}
 		contentType = writer.FormDataContentType()
-		raw = buffer.Bytes()
+		pieces.append(buffer.Bytes())
+		body = &pieces
 	case "form":
 		values := url.Values{}
 		for field, value := range wire.Body {
@@ -77,22 +76,39 @@ func (a *Adapter) submitTemplate(ctx context.Context, cap Capability, req Reques
 		}
 		raw = []byte(values.Encode())
 		contentType = "application/x-www-form-urlencoded"
+	default:
+		raw, err = json.Marshal(wire.Body)
+		if err != nil {
+			return UpstreamResult{}, err
+		}
 	}
-	if len(raw) > 256<<20 {
+	size := pieces.size
+	if body == nil {
+		size = int64(len(raw))
+		body = bytes.NewReader(raw)
+	}
+	if size > 256<<20 {
 		return UpstreamResult{}, fail(413, "request_too_large", "Encoded request exceeds transport limit")
 	}
-	if cap.Limits.MaxRequestBytes != nil && int64(len(raw)) > *cap.Limits.MaxRequestBytes {
+	if cap.Limits.MaxRequestBytes != nil && size > *cap.Limits.MaxRequestBytes {
 		return UpstreamResult{}, fail(413, "request_too_large", "Encoded request exceeds configured limit")
 	}
-	body = bytes.NewReader(raw)
 	if observe := account.ObserveSubmission; observe != nil {
-		receipt := NewAdminSubmissionWithFiles(wire.Path, raw, wire.Body, wire.Files, req.MaterialRefs, account.Key)
+		var receipt Submission
+		if wire.Encoding == "multipart" {
+			receipt = adminSubmissionWithHash(wire.Path, pieces.hash(), wire.Body, wire.Files, req.MaterialRefs, account.Key)
+		} else {
+			receipt = NewAdminSubmissionWithFiles(wire.Path, raw, wire.Body, wire.Files, req.MaterialRefs, account.Key)
+		}
 		receipt.Method = wire.Method
 		receipt.Encoding = wire.Encoding
 		if err = observe(receipt); err != nil {
 			return UpstreamResult{}, err
 		}
+		var receiptMu sync.Mutex
 		account.ObserveSubmission = func(update Submission) error {
+			receiptMu.Lock()
+			defer receiptMu.Unlock()
 			receipt.Stage = update.Stage
 			if update.ResponseStatusCode != 0 {
 				receipt.ResponseStatusCode = update.ResponseStatusCode

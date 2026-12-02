@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -21,6 +22,7 @@ type Submission struct {
 	Path                string         `json:"path"`
 	Encoding            string         `json:"encoding,omitempty"`
 	RequestHash         string         `json:"request_hash"`
+	PayloadKey          string         `json:"payload_key,omitempty"`
 	Request             any            `json:"request"`
 	Files               any            `json:"files,omitempty"`
 	References          map[string]int `json:"references"`
@@ -42,13 +44,20 @@ func NewSubmission(path string, raw []byte, body map[string]any, refs map[string
 // receipt for administrator debugging. Public previews continue to use
 // NewSubmission and never expose inline media payloads.
 func NewAdminSubmission(path string, raw []byte, body map[string]any, refs map[string][]any, key string) Submission {
-	receipt := NewSubmission(path, raw, body, refs, key)
-	receipt.Request = SafeAdminReviewValue(body, []string{key}, 0)
-	return receipt
+	return NewAdminSubmissionWithFiles(path, raw, body, nil, refs, key)
 }
 
 func NewAdminSubmissionWithFiles(path string, raw []byte, body map[string]any, files []Upload, refs map[string][]any, key string) Submission {
-	receipt := NewAdminSubmission(path, raw, body, refs, key)
+	sum := sha256.Sum256(raw)
+	return adminSubmissionWithHash(path, hex.EncodeToString(sum[:]), body, files, refs, key)
+}
+
+func adminSubmissionWithHash(path, hash string, body map[string]any, files []Upload, refs map[string][]any, key string) Submission {
+	counts := map[string]int{}
+	for _, kind := range []string{"image", "video", "audio"} {
+		counts[kind] = len(refs[kind])
+	}
+	receipt := Submission{Stage: "prepared", Method: http.MethodPost, Path: path, Encoding: "json", RequestHash: hash, Request: SafeAdminReviewValue(body, []string{key}, 0), References: counts}
 	if len(files) > 0 {
 		receipt.Files = SafeAdminReviewValue(files, []string{key}, 0)
 	}
@@ -163,6 +172,32 @@ func safeReviewValue(value any, secrets []string, depth int, preserveMedia bool)
 	}
 }
 
+type submissionPayload struct {
+	Request any `json:"request"`
+	Files   any `json:"files,omitempty"`
+}
+
+// Transport stage updates reuse the encrypted request from this same attempt.
+// Commit payload bytes first so a published receipt always has its dependency.
+func (b *BlobStore) writeSubmission(id, key string, receipt Submission) error {
+	if len(receipt.RequestHash) == 64 && receipt.Request != nil {
+		payloadKey := key + "-payload-" + receipt.RequestHash
+		path, err := b.Path(id, payloadKey)
+		if err != nil {
+			return err
+		}
+		if _, err = os.Stat(path); os.IsNotExist(err) {
+			_, err = b.WriteJSON(id, payloadKey, submissionPayload{Request: receipt.Request, Files: receipt.Files})
+		}
+		if err != nil {
+			return err
+		}
+		receipt.PayloadKey, receipt.Request, receipt.Files = payloadKey, nil, nil
+	}
+	_, err := b.WriteJSON(id, key, receipt)
+	return err
+}
+
 // Historical tasks have no receipt; never infer outgoing bytes from their input snapshot.
 func (e *Engine) ReadSubmission(id string) *Submission {
 	return e.readSubmission(id, "submission")
@@ -187,6 +222,20 @@ func (e *Engine) readSubmission(id, key string) *Submission {
 	var receipt Submission
 	if e.Blobs.ReadJSON(filepath.Join(e.Blobs.Root, id, key), &receipt) != nil {
 		return nil
+	}
+	if receipt.PayloadKey != "" {
+		if receipt.PayloadKey != key+"-payload-"+receipt.RequestHash || len(receipt.RequestHash) != 64 {
+			return nil
+		}
+		path, err := e.Blobs.Path(id, receipt.PayloadKey)
+		if err != nil {
+			return nil
+		}
+		var payload submissionPayload
+		if e.Blobs.ReadJSON(path, &payload) == nil {
+			receipt.Request, receipt.Files = payload.Request, payload.Files
+		}
+		receipt.PayloadKey = ""
 	}
 	return &receipt
 }

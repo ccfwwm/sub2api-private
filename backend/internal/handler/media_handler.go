@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"database/sql/driver"
@@ -282,19 +281,22 @@ func (h *MediaHandler) identity(c *gin.Context) (media.Identity, error) {
 	}
 	return identity, nil
 }
-func mediaPayload(c *gin.Context, operation string) (map[string]any, []media.Upload, error) {
-	raw, err := io.ReadAll(io.LimitReader(c.Request.Body, (256<<20)+1))
+
+// Large requests are replayed from a private disk file so a mixed group may
+// still fall through to its ordinary gateway after media capability lookup.
+func (h *MediaHandler) mediaPayload(c *gin.Context, operation string, includeFiles bool) (map[string]any, []media.Upload, error) {
+	reader, err := h.mediaBodyReader(c)
 	if err != nil {
 		return nil, nil, err
-	}
-	c.Request.Body = io.NopCloser(bytes.NewReader(raw))
-	if len(raw) > 256<<20 {
-		return nil, nil, &media.Error{Status: 413, Code: "body_too_large", Message: "Request exceeds media limit"}
 	}
 	p := map[string]any{}
 	files := []media.Upload{}
 	mimeType, params, _ := mime.ParseMediaType(c.GetHeader("Content-Type"))
 	if mimeType == "application/x-www-form-urlencoded" {
+		raw, err := io.ReadAll(reader)
+		if err != nil {
+			return nil, nil, err
+		}
 		values, err := url.ParseQuery(string(raw))
 		if err != nil {
 			return nil, nil, err
@@ -309,7 +311,7 @@ func mediaPayload(c *gin.Context, operation string) (map[string]any, []media.Upl
 		return p, files, nil
 	}
 	if mimeType == "multipart/form-data" {
-		reader := multipart.NewReader(bytes.NewReader(raw), params["boundary"])
+		reader := multipart.NewReader(reader, params["boundary"])
 		for {
 			part, err := reader.NextPart()
 			if err == io.EOF {
@@ -317,6 +319,12 @@ func mediaPayload(c *gin.Context, operation string) (map[string]any, []media.Upl
 			}
 			if err != nil {
 				return nil, nil, err
+			}
+			if !includeFiles && part.FileName() != "" {
+				if err := part.Close(); err != nil {
+					return nil, nil, err
+				}
+				continue
 			}
 			data, err := io.ReadAll(part)
 			_ = part.Close()
@@ -333,7 +341,7 @@ func mediaPayload(c *gin.Context, operation string) (map[string]any, []media.Upl
 			}
 		}
 	} else {
-		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder := json.NewDecoder(reader)
 		decoder.UseNumber()
 		if err = decoder.Decode(&p); err != nil {
 			return nil, nil, err
@@ -394,9 +402,14 @@ func (h *MediaHandler) TrySubmit(c *gin.Context, operation string) bool {
 	if h.Engine.Config != nil && key.Group.Platform != service.PlatformImageVideo && key.Group.Platform != service.PlatformComposite {
 		return false
 	}
-	p, files, err := mediaPayload(c, operation)
+	p, files, err := h.mediaPayload(c, operation, true)
 	if err != nil {
 		if key.Group.Platform == service.PlatformImageVideo {
+			var limit *media.Error
+			if errors.As(err, &limit) {
+				mediaError(c, limit)
+				return true
+			}
 			mediaError(c, &media.Error{Status: 400, Code: "invalid_media_request", Message: "Invalid media request body"})
 			return true
 		}

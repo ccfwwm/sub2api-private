@@ -447,6 +447,13 @@ func (e *Engine) Process(ctx context.Context, t StoredTask) error {
 	if t.State == "failed" {
 		return e.settleTask(ctx, t, "failure")
 	}
+	if t.State == "submitting" && t.SubmissionClaim && !t.RecoveryClaim {
+		release, err := reserveSubmission(ctx, t)
+		if err != nil {
+			return err
+		}
+		defer release()
+	}
 	if t.State == "submitting" && t.SubmissionClaim && !t.RecoveryClaim &&
 		t.Snapshot.Routing != nil && e.Routes.Enabled(t.Identity.GroupID) {
 		return e.processRoutedSubmission(ctx, t)
@@ -469,9 +476,11 @@ func (e *Engine) Process(ctx context.Context, t StoredTask) error {
 		}
 	}
 	var result UpstreamResult
+	var previous map[string]any
 	if t.State != "submitting" && t.ResultPath != "" {
 		var object map[string]any
 		if e.Blobs.ReadJSON(t.ResultPath, &object) == nil {
+			previous = object
 			stored := parseResult(object, t.Snapshot.Capability)
 			if stored.Status == "completed" {
 				result = stored
@@ -485,7 +494,7 @@ func (e *Engine) Process(ctx context.Context, t StoredTask) error {
 		if err = e.Blobs.ReadJSON(path, &request); err != nil {
 			return e.deferTask(ctx, t, "Durable request unavailable; inspect storage")
 		}
-		account.ObserveSubmission = func(receipt Submission) error { _, err := e.Blobs.WriteJSON(t.ID, "submission", receipt); return err }
+		account.ObserveSubmission = func(receipt Submission) error { return e.Blobs.writeSubmission(t.ID, "submission", receipt) }
 		result, err = e.Adapter.Submit(ctx, t.Snapshot.Capability, request, account)
 	} else if t.State == "submitting" || (t.State == "unknown" && t.UpstreamID == "") {
 		if t.Snapshot.Capability.Template == nil || t.Snapshot.Capability.Template.Recover == nil {
@@ -516,18 +525,19 @@ func (e *Engine) Process(ctx context.Context, t StoredTask) error {
 	} else {
 		return e.deferTask(ctx, t, "Acceptance requires operator reconciliation")
 	}
-	return e.completeProcessing(ctx, t, account, result, err)
+	return e.completeProcessing(ctx, t, account, result, err, previous)
 }
 
-func (e *Engine) completeProcessing(ctx context.Context, t StoredTask, account Account, result UpstreamResult, err error) error {
+func (e *Engine) completeProcessing(ctx context.Context, t StoredTask, account Account, result UpstreamResult, err error, previous map[string]any) error {
 	if err != nil {
 		return e.deferTask(ctx, t, "Temporary upstream query failure")
 	}
 	path := t.ResultPath
 	if len(result.Response) > 0 {
-		var object any
-		if json.Unmarshal(result.Response, &object) == nil {
-			path, err = e.Blobs.WriteJSON(t.ID, fmt.Sprintf("result-%d", t.Epoch), object)
+		var object map[string]any
+		unchanged := previous != nil && result.Status == "in_progress" && json.Unmarshal(result.Response, &object) == nil && equivalentPoll(t, result, previous, object)
+		if !unchanged && json.Valid(result.Response) {
+			path, err = e.Blobs.WriteJSON(t.ID, fmt.Sprintf("result-%d", t.Epoch), result.Response)
 			if err != nil {
 				return err
 			}
@@ -545,6 +555,11 @@ func (e *Engine) completeProcessing(ctx context.Context, t StoredTask, account A
 	// Completion and its response persist before downloading; a crash resumes here.
 	if err = e.Store.Progress(ctx, t, result, path); err != nil {
 		return err
+	}
+	// Progress has committed the replacement reference. Epoch-private prior
+	// polling files cannot be published by a later worker.
+	if previous != nil && path != t.ResultPath && parseResult(previous, t.Snapshot.Capability).Status == "in_progress" {
+		e.Blobs.removePriorPoll(t)
 	}
 	current, err := e.Store.GetTask(ctx, t.ID)
 	if err != nil {
@@ -655,7 +670,7 @@ func (e *Engine) collectArtifacts(ctx context.Context, t StoredTask, artifacts [
 	if len(artifacts) == 0 {
 		return fmt.Errorf("missing artifacts")
 	}
-	seen := map[string]bool{}
+	seen := map[string]string{}
 	for _, artifact := range artifacts {
 		// A stale worker may finish an HTTP download after losing its lease.
 		// Epoch-specific files keep it from replacing a newer worker's output.
@@ -678,10 +693,12 @@ func (e *Engine) collectArtifacts(ctx context.Context, t StoredTask, artifacts [
 			}
 			continue
 		}
-		if seen[hash] {
+		if prior, ok := seen[hash]; ok {
+			if path != prior {
+				_ = os.Remove(path)
+			}
 			continue
 		}
-		seen[hash] = true
 		if err = validateArtifact(ctx, path, &artifact); err != nil {
 			if t.Snapshot.Sale.SuccessPolicy == "all_outputs" {
 				return err
@@ -693,9 +710,14 @@ func (e *Engine) collectArtifacts(ctx context.Context, t StoredTask, artifacts [
 				return err
 			}
 		}
-		r, err := e.Store.DB.ExecContext(ctx, `INSERT INTO media_artifacts(task_id,key,media_type,mime_type,size_bytes,duration_seconds,content_hash,file_path,available,filename) SELECT $1,$2,$3,$4,$5,$6,$7,$8,true,$10 FROM media_tasks WHERE id=$1 AND lease_epoch=$9 AND settlement_state IN ('held','pending_usage') ON CONFLICT(task_id,content_hash) DO UPDATE SET available=true`, t.ID, publicKey, artifact.Type, artifact.MIME, artifact.Size, artifact.Duration, hash, path, t.Epoch, safeArtifactFilename(artifact.Filename))
-		if err = requireOne(r, err); err != nil {
+		var referenced string
+		err = e.Store.DB.QueryRowContext(ctx, `INSERT INTO media_artifacts(task_id,key,media_type,mime_type,size_bytes,duration_seconds,content_hash,file_path,available,filename) SELECT $1,$2,$3,$4,$5,$6,$7,$8,true,$10 FROM media_tasks WHERE id=$1 AND lease_epoch=$9 AND settlement_state IN ('held','pending_usage') ON CONFLICT(task_id,content_hash) DO UPDATE SET available=media_artifacts.available RETURNING file_path`, t.ID, publicKey, artifact.Type, artifact.MIME, artifact.Size, artifact.Duration, hash, path, t.Epoch, safeArtifactFilename(artifact.Filename)).Scan(&referenced)
+		if err != nil {
 			return err
+		}
+		seen[hash] = referenced
+		if referenced != path {
+			_ = os.Remove(path)
 		}
 	}
 	// Recover the entire durable set, including artifacts persisted before a crash.

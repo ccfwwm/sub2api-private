@@ -152,7 +152,9 @@ def process(conn, root, task, now, apply, log, totals):
         for name in os.listdir(fd):
             # Request, submission and normalization receipts carry audit hashes. Retire
             # superseded polling snapshots only, preserving the final response.
-            intermediate = bool(re.fullmatch(r'result-\d+', name)) and latest + window <= now
+            poll = bool(re.fullmatch(r'result-\d+', name))
+            payload = bool(re.fullmatch(r'submission(?:-\d+)?-payload-[0-9a-f]{64}', name))
+            intermediate = (poll or payload) and latest + window <= now
             if name in protected or (name not in expired and not intermediate):
                 continue
             meta = file_meta(fd, name)

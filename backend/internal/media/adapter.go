@@ -189,6 +189,8 @@ func (a *Adapter) Submit(ctx context.Context, cap Capability, req Request, accou
 		p = native
 	}
 	var body io.Reader
+	var raw []byte
+	var pieces multipartBody
 	contentType := "application/json"
 	if len(req.Uploads) > 0 {
 		buf := &bytes.Buffer{}
@@ -216,33 +218,33 @@ func (a *Adapter) Submit(ctx context.Context, cap Capability, req Request, accou
 			}
 			header.Set("Content-Disposition", fmt.Sprintf(`form-data; name=%q; filename=%q`, field, u.Name))
 			header.Set("Content-Type", u.MIME)
-			part, e := writer.CreatePart(header)
+			_, e := writer.CreatePart(header)
 			if e != nil {
 				return UpstreamResult{}, e
 			}
-			if _, e = part.Write(u.Data); e != nil {
-				return UpstreamResult{}, e
-			}
+			pieces.addFile(buf, u.Data)
 		}
 		if e := writer.Close(); e != nil {
 			return UpstreamResult{}, e
 		}
 		contentType = writer.FormDataContentType()
-		body = buf
+		pieces.append(buf.Bytes())
+		body = &pieces
 	} else {
-		raw, e := json.Marshal(p)
+		var e error
+		raw, e = json.Marshal(p)
 		if e != nil {
 			return UpstreamResult{}, e
 		}
 		body = bytes.NewReader(raw)
 	}
 	if account.ObserveSubmission != nil {
-		raw, readErr := io.ReadAll(body)
-		if readErr != nil {
-			return UpstreamResult{}, readErr
+		var submission Submission
+		if len(req.Uploads) > 0 {
+			submission = adminSubmissionWithHash(path, pieces.hash(), p, req.Uploads, req.MaterialRefs, account.Key)
+		} else {
+			submission = NewAdminSubmissionWithFiles(path, raw, p, req.Uploads, req.MaterialRefs, account.Key)
 		}
-		body = bytes.NewReader(raw)
-		submission := NewAdminSubmissionWithFiles(path, raw, p, req.Uploads, req.MaterialRefs, account.Key)
 		submission.Method = http.MethodPost
 		submission.Encoding = "json"
 		if len(req.Uploads) > 0 {
@@ -334,6 +336,10 @@ func (a *Adapter) call(ctx context.Context, account Account, cap Capability, met
 	req, e := http.NewRequestWithContext(ctx, method, target, body)
 	if e != nil {
 		return UpstreamResult{}, e
+	}
+	if pieces, ok := body.(*multipartBody); ok {
+		req.ContentLength = pieces.size
+		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(pieces.open()), nil }
 	}
 	if cap.Template != nil {
 		applyTemplateAuth(req, cap.Template.Auth, account.Key)

@@ -2,6 +2,7 @@ package media
 
 import (
 	"context"
+	"golang.org/x/sync/semaphore"
 	"log/slog"
 	"os"
 	"strconv"
@@ -40,4 +41,29 @@ func (w workSlots) start(ctx context.Context, task string) (func(int64), error) 
 		slog.InfoContext(ctx, "media_stage_finished", "stage", w.stage, "task_id", task,
 			"wait_ms", started.Sub(queued).Milliseconds(), "duration_ms", time.Since(started).Milliseconds(), "bytes", bytes)
 	}, nil
+}
+
+// The encrypted snapshot includes the frozen JSON, uploads and prepared body.
+// Weight by its actual size before decoding. Small submissions stay independent.
+const submissionBudgetBytes int64 = 512 << 20
+
+var submissionBytes = semaphore.NewWeighted(submissionBudgetBytes)
+var largeSubmissions = newWorkSlots("large_submission", "SUB2API_MEDIA_LARGE_SUBMISSIONS", 2)
+
+func reserveSubmission(ctx context.Context, t StoredTask) (func(), error) {
+	path := stringValue(t.Snapshot.Request.Parameters["request_blob"])
+	info, err := os.Stat(path)
+	if err != nil || info.Size() < 1<<20 {
+		return func() {}, nil
+	}
+	done, err := largeSubmissions.start(ctx, t.ID)
+	if err != nil {
+		return nil, err
+	}
+	weight := min(info.Size(), submissionBudgetBytes)
+	if err = submissionBytes.Acquire(ctx, weight); err != nil {
+		done(0)
+		return nil, err
+	}
+	return func() { submissionBytes.Release(weight); done(info.Size()) }, nil
 }

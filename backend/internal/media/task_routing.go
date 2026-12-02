@@ -364,8 +364,7 @@ func (e *Engine) processRoutedSubmission(ctx context.Context, task StoredTask) e
 		} else {
 			submission = receipt
 		}
-		_, writeErr := e.Blobs.WriteJSON(task.ID, receiptKey, submission)
-		return writeErr
+		return e.Blobs.writeSubmission(task.ID, receiptKey, submission)
 	}
 	result, err := e.Adapter.Submit(ctx, task.Snapshot.Capability, request, account)
 	canSwitch := err == nil && result.Rejected && result.Failover != "" && !result.Accepted && result.ID == "" && !result.PartialOutput && len(result.Artifacts) == 0
@@ -396,7 +395,7 @@ func (e *Engine) processRoutedSubmission(ctx context.Context, task StoredTask) e
 		slog.InfoContext(ctx, "media_submission_failover_accepted", "task_id", task.ID, "group_id", task.Identity.GroupID,
 			"account_id", task.AccountID, "attempts", len(routing.Attempts))
 	}
-	return e.completeProcessing(ctx, task, account, result, err)
+	return e.completeProcessing(ctx, task, account, result, err, nil)
 }
 
 // A failed job is eligible for replay only when the provider explicitly
@@ -481,7 +480,7 @@ func (e *Engine) alternateOrFinish(ctx context.Context, task StoredTask, current
 	if changed || err != nil {
 		return err
 	}
-	return e.completeProcessing(ctx, task, Account{}, result, nil)
+	return e.completeProcessing(ctx, task, Account{}, result, nil, nil)
 }
 
 func (e *Engine) switchSubmissionRoute(ctx context.Context, task StoredTask, current SubmissionRoute, request Request, result *UpstreamResult) (bool, error) {

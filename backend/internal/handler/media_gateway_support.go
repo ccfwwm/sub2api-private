@@ -39,7 +39,7 @@ func (h *MediaHandler) MarkBillingDelegate(c *gin.Context) {
 	if operation == "" {
 		return
 	}
-	p, _, err := mediaPayload(c, operation)
+	p, _, err := h.mediaPayload(c, operation, false)
 	if err != nil {
 		return
 	}
