@@ -17,20 +17,25 @@ SEALED = {
 }
 
 
+RETENTION_RELEASE = 'v1.3.43'
+RETENTION_SQL = {'263_media_artifact_delivery.sql': '129a587cc1415eaa10bddebeebb46d80264addf172ea0b18be68bf2e573aaa1f'}
+
+
 def validate(version, before, target, folder):
     if before == target:
         return []
-    if version != VERSION:
+    inventory = RETENTION_SQL if version == RETENTION_RELEASE else SEALED
+    if version not in (VERSION, RETENTION_RELEASE):
         raise ValueError('new migrations require an explicitly reviewed release')
     missing = set(target) - set(before)
-    if not missing or not missing <= SEALED.keys():
+    if not missing or not missing <= inventory.keys():
         raise ValueError('outside sealed migration inventory')
     if any(target.get(k) != v for k, v in before.items()):
         raise ValueError('historical migrations changed or disappeared')
-    if any(target.get(k) != v for k, v in SEALED.items()):
+    if any(target.get(k) != v for k, v in inventory.items()):
         raise ValueError('release differs from sealed migration checksums')
     files = []
-    for name, digest in SEALED.items():
+    for name, digest in inventory.items():
         sql = (folder / name).read_text(encoding='utf8').replace('\r\n', '\n').strip()
         if hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('sealed SQL source checksum mismatch')
@@ -44,7 +49,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if name not in SEALED or SEALED[name] != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | RETENTION_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):

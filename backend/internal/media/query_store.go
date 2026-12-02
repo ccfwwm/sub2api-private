@@ -34,8 +34,22 @@ func (s *Store) TaskList(ctx context.Context, userID int64, limit int, cursor ..
 	}
 	return list, rows.Err()
 }
+
+// DeliveredAt is assigned only once, even if a worker verifies the same output again.
+const artifactExpirySQL = "delivered_at + interval '168 hours'"
+
+func (a *Artifact) setDownloadStatus(id string, now time.Time) {
+	if a.UnavailableReason == "" && a.ExpiresAt != nil && !now.Before(*a.ExpiresAt) {
+		a.UnavailableReason = "expired"
+	}
+	if a.UnavailableReason != "" {
+		a.Available = false
+	}
+	a.ContentURL = fmt.Sprintf("/v1/tasks/%s/artifacts/%s/content", id, a.Key)
+}
+
 func (s *Store) Artifacts(ctx context.Context, id string) ([]Artifact, error) {
-	rows, e := s.DB.QueryContext(ctx, `SELECT key,media_type,mime_type,size_bytes,duration_seconds::text,available,filename FROM media_artifacts WHERE task_id=$1 ORDER BY key`, id)
+	rows, e := s.DB.QueryContext(ctx, `SELECT key,media_type,mime_type,size_bytes,duration_seconds::text,available,filename,`+artifactExpirySQL+`,coalesce(unavailable_reason,'') FROM media_artifacts WHERE task_id=$1 ORDER BY key`, id)
 	if e != nil {
 		return nil, e
 	}
@@ -43,10 +57,10 @@ func (s *Store) Artifacts(ctx context.Context, id string) ([]Artifact, error) {
 	list := []Artifact{}
 	for rows.Next() {
 		var a Artifact
-		if e = rows.Scan(&a.Key, &a.Type, &a.MIME, &a.Size, &a.Duration, &a.Available, &a.Filename); e != nil {
+		if e = rows.Scan(&a.Key, &a.Type, &a.MIME, &a.Size, &a.Duration, &a.Available, &a.Filename, &a.ExpiresAt, &a.UnavailableReason); e != nil {
 			return nil, e
 		}
-		a.ContentURL = fmt.Sprintf("/v1/tasks/%s/artifacts/%s/content", id, a.Key)
+		a.setDownloadStatus(id, time.Now())
 		list = append(list, a)
 	}
 	return list, rows.Err()
@@ -60,7 +74,7 @@ func (s *Store) ArtifactFilename(ctx context.Context, id, key string) string {
 func (s *Store) ArtifactFile(ctx context.Context, id, key string) (*os.File, string, string, error) {
 	var path, mime, hash string
 	var available bool
-	query := `SELECT file_path,mime_type,content_hash,available FROM media_artifacts WHERE task_id=$1`
+	query := `SELECT file_path,mime_type,content_hash,(available AND unavailable_reason IS NULL AND (delivered_at IS NULL OR ` + artifactExpirySQL + ` > now())) FROM media_artifacts WHERE task_id=$1`
 	args := []any{id}
 	if key != "" {
 		query += ` AND key=$2`
@@ -68,7 +82,10 @@ func (s *Store) ArtifactFile(ctx context.Context, id, key string) (*os.File, str
 	}
 	query += ` ORDER BY key LIMIT 1`
 	if e := s.DB.QueryRowContext(ctx, query, args...).Scan(&path, &mime, &hash, &available); e != nil {
-		return nil, "", "", fail(404, "artifact_not_found", "Artifact does not exist")
+		if e == sql.ErrNoRows {
+			return nil, "", "", fail(404, "artifact_not_found", "Artifact does not exist")
+		}
+		return nil, "", "", e
 	}
 	if !available {
 		return nil, "", "", fail(410, "artifact_gone", "Artifact is no longer available")

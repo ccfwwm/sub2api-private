@@ -53,7 +53,7 @@ func TestUserArtifactTicketAuthorizationAndRange(t *testing.T) {
 			if tc.status != 403 {
 				path := filepath.Join(t.TempDir(), "artifact")
 				require.NoError(t, os.WriteFile(path, []byte("0123456789"), 0600))
-				mock.ExpectQuery("SELECT file_path,mime_type,content_hash,available FROM media_artifacts").WithArgs("mt_user", "video1").WillReturnRows(sqlmock.NewRows([]string{"file_path", "mime_type", "content_hash", "available"}).AddRow(path, "video/mp4", "hash", true))
+				mock.ExpectQuery("SELECT file_path,mime_type,content_hash,").WithArgs("mt_user", "video1").WillReturnRows(sqlmock.NewRows([]string{"file_path", "mime_type", "content_hash", "available"}).AddRow(path, "video/mp4", "hash", true))
 			}
 			raw, _ := json.Marshal(userArtifactTicket{Audience: tc.audience, User: 7, Task: "mt_user", Key: "video1", Expires: tc.expires, Credential: credential})
 			sealed, err := blobs.SealAccess(raw)

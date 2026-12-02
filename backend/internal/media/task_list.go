@@ -142,18 +142,18 @@ func (s *Store) TaskRecords(ctx context.Context, tasks []StoredTask, admin bool)
 	if err != nil {
 		return nil, err
 	}
-	rows, err = s.DB.QueryContext(ctx, `SELECT task_id,key,media_type,mime_type,size_bytes,duration_seconds::text,available FROM media_artifacts WHERE task_id=ANY($1) ORDER BY task_id,key`, pq.Array(ids))
+	rows, err = s.DB.QueryContext(ctx, `SELECT task_id,key,media_type,mime_type,size_bytes,duration_seconds::text,available,`+artifactExpirySQL+`,coalesce(unavailable_reason,'') FROM media_artifacts WHERE task_id=ANY($1) ORDER BY task_id,key`, pq.Array(ids))
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var id string
 		var a Artifact
-		if err = rows.Scan(&id, &a.Key, &a.Type, &a.MIME, &a.Size, &a.Duration, &a.Available); err != nil {
+		if err = rows.Scan(&id, &a.Key, &a.Type, &a.MIME, &a.Size, &a.Duration, &a.Available, &a.ExpiresAt, &a.UnavailableReason); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
-		a.ContentURL = fmt.Sprintf("/v1/tasks/%s/artifacts/%s/content", id, a.Key)
+		a.setDownloadStatus(id, time.Now())
 		r := &result[index[id]]
 		r.Task.Artifacts = append(r.Task.Artifacts, a)
 	}

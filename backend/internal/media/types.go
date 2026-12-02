@@ -213,14 +213,16 @@ type Task struct {
 	Diagnostic      string              `json:"diagnostic,omitempty"`
 }
 type Artifact struct {
-	Filename   string  `json:"filename,omitempty"`
-	Key        string  `json:"key"`
-	Type       string  `json:"type"`
-	MIME       string  `json:"mime_type"`
-	Size       *int64  `json:"size_bytes"`
-	Duration   *string `json:"duration_seconds"`
-	ContentURL string  `json:"content_url"`
-	Available  bool    `json:"available"`
+	Filename          string     `json:"filename,omitempty"`
+	Key               string     `json:"key"`
+	Type              string     `json:"type"`
+	MIME              string     `json:"mime_type"`
+	Size              *int64     `json:"size_bytes"`
+	Duration          *string    `json:"duration_seconds"`
+	ContentURL        string     `json:"content_url"`
+	Available         bool       `json:"available"`
+	ExpiresAt         *time.Time `json:"expires_at,omitempty"`
+	UnavailableReason string     `json:"unavailable_reason,omitempty"`
 	// Upstream locations are internal only, never rendered in the task response.
 	Source string `json:"-"`
 }

@@ -83,7 +83,7 @@ func TestArtifactRangeHeadAndGone(t *testing.T) {
 			defer func() { _ = db.Close() }()
 			path := filepath.Join(t.TempDir(), "movie.mp4")
 			require.NoError(t, os.WriteFile(path, []byte("0123456789"), 0600))
-			mock.ExpectQuery(`SELECT file_path,mime_type,content_hash,available FROM media_artifacts`).WithArgs("task-a", "video").WillReturnRows(sqlmock.NewRows([]string{"file_path", "mime_type", "content_hash", "available"}).AddRow(path, "video/mp4", "fixture-hash", true))
+			mock.ExpectQuery(`SELECT file_path,mime_type,content_hash,`).WithArgs("task-a", "video").WillReturnRows(sqlmock.NewRows([]string{"file_path", "mime_type", "content_hash", "available"}).AddRow(path, "video/mp4", "fixture-hash", true))
 			h := &MediaHandler{Engine: &media.Engine{Store: &media.Store{DB: db}}}
 			w := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(w)

@@ -1,0 +1,186 @@
+"""Reconcile delivered media on the migrated host. Default to a read-only inventory."""
+import argparse
+from collections import Counter
+import contextlib
+from datetime import datetime, timedelta, timezone
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+
+
+RETENTION = timedelta(hours=168)
+MIGRATION_END = datetime(2026, 11, 17, 16, tzinfo=timezone.utc)
+STATE = Path('/var/lib/codeme-deploy/sub2api')
+LIVE = 'migration-sub-app-production'
+DB = 'migration-sub-postgres'
+BASE = Path('/srv/migration-20261117/sub2api/data/media')
+TERMINAL = """t.state IN ('completed','failed') AND t.settlement_state IN ('settled','released')
+ AND (t.lease_until IS NULL OR t.lease_until <= now())"""
+FIELDS = """a.task_id,a.key,a.file_path,a.available,a.size_bytes,a.delivered_at,a.unavailable_reason,
+ t.created_at,t.completed_at"""
+INVENTORY = f"SELECT {FIELDS} FROM media_artifacts a JOIN media_tasks t ON t.id=a.task_id WHERE {TERMINAL}"
+INTERMEDIATE = re.compile(r'(?:request(?:-[\w-]+)?|submission(?:-[\w-]+)?|result-\d+|artifact-normalization-[\w-]+)\Z')
+
+
+def connection():
+    import psycopg
+    from psycopg.rows import dict_row
+
+    info = json.loads(subprocess.check_output(['docker', 'inspect', LIVE, DB]))
+    app, db = info
+    env = dict(s.split('=', 1) for s in app['Config']['Env'] if '=' in s)
+    shared = app['NetworkSettings']['Networks'].keys() & db['NetworkSettings']['Networks'].keys()
+    host = next(db['NetworkSettings']['Networks'][n]['IPAddress'] for n in sorted(shared))
+    mounts = [m['Source'] for m in app['Mounts'] if m['Destination'] == '/app/data']
+    if mounts != [str(BASE.parent)] or app['Config']['WorkingDir'] != '/app':
+        raise RuntimeError('media mount or working directory changed')
+    return psycopg.connect(host=host, user=env['DATABASE_USER'], password=env['DATABASE_PASSWORD'],
+                          dbname=env['DATABASE_DBNAME'], autocommit=True, row_factory=dict_row,
+                          options='-c statement_timeout=12000 -c lock_timeout=1500')
+
+
+@contextlib.contextmanager
+def task_directory(root, task):
+    if not re.fullmatch(r'mt_[A-Za-z0-9_-]+', task):
+        raise ValueError('invalid task directory')
+    try:
+        fd = os.open(task, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+    except FileNotFoundError:
+        yield None
+        return
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def file_meta(fd, name):
+    if fd is None:
+        return None
+    try:
+        result = os.stat(name, dir_fd=fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(result.st_mode) or result.st_nlink != 1:
+        raise ValueError('unexpected link or file type')
+    return result
+
+
+def classify(row, meta, now):
+    reason = row['unavailable_reason']
+    if reason:
+        return row['delivered_at'], reason
+    if not row['available']:
+        return row['delivered_at'], None
+    if meta is None:
+        return row['delivered_at'], 'missing_at_migration' if row['created_at'] < MIGRATION_END else 'missing'
+    if row['size_bytes'] is not None and meta.st_size != row['size_bytes']:
+        return row['delivered_at'], 'size_mismatch'
+    delivered = row['delivered_at'] or max(row['completed_at'] or row['created_at'],
+                                           datetime.fromtimestamp(meta.st_mtime, timezone.utc))
+    return delivered, 'expired' if delivered + RETENTION <= now else None
+
+
+def emit(log, **fields):
+    log.write(json.dumps(fields, default=str) + '\n')
+    log.flush()
+
+
+def process(conn, root, task, now, apply, log, totals):
+    with conn.transaction(), task_directory(root, task) as fd:
+        if apply:
+            task_row = conn.execute(f'SELECT id FROM media_tasks t WHERE id=%s AND {TERMINAL} FOR UPDATE',
+                                    (task,)).fetchone()
+            if not task_row:
+                return
+        rows = conn.execute(INVENTORY + ' AND t.id=%s ORDER BY a.key' +
+                            (' FOR UPDATE OF a' if apply else ''), (task,)).fetchall()
+        for row in rows:
+            path = Path(row['file_path'])
+            if path.parent != Path('data/media') / task or path.name in ('', '.', '..'):
+                raise ValueError('unexpected media reference')
+            meta = file_meta(fd, path.name)
+            delivered, reason = classify(row, meta, now)
+            if row['delivered_at'] == delivered and row['unavailable_reason'] == reason:
+                continue
+            totals[reason or 'dated'] += 1
+            emit(log, task=task, key=row['key'], action=reason or 'dated', size=meta.st_size if meta else 0)
+            if apply:
+                conn.execute("""UPDATE media_artifacts SET delivered_at=%s,unavailable_reason=%s,
+                    available=CASE WHEN %s::text IS NULL THEN available ELSE false END WHERE task_id=%s AND key=%s""",
+                             (delivered, reason, reason, task, row['key']))
+
+    # Status commits before unlink. Another run can finish interrupted removals.
+    with conn.transaction(), task_directory(root, task) as fd:
+        if fd is None:
+            return
+        task_row = conn.execute(f"""SELECT t.completed_at,t.created_at FROM media_tasks t
+            WHERE id=%s AND {TERMINAL}""" + (' FOR UPDATE' if apply else ''), (task,)).fetchone()
+        if not task_row:
+            return
+        rows = conn.execute(INVENTORY + ' AND t.id=%s', (task,)).fetchall()
+        latest = task_row['completed_at'] or task_row['created_at']
+        protected = set()
+        expired = set()
+        for row in rows:
+            name = Path(row['file_path']).name
+            meta = file_meta(fd, name)
+            delivered, reason = classify(row, meta, now)
+            if delivered:
+                latest = max(latest, delivered)
+            if reason == 'expired' and (not apply or not row['available']):
+                expired.add(name)
+            else:
+                protected.add(name)
+        for name in os.listdir(fd):
+            intermediate = bool(INTERMEDIATE.fullmatch(name)) and latest + RETENTION <= now
+            if name in protected or (name not in expired and not intermediate):
+                continue
+            meta = file_meta(fd, name)
+            if meta is None or datetime.fromtimestamp(meta.st_mtime, timezone.utc) + RETENTION > now:
+                continue
+            # Also protect files referenced by another artifact (including unusual legacy paths).
+            ref = str(Path('data/media') / task / name)
+            if conn.execute("""SELECT 1 FROM media_artifacts WHERE file_path=%s AND
+                    (task_id<>%s OR available OR unavailable_reason IS DISTINCT FROM 'expired') LIMIT 1""",
+                            (ref, task)).fetchone() and (apply or name not in expired):
+                continue
+            role = 'intermediate' if name not in expired else 'artifact'
+            if apply:
+                os.unlink(name, dir_fd=fd)
+            totals[role + '_files'] += 1
+            totals[role + '_bytes'] += meta.st_size
+            totals['allocated_bytes'] += meta.st_blocks * 512
+            emit(log, task=task, file=name, role=role, size=meta.st_size, applied=apply)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--report', required=True, type=Path)
+    args = parser.parse_args()
+    os.umask(0o077)
+    totals = Counter()
+    now = datetime.now(timezone.utc)
+    with (STATE / 'operations.lock').open('r+') as lock, connection() as conn, args.report.open('x') as log:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if not args.apply:
+            conn.execute('SET default_transaction_read_only=on')
+        # Include failed tasks with no artifact to retire their old receipts too.
+        tasks = conn.execute(f'SELECT id FROM media_tasks t WHERE {TERMINAL} ORDER BY id').fetchall()
+        root = os.open(BASE, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            for row in tasks:
+                process(conn, root, row['id'], now, args.apply, log, totals)
+        finally:
+            os.close(root)
+        emit(log, summary=dict(totals), applied=args.apply, as_of=now)
+    print(json.dumps(dict(totals), sort_keys=True))
+
+
+if __name__ == '__main__':
+    main()

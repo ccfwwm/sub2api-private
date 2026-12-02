@@ -132,7 +132,11 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
       <template #cell-margin="{ row }">{{ money(row.margin_amount) }}</template>
       <template #cell-duration="{ row }">{{ elapsed(row) }}</template>
       <template #cell-created_at="{ row }"><span class="whitespace-nowrap text-xs">{{ new Date(row.task.created_at * 1000).toLocaleString() }}</span></template>
-      <template #cell-actions="{ row }"><button class="text-sm text-primary-600 hover:underline dark:text-primary-400" @click="selected = row">{{ tr('详情','Details') }}</button></template>
+      <template #cell-actions="{ row }"><div v-for="artifact in row.task.data" :key="artifact.key" class="text-xs text-gray-500">
+        <span v-if="artifact.unavailable_reason === 'missing_at_migration'">{{ tr('历史文件未迁移','File unavailable after migration') }}</span>
+        <span v-else-if="artifact.unavailable_reason === 'expired'">{{ tr('已到期','Expired') }}</span>
+        <span v-else-if="artifact.expires_at">{{ tr('下载截止','Download until') }} {{ new Date(artifact.expires_at).toLocaleString() }}</span>
+      </div><button class="text-sm text-primary-600 hover:underline dark:text-primary-400" @click="selected = row">{{ tr('详情','Details') }}</button></template>
     </DataTable>
     <Pagination v-if="total > 0" :page="page" :total="total" :page-size="pageSize" show-jump @update:page="page = $event; refresh()" @update:page-size="pageSize = $event; apply()" />
     <MediaTaskDetail :record="selected" :admin="admin" @close="selected = null" @updated="refresh" />

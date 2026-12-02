@@ -44,7 +44,7 @@ func TestTaskRecordsBatchingAndUserPrivacy(t *testing.T) {
 				names = sqlmock.NewRows([]string{"id", "key", "group", "user", "email", "account", "name"}).AddRow("a", "my key", "media", 42, "owner@test", 7, "supplier").AddRow("b", "my key", "media", 42, "owner@test", 7, "supplier")
 			}
 			mock.ExpectQuery(`SELECT t.id,.*WHERE t.id=ANY`).WillReturnRows(names)
-			mock.ExpectQuery(`SELECT task_id,key,media_type.*FROM media_artifacts`).WillReturnRows(sqlmock.NewRows([]string{"task", "key", "type", "mime", "size", "duration", "available"}).AddRow("a", "0", "video", "video/mp4", 123, "8", true))
+			mock.ExpectQuery(`SELECT task_id,key,media_type.*FROM media_artifacts`).WillReturnRows(sqlmock.NewRows([]string{"task", "key", "type", "mime", "size", "duration", "available", "expires_at", "unavailable_reason"}).AddRow("a", "0", "video", "video/mp4", 123, "8", true, nil, ""))
 			mock.ExpectQuery(`SELECT task_id,details FROM media_ledger_entries`).WillReturnRows(sqlmock.NewRows([]string{"task", "details"}).AddRow("a", []byte(`{"total":"2","items":[]}`)))
 			if admin {
 				mock.ExpectQuery(`SELECT task_id,status,amount::text FROM media_cost_entries`).WillReturnRows(sqlmock.NewRows([]string{"task", "status", "amount"}).AddRow("a", "verified", "1.25"))

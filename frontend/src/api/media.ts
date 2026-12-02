@@ -16,6 +16,8 @@ export interface MediaArtifact {
   mime_type: string
   size_bytes?: number | null
   duration_seconds: string | null
+  expires_at?: string
+  unavailable_reason?: string
   content_url: string
   available: boolean
 }
