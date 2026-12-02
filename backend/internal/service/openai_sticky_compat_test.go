@@ -2,12 +2,24 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"github.com/stretchr/testify/require"
 )
+
+type unavailableStickyCache struct {
+	stubGatewayCache
+	calls int
+	err   error
+}
+
+func (c *unavailableStickyCache) GetSessionAccountID(context.Context, int64, string) (int64, error) {
+	c.calls++
+	return 0, c.err
+}
 
 func TestGetStickySessionAccountID_FallbackToLegacyKey(t *testing.T) {
 	beforeFallbackTotal, beforeFallbackHit, _ := openAIStickyCompatStats()
@@ -36,6 +48,26 @@ func TestGetStickySessionAccountID_FallbackToLegacyKey(t *testing.T) {
 	afterFallbackTotal, afterFallbackHit, _ := openAIStickyCompatStats()
 	require.Equal(t, beforeFallbackTotal+1, afterFallbackTotal)
 	require.Equal(t, beforeFallbackHit+1, afterFallbackHit)
+}
+
+func TestGetStickySessionAccountID_PreservesCacheFailuresDuringLegacyFallback(t *testing.T) {
+	cacheErr := errors.New("cache unavailable")
+	cache := &unavailableStickyCache{err: cacheErr}
+	svc := &OpenAIGatewayService{
+		cache: cache,
+		cfg: &config.Config{
+			Gateway: config.GatewayConfig{
+				OpenAIWS: config.GatewayOpenAIWSConfig{
+					SessionHashReadOldFallback: true,
+				},
+			},
+		},
+	}
+
+	ctx := withOpenAILegacySessionHash(context.Background(), "legacy-hash")
+	_, err := svc.getStickySessionAccountID(ctx, nil, "new-hash")
+	require.ErrorIs(t, err, cacheErr)
+	require.Equal(t, 2, cache.calls)
 }
 
 func TestSetStickySessionAccountID_DualWriteOldEnabled(t *testing.T) {

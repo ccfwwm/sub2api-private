@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/redis/go-redis/v9"
 	"log/slog"
 	"sort"
 	"strconv"
@@ -1160,7 +1159,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 		if accountID, err := s.getStickySessionAccountID(ctx, groupID, sessionHash); err == nil {
 			stickyAccountID = accountID
 			bindingKnown = true
-		} else if errors.Is(err, redis.Nil) {
+		} else if errors.Is(err, ErrStickySessionNotFound) {
 			bindingKnown = true
 		}
 	}
