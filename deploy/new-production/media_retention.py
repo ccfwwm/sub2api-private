@@ -4,7 +4,9 @@ from collections import Counter
 import contextlib
 from datetime import datetime, timedelta, timezone
 import fcntl
+import hashlib
 import json
+import secrets
 import os
 from pathlib import Path
 import re
@@ -35,6 +37,81 @@ FIELDS = """a.task_id,a.key,a.file_path,a.available,a.size_bytes,a.delivered_at,
  t.created_at,t.completed_at"""
 INVENTORY = f"SELECT {FIELDS} FROM media_artifacts a JOIN media_tasks t ON t.id=a.task_id WHERE {TERMINAL}"
 INTERMEDIATE = re.compile(r'(?:request(?:-[\w-]+)?|submission(?:-[\w-]+)?|result-\d+|artifact-normalization-[\w-]+)\Z')
+
+
+def receipt_cipher(conn):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    # Application bootstrap uses the persisted secret even after a host move.
+    # Derive the media-only key inside PostgreSQL, as NewBlobStore does.
+    row = conn.execute("""SELECT sha256(convert_to('sub2api-media-v1:' || trim(value), 'UTF8')) AS media_key
+        FROM security_secrets WHERE key='jwt_secret' AND length(trim(value))>=32""").fetchone()
+    if row is None:
+        raise RuntimeError('stable media key unavailable')
+    return AESGCM(bytes(row['media_key']))
+
+
+def retire_inline_media(obj, field='', media_data=False):
+    changed = 0
+    if isinstance(obj, dict):
+        mime = next((v for k, v in obj.items() if k.lower() in
+                     ('mime', 'mime_type', 'mimetype', 'content_type') and isinstance(v, str)), '')
+        for key in obj:
+            obj[key], count = retire_inline_media(obj[key], key.lower(), mime.startswith(('image/', 'video/', 'audio/')))
+            changed += count
+    elif isinstance(obj, list):
+        for i, value in enumerate(obj):
+            obj[i], count = retire_inline_media(value, field, media_data)
+            changed += count
+    elif isinstance(obj, str) and len(obj) >= 4096 and obj.isascii():
+        uri = obj.startswith(('data:image/', 'data:video/', 'data:audio/')) and ';base64,' in obj[:180]
+        encoded = field in ('b64_json', 'base64', 'base64_data', 'bytes_base64_encoded', 'bytesbase64encoded')
+        encoded = encoded or (field == 'data' and media_data)
+        if uri or encoded and re.fullmatch(r'[A-Za-z0-9+/=\r\n]+', obj):
+            digest = hashlib.sha256(obj.encode('ascii')).hexdigest()
+            return f'[expired media; encoded bytes={len(obj)}; sha256={digest}]', 1
+    return obj, changed
+
+
+def compact_receipt(fd, name, meta, cipher, task, apply, log, totals):
+    if meta.st_size < 4096:
+        return
+    with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=fd), 'rb') as src:
+        encrypted = src.read()
+    payload = json.loads(cipher.decrypt(encrypted[:12], encrypted[12:], b'media-v1'))
+    payload, changed = retire_inline_media(payload)
+    if not changed:
+        return
+    nonce = secrets.token_bytes(12)
+    replacement = nonce + cipher.encrypt(nonce, json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode(), b'media-v1')
+    if len(replacement) >= len(encrypted):
+        return
+    record = dict(task=task, file=name, action='compact_inline_media', fields=changed,
+                  original_bytes=len(encrypted), new_bytes=len(replacement),
+                  original_sha256=hashlib.sha256(encrypted).hexdigest())
+    emit(log, **record, applied=False)
+    if apply:
+        name_tmp = '.retention-compact'
+        # The release lock and task row lock serialize compaction. Resume after
+        # an interrupted write using the intact original file.
+        if file_meta(fd, name_tmp) is not None:
+            os.unlink(name_tmp, dir_fd=fd)
+        tmp = os.open(name_tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600, dir_fd=fd)
+        try:
+            with os.fdopen(tmp, 'wb') as out:
+                os.fchown(out.fileno(), meta.st_uid, meta.st_gid)
+                os.fchmod(out.fileno(), stat.S_IMODE(meta.st_mode))
+                out.write(replacement)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(name_tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
+            os.fsync(fd)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(name_tmp, dir_fd=fd)
+        totals['compacted_allocated_bytes'] += (meta.st_blocks - file_meta(fd, name).st_blocks)*512
+        emit(log, **record, applied=True)
+    totals['compacted_receipts'] += 1
+    totals['compacted_bytes'] += len(encrypted) - len(replacement)
 
 
 def connection():
@@ -101,7 +178,7 @@ def emit(log, **fields):
     log.flush()
 
 
-def process(conn, root, task, now, apply, log, totals):
+def process(conn, root, task, now, apply, log, totals, cipher=None):
     with conn.transaction(), task_directory(root, task) as fd:
         window = retention_window(conn, lock=apply)
         if apply:
@@ -150,23 +227,27 @@ def process(conn, root, task, now, apply, log, totals):
             else:
                 protected.add(name)
         for name in os.listdir(fd):
-            # Request, submission and normalization receipts carry audit hashes. Retire
-            # superseded polling snapshots only, preserving the final response.
+            # Preserve receipt metadata and the final response across expiry.
             poll = bool(re.fullmatch(r'result-\d+', name))
             payload = bool(re.fullmatch(r'submission(?:-\d+)?-payload-[0-9a-f]{64}', name))
-            intermediate = (poll or payload) and latest + window <= now
-            if name in protected or (name not in expired and not intermediate):
+            intermediate = poll and latest + window <= now
+            receipt = cipher is not None and latest + window <= now and (
+                payload or re.fullmatch(r'(?:request(?:-[\w-]+)?|submission(?:-\d+)?)', name))
+            if name in protected or (name not in expired and not intermediate and not receipt):
                 continue
             meta = file_meta(fd, name)
             if meta is None or datetime.fromtimestamp(meta.st_mtime, timezone.utc) + window > now:
                 continue
             # Also protect files referenced by another artifact (including unusual legacy paths).
             ref = str(Path('data/media') / task / name)
-            if intermediate and conn.execute('SELECT 1 FROM media_tasks WHERE result_path=%s LIMIT 1', (ref,)).fetchone():
+            if conn.execute('SELECT 1 FROM media_tasks WHERE result_path=%s LIMIT 1', (ref,)).fetchone():
                 continue
             if conn.execute("""SELECT 1 FROM media_artifacts WHERE file_path=%s AND
-                    (task_id<>%s OR available OR unavailable_reason IS DISTINCT FROM 'expired') LIMIT 1""",
-                            (ref, task)).fetchone() and (apply or name not in expired):
+                    (task_id<>%s OR (%s AND (available OR unavailable_reason IS DISTINCT FROM 'expired'))) LIMIT 1""",
+                            (ref, task, apply or name not in expired)).fetchone():
+                continue
+            if receipt and name not in expired:
+                compact_receipt(fd, name, meta, cipher, task, apply, log, totals)
                 continue
             role = 'intermediate' if name not in expired else 'artifact'
             if apply:
@@ -191,13 +272,21 @@ def main():
             conn.execute('SET default_transaction_read_only=on')
         else:
             conn.execute("INSERT INTO settings(key,value,updated_at) VALUES(%s,'7',now()) ON CONFLICT(key) DO NOTHING", (RETENTION_KEY,))
+        cipher = receipt_cipher(conn)
         emit(log, retention_days=retention_window(conn).days, as_of=now)
         # Include failed tasks with no artifact to retire their old receipts too.
+        # A task's recovery files belong to its own directory. Check that invariant
+        # across active tasks before changing any historical request evidence.
+        if conn.execute("""SELECT 1 FROM media_tasks WHERE
+                (snapshot #>> '{normalized,request,request_blob}' IS NOT NULL
+                 AND split_part(snapshot #>> '{normalized,request,request_blob}', '/', 3) <> id)
+                OR (result_path IS NOT NULL AND result_path<>'' AND split_part(result_path, '/', 3) <> id) LIMIT 1""").fetchone():
+            raise ValueError('cross-task media reference requires inspection')
         tasks = conn.execute(f'SELECT id FROM media_tasks t WHERE {TERMINAL} ORDER BY id').fetchall()
         root = os.open(BASE, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             for row in tasks:
-                process(conn, root, row['id'], now, args.apply, log, totals)
+                process(conn, root, row['id'], now, args.apply, log, totals, cipher)
         finally:
             os.close(root)
         emit(log, summary=dict(totals), applied=args.apply, as_of=now)
