@@ -1,5 +1,5 @@
 {
-  "version": "v1.3.52",
+  "version": "v1.3.53",
   "status": "recorded",
   "acceptance_state": "Creative Studio authorization and account isolation were verified in staging. The live v1.3.44 model gateway separately returned DeepSeek SSE, generated and edited GPT Image results, and delivered a settled Seedance MP4. The audio task entered manual review and is excluded from launch.",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
