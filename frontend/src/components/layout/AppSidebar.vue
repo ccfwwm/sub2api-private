@@ -192,7 +192,7 @@ import { consoleBrandLogo } from '@/utils/branding'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
-import { getImageStudioConfig } from '@/api/imageStudio'
+import { getCreativeStudioConfig, getImageStudioConfig } from '@/api/imageStudio'
 
 interface NavItem {
   path: string
@@ -683,6 +683,14 @@ const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
 const imageStudioEnabled = ref(false)
+const creativeStudioEnabled = ref(false)
+const creativeStudioNavItem: NavItem = {
+  path: '/creative-studio',
+  label: '词元创意坊',
+  icon: BatchImageIcon,
+  newTab: true,
+  featureFlag: () => creativeStudioEnabled.value
+}
 const imageStudioNavItem = computed<NavItem>(() => ({
   path: '/image-studio',
   label: t('nav.imageStudio'),
@@ -704,6 +712,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
     imageStudioNavItem.value,
+    creativeStudioNavItem,
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
     { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ChannelIcon, featureFlag: flagModelPlaza },
     { path: '/media-capabilities', label: t('nav.mediaCapabilities'), icon: BatchImageIcon },
@@ -845,6 +854,7 @@ const adminNavItems = computed((): NavItem[] => {
     const filtered = visible.filter(item => !item.hideInSimpleMode)
     filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon })
     if (imageStudioEnabled.value) filtered.push(imageStudioNavItem.value)
+    if (creativeStudioEnabled.value) filtered.push(creativeStudioNavItem)
     if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon })
     filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon })
     for (const cm of customMenuItemsForAdmin.value) {
@@ -948,6 +958,7 @@ watch(
 
 onMounted(() => {
   void refreshBatchImageAccess()
+  void getCreativeStudioConfig().then((settings) => { creativeStudioEnabled.value = settings.enabled }).catch(() => { creativeStudioEnabled.value = false })
   void getImageStudioConfig().then((settings) => {
     imageStudioEnabled.value = settings.enabled
   }).catch(() => {
