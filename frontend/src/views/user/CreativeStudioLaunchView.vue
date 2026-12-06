@@ -12,6 +12,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAuthToken, getRefreshToken } from '@/api/auth'
 import { getCreativeStudioConfig, requestCreativeStudioHandoff } from '@/api/imageStudio'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,6 +29,12 @@ async function launch() {
       return
     }
     const login = () => router.replace({ path: '/login', query: { redirect: route.fullPath } })
+    if (route.query.switch_account === '1') {
+      const resume = router.resolve({ path: route.path, query: { state } }).fullPath
+      await useAuthStore().logout()
+      await router.replace({ path: '/login', query: { redirect: resume } })
+      return
+    }
     if (!getAuthToken() && !getRefreshToken()) {
       await login()
       return

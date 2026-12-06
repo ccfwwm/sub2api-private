@@ -140,18 +140,6 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 		}
 		response.Success(c, gin.H{"grant": token})
 	})
-	internal.POST("/logout", func(c *gin.Context) {
-		token := c.GetHeader("X-Creative-Studio-Grant")
-		if !validImageStudioCode(token) {
-			response.BadRequest(c, "Invalid creative studio grant")
-			return
-		}
-		if err := client.Del(c.Request.Context(), studioRedisKey("grant", token)).Err(); err != nil {
-			response.Error(c, http.StatusServiceUnavailable, "Creative studio is temporarily unavailable")
-			return
-		}
-		c.Status(http.StatusNoContent)
-	})
 	authorized := internal.Group("", func(c *gin.Context) {
 		token := c.GetHeader("X-Creative-Studio-Grant")
 		if !validImageStudioCode(token) {
@@ -185,26 +173,55 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 		subject, _ := servermiddleware.GetAuthSubjectFromContext(c)
 		response.Success(c, gin.H{"user_id": strconv.FormatInt(subject.UserID, 10), "email": c.GetString(servermiddleware.ContextKeyAuthEmail)})
 	})
+	authorized.POST("/logout", func(c *gin.Context) {
+		token := c.GetHeader("X-Creative-Studio-Grant")
+		if err := client.Del(c.Request.Context(), studioRedisKey("grant", token)).Err(); err != nil {
+			response.Error(c, http.StatusServiceUnavailable, "Creative studio is temporarily unavailable")
+			return
+		}
+		c.Status(http.StatusNoContent)
+	})
+	authorized.GET("/account", h.User.GetCreativeStudioAccount)
 	authorized.GET("/groups", h.APIKey.GetAvailableGroups)
 	authorized.GET("/rates", h.APIKey.GetUserGroupRates)
 	authorized.GET("/pricing", h.ModelPlaza.Get)
-	authorized.POST("/groups/:id/key", func(c *gin.Context) {
+	groupRoute := authorized.Group("/groups/:id", func(c *gin.Context) {
 		id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 		if err != nil || id <= 0 {
 			response.BadRequest(c, "Invalid group")
 			return
 		}
 		subject, _ := servermiddleware.GetAuthSubjectFromContext(c)
-		ctx := c.Request.Context()
-		groups, err := keys.GetAvailableGroups(ctx, subject.UserID)
+		groups, err := keys.GetAvailableGroups(c.Request.Context(), subject.UserID)
 		if err != nil {
 			response.ErrorFrom(c, err)
 			return
 		}
-		if !slices.ContainsFunc(groups, func(group service.Group) bool { return group.ID == id }) {
+		index := slices.IndexFunc(groups, func(group service.Group) bool { return group.ID == id })
+		if index < 0 {
 			response.Error(c, http.StatusForbidden, "当前账号无权使用这个分组")
 			return
 		}
+		c.Set("creative_studio_group", &groups[index])
+		c.Next()
+	})
+	groupRoute.GET("/models", func(c *gin.Context) {
+		group := c.MustGet("creative_studio_group").(*service.Group)
+		c.Header("X-Creative-Studio-Group-Platform", group.Platform)
+		// 模型目录只需要已授权的分组，不创建或使用计费密钥。
+		c.Set(string(servermiddleware.ContextKeyAPIKey), &service.APIKey{GroupID: &group.ID, Group: group})
+		if h.Media != nil {
+			h.Media.AttachRouting(c)
+			h.Media.Models(c, h.Gateway.Models)
+			return
+		}
+		h.Gateway.Models(c)
+	})
+	groupRoute.POST("/key", func(c *gin.Context) {
+		group := c.MustGet("creative_studio_group").(*service.Group)
+		id := group.ID
+		subject, _ := servermiddleware.GetAuthSubjectFromContext(c)
+		ctx := c.Request.Context()
 		mac := hmac.New(sha256.New, []byte(cfg.keySecret))
 		fmt.Fprintf(mac, "creative-studio:user:%d:group:%d", subject.UserID, id)
 		raw := app.Default.APIKeyPrefix + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))

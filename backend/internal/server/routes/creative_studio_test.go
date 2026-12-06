@@ -76,6 +76,7 @@ func TestCreativeStudioGrant(t *testing.T) {
 	require.Equal(t, http.StatusGone, exchange(code, state, secret).Code)
 	require.Equal(t, http.StatusUnauthorized, exchange(newCode(), strings.Repeat("B", 42)+"A", secret).Code)
 	require.Equal(t, http.StatusConflict, request(http.MethodGet, "/session", secret, grant, "43", "").Code)
+	require.Equal(t, http.StatusConflict, request(http.MethodPost, "/logout", secret, grant, "43", "").Code)
 	require.Equal(t, "42", data(request(http.MethodGet, "/session", secret, grant, "42", ""))["user_id"])
 	revoked = true
 	require.Equal(t, http.StatusUnauthorized, request(http.MethodGet, "/session", secret, grant, "42", "").Code)
