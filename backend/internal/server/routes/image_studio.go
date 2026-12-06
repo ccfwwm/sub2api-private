@@ -70,11 +70,7 @@ func validImageStudioOrigin(origin, secret string) bool {
 	}
 	host := u.Hostname()
 	loopback := host == "localhost" || host == "127.0.0.1" || host == "::1"
-	supportedScheme := u.Scheme == "https" || (u.Scheme == "http" && loopback)
-	if !supportedScheme {
-		return false
-	}
-	return true
+	return u.Scheme == "https" || (u.Scheme == "http" && loopback)
 }
 
 type imageStudioIdentity struct {

@@ -95,7 +95,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 				ExpiresAt:     deadline,
 			}
 			payload, marshalErr := json.Marshal(grant)
-			if err != nil || marshalErr != nil || client.SetNX(c.Request.Context(), studioRedisKey("code", code), payload, imageStudioCodeTTL).Val() != true {
+			if err != nil || marshalErr != nil || !client.SetNX(c.Request.Context(), studioRedisKey("code", code), payload, imageStudioCodeTTL).Val() {
 				response.Error(c, http.StatusServiceUnavailable, "Creative studio is temporarily unavailable")
 				return
 			}
@@ -134,7 +134,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 			return
 		}
 		token, err := studioToken()
-		if err != nil || client.SetNX(ctx, studioRedisKey("grant", token), payload, time.Until(grant.ExpiresAt)).Val() != true {
+		if err != nil || !client.SetNX(ctx, studioRedisKey("grant", token), payload, time.Until(grant.ExpiresAt)).Val() {
 			response.Error(c, http.StatusServiceUnavailable, "Creative studio is temporarily unavailable")
 			return
 		}
