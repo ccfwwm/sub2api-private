@@ -1,0 +1,240 @@
+package routes
+
+import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/handler"
+	"github.com/Wei-Shaw/sub2api/internal/middleware"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
+	servermiddleware "github.com/Wei-Shaw/sub2api/internal/server/middleware"
+	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+)
+
+type CreativeStudioConfig struct {
+	Origin    string
+	secret    string
+	keySecret string
+}
+
+func LoadCreativeStudioConfig() CreativeStudioConfig {
+	var cfg CreativeStudioConfig
+	cfg.Origin = strings.TrimRight(strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_ORIGIN")), "/")
+	cfg.secret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_SECRET"))
+	cfg.keySecret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_KEY_SECRET"))
+	if !validImageStudioOrigin(cfg.Origin, cfg.secret) || len(cfg.keySecret) < 32 || cfg.secret == cfg.keySecret {
+		return CreativeStudioConfig{}
+	}
+	return cfg
+}
+
+type creativeStudioGrant struct {
+	Authorization string
+	Binding       *service.SessionBinding
+	State         string
+	ExpiresAt     time.Time
+}
+
+func studioToken() (string, error) {
+	random := make([]byte, 32)
+	if _, err := rand.Read(random); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(random), nil
+}
+
+func studioRedisKey(kind, token string) string {
+	return "creative-studio:" + kind + ":" + fmt.Sprintf("%x", sha256.Sum256([]byte(token)))
+}
+
+func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig, app *config.Config, h *handler.Handlers, jwtAuth servermiddleware.JWTAuthMiddleware, settings *service.SettingService, keys *service.APIKeyService, client *redis.Client) {
+	if cfg.Origin == "" || client == nil {
+		return
+	}
+	studio := v1.Group("/creative-studio", func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		c.Next()
+	})
+	studio.GET("/config", func(c *gin.Context) {
+		response.Success(c, gin.H{"enabled": true, "origin": cfg.Origin})
+	})
+	limiter := middleware.NewRateLimiter(client)
+	studio.POST("/handoff", gin.HandlerFunc(jwtAuth), servermiddleware.BackendModeUserGuard(settings),
+		limiter.LimitWithOptions("creative-studio-handoff", 60, time.Minute, middleware.RateLimitOptions{FailureMode: middleware.RateLimitFailClose}),
+		func(c *gin.Context) {
+			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+			var input struct {
+				State string `json:"state"`
+			}
+			expires, ok := c.Get(servermiddleware.ContextKeyAuthExpiry)
+			deadline, valid := expires.(time.Time)
+			if !ok || !valid || !deadline.After(time.Now()) || c.ShouldBindJSON(&input) != nil || !validImageStudioCode(input.State) {
+				response.BadRequest(c, "Invalid creative studio request")
+				return
+			}
+			code, err := studioToken()
+			grant := creativeStudioGrant{
+				Authorization: c.GetHeader("Authorization"),
+				Binding:       service.SessionBindingFromContext(c.Request.Context()),
+				State:         input.State,
+				ExpiresAt:     deadline,
+			}
+			payload, marshalErr := json.Marshal(grant)
+			if err != nil || marshalErr != nil || client.SetNX(c.Request.Context(), studioRedisKey("code", code), payload, imageStudioCodeTTL).Val() != true {
+				response.Error(c, http.StatusServiceUnavailable, "Creative studio is temporarily unavailable")
+				return
+			}
+			response.Success(c, gin.H{"code": code, "callback_url": cfg.Origin + "/api/studio/callback"})
+		})
+	internal := studio.Group("", func(c *gin.Context) {
+		if subtle.ConstantTimeCompare([]byte(c.GetHeader("Authorization")), []byte("Bearer "+cfg.secret)) != 1 {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		c.Next()
+	})
+	internal.POST("/exchange", func(c *gin.Context) {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
+		var input struct {
+			Code  string `json:"code"`
+			State string `json:"state"`
+		}
+		if c.ShouldBindJSON(&input) != nil || !validImageStudioCode(input.Code) || !validImageStudioCode(input.State) {
+			response.BadRequest(c, "Invalid creative studio code")
+			return
+		}
+		ctx := c.Request.Context()
+		payload, err := client.GetDel(ctx, studioRedisKey("code", input.Code)).Bytes()
+		if errors.Is(err, redis.Nil) {
+			response.Error(c, http.StatusGone, "Creative studio code expired or already used")
+			return
+		}
+		if err != nil {
+			response.Error(c, http.StatusServiceUnavailable, "Creative studio is temporarily unavailable")
+			return
+		}
+		var grant creativeStudioGrant
+		if json.Unmarshal(payload, &grant) != nil || grant.State != input.State || !grant.ExpiresAt.After(time.Now()) {
+			response.Unauthorized(c, "Invalid creative studio grant")
+			return
+		}
+		token, err := studioToken()
+		if err != nil || client.SetNX(ctx, studioRedisKey("grant", token), payload, time.Until(grant.ExpiresAt)).Val() != true {
+			response.Error(c, http.StatusServiceUnavailable, "Creative studio is temporarily unavailable")
+			return
+		}
+		response.Success(c, gin.H{"grant": token})
+	})
+	internal.POST("/logout", func(c *gin.Context) {
+		token := c.GetHeader("X-Creative-Studio-Grant")
+		if !validImageStudioCode(token) {
+			response.BadRequest(c, "Invalid creative studio grant")
+			return
+		}
+		if err := client.Del(c.Request.Context(), studioRedisKey("grant", token)).Err(); err != nil {
+			response.Error(c, http.StatusServiceUnavailable, "Creative studio is temporarily unavailable")
+			return
+		}
+		c.Status(http.StatusNoContent)
+	})
+	authorized := internal.Group("", func(c *gin.Context) {
+		token := c.GetHeader("X-Creative-Studio-Grant")
+		if !validImageStudioCode(token) {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		ctx := c.Request.Context()
+		payload, err := client.Get(ctx, studioRedisKey("grant", token)).Bytes()
+		var grant creativeStudioGrant
+		switch {
+		case errors.Is(err, redis.Nil):
+			c.AbortWithStatus(http.StatusUnauthorized)
+		case err != nil || json.Unmarshal(payload, &grant) != nil:
+			c.AbortWithStatus(http.StatusServiceUnavailable)
+		default:
+			c.Request.Header.Set("Authorization", grant.Authorization)
+			c.Request = c.Request.WithContext(service.WithSessionBinding(ctx, grant.Binding))
+			c.Next()
+		}
+	}, gin.HandlerFunc(jwtAuth), servermiddleware.BackendModeUserGuard(settings), func(c *gin.Context) {
+		if expected := c.GetHeader("X-Creative-Studio-User"); expected != "" {
+			subject, _ := servermiddleware.GetAuthSubjectFromContext(c)
+			if expected != strconv.FormatInt(subject.UserID, 10) {
+				c.AbortWithStatus(http.StatusConflict)
+				return
+			}
+		}
+		c.Next()
+	})
+	authorized.GET("/session", func(c *gin.Context) {
+		subject, _ := servermiddleware.GetAuthSubjectFromContext(c)
+		response.Success(c, gin.H{"user_id": strconv.FormatInt(subject.UserID, 10), "email": c.GetString(servermiddleware.ContextKeyAuthEmail)})
+	})
+	authorized.GET("/groups", h.APIKey.GetAvailableGroups)
+	authorized.GET("/rates", h.APIKey.GetUserGroupRates)
+	authorized.GET("/channels", h.AvailableChannel.List)
+	authorized.POST("/groups/:id/key", func(c *gin.Context) {
+		id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+		if err != nil || id <= 0 {
+			response.BadRequest(c, "Invalid group")
+			return
+		}
+		subject, _ := servermiddleware.GetAuthSubjectFromContext(c)
+		ctx := c.Request.Context()
+		groups, err := keys.GetAvailableGroups(ctx, subject.UserID)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		if !slices.ContainsFunc(groups, func(group service.Group) bool { return group.ID == id }) {
+			response.Error(c, http.StatusForbidden, "当前账号无权使用这个分组")
+			return
+		}
+		mac := hmac.New(sha256.New, []byte(cfg.keySecret))
+		fmt.Fprintf(mac, "creative-studio:user:%d:group:%d", subject.UserID, id)
+		raw := app.Default.APIKeyPrefix + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+		key, err := keys.GetByKey(ctx, raw)
+		if errors.Is(err, service.ErrAPIKeyNotFound) && c.Query("create") == "1" {
+			key, err = keys.Create(ctx, subject.UserID, service.CreateAPIKeyRequest{GroupID: &id, CustomKey: &raw, Name: "词元创意坊"})
+			if err != nil {
+				// The unique key covers concurrent requests and a lost create response.
+				if existing, lookupErr := keys.GetByKey(ctx, raw); lookupErr == nil {
+					key, err = existing, nil
+				}
+			}
+		}
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		if key.UserID != subject.UserID || key.GroupID == nil || *key.GroupID != id {
+			response.Error(c, http.StatusConflict, "创意坊密钥的分组已变更，请在词元互联恢复原分组")
+			return
+		}
+		switch {
+		case key.IsExpired():
+			response.Error(c, http.StatusConflict, "创意坊密钥已过期，请在词元互联检查")
+		case key.IsQuotaExhausted():
+			response.Error(c, http.StatusConflict, "创意坊密钥额度已用尽，请在词元互联检查")
+		case key.Status != service.StatusActive:
+			response.Error(c, http.StatusConflict, "创意坊密钥已停用，请在词元互联检查")
+		default:
+			response.Success(c, gin.H{"key": raw})
+		}
+	})
+}

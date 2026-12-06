@@ -1,0 +1,88 @@
+package routes
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/handler"
+	servermiddleware "github.com/Wei-Shaw/sub2api/internal/server/middleware"
+	"github.com/alicebob/miniredis/v2"
+	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+	"github.com/stretchr/testify/require"
+)
+
+func TestCreativeStudioGrant(t *testing.T) {
+	store := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: store.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+	router := gin.New()
+	secret := strings.Repeat("S", 32)
+	state := strings.Repeat("A", 43)
+	expires := time.Now().Add(time.Hour)
+	revoked := false
+	jwt := func(c *gin.Context) {
+		if c.GetHeader("Authorization") != "Bearer browser-token" || revoked {
+			c.AbortWithStatus(http.StatusUnauthorized)
+			return
+		}
+		c.Set(string(servermiddleware.ContextKeyUser), servermiddleware.AuthSubject{UserID: 42})
+		c.Set(servermiddleware.ContextKeyAuthEmail, "creator@example.test")
+		c.Set(servermiddleware.ContextKeyAuthExpiry, expires)
+		c.Next()
+	}
+	RegisterCreativeStudioRoutes(router.Group("/api/v1"), CreativeStudioConfig{
+		Origin: "https://canvas.example.test", secret: secret, keySecret: strings.Repeat("K", 32),
+	}, &config.Config{}, &handler.Handlers{APIKey: &handler.APIKeyHandler{}, AvailableChannel: &handler.AvailableChannelHandler{}}, jwt, nil, nil, client)
+
+	request := func(method, path, bearer, grant, user, body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(method, "/api/v1/creative-studio"+path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+bearer)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Creative-Studio-Grant", grant)
+		req.Header.Set("X-Creative-Studio-User", user)
+		router.ServeHTTP(w, req)
+		return w
+	}
+	data := func(w *httptest.ResponseRecorder) map[string]string {
+		t.Helper()
+		var body struct {
+			Data map[string]string `json:"data"`
+		}
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		return body.Data
+	}
+	newCode := func() string {
+		result := data(request(http.MethodPost, "/handoff", "browser-token", "", "", `{"state":"`+state+`"}`))
+		require.Equal(t, "https://canvas.example.test/api/studio/callback", result["callback_url"])
+		return result["code"]
+	}
+	payload := func(code, state string) string {
+		return `{"code":"` + code + `","state":"` + state + `"}`
+	}
+	exchange := func(code, state, bearer string) *httptest.ResponseRecorder {
+		return request(http.MethodPost, "/exchange", bearer, "", "", payload(code, state))
+	}
+	code := newCode()
+	require.Equal(t, http.StatusUnauthorized, exchange(code, state, "browser-token").Code)
+	grant := data(exchange(code, state, secret))["grant"]
+	require.Equal(t, http.StatusGone, exchange(code, state, secret).Code)
+	require.Equal(t, http.StatusUnauthorized, exchange(newCode(), strings.Repeat("B", 42)+"A", secret).Code)
+	require.Equal(t, http.StatusConflict, request(http.MethodGet, "/session", secret, grant, "43", "").Code)
+	require.Equal(t, "42", data(request(http.MethodGet, "/session", secret, grant, "42", ""))["user_id"])
+	revoked = true
+	require.Equal(t, http.StatusUnauthorized, request(http.MethodGet, "/session", secret, grant, "42", "").Code)
+	revoked = false
+	require.Equal(t, http.StatusNoContent, request(http.MethodPost, "/logout", secret, grant, "", "").Code)
+	require.Equal(t, http.StatusUnauthorized, request(http.MethodGet, "/session", secret, grant, "", "").Code)
+	code = newCode()
+	store.FastForward(imageStudioCodeTTL)
+	require.Equal(t, http.StatusGone, exchange(code, state, secret).Code)
+}

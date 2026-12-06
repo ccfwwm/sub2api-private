@@ -55,19 +55,26 @@ func LoadImageStudioConfig() ImageStudioConfig {
 		secret = strings.TrimSpace(settings.Secret)
 	}
 	origin = strings.TrimRight(origin, "/")
+	if !validImageStudioOrigin(origin, secret) {
+		return ImageStudioConfig{}
+	}
+	return ImageStudioConfig{Origin: origin, secret: secret}
+}
+
+func validImageStudioOrigin(origin, secret string) bool {
 	u, err := url.Parse(origin)
 	if len(secret) < 32 || err != nil || u.Hostname() == "" || u.User != nil ||
 		u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
 		strings.ContainsAny(origin, " ;\\\t\r\n") {
-		return ImageStudioConfig{}
+		return false
 	}
 	host := u.Hostname()
 	loopback := host == "localhost" || host == "127.0.0.1" || host == "::1"
 	supportedScheme := u.Scheme == "https" || (u.Scheme == "http" && loopback)
 	if !supportedScheme {
-		return ImageStudioConfig{}
+		return false
 	}
-	return ImageStudioConfig{Origin: origin, secret: secret}
+	return true
 }
 
 type imageStudioIdentity struct {
