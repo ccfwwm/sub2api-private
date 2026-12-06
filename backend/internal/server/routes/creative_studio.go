@@ -185,28 +185,28 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 	authorized.GET("/groups", h.APIKey.GetAvailableGroups)
 	authorized.GET("/rates", h.APIKey.GetUserGroupRates)
 	authorized.GET("/pricing", h.ModelPlaza.Get)
-	groupRoute := authorized.Group("/groups/:id", func(c *gin.Context) {
-		id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-		if err != nil || id <= 0 {
-			response.BadRequest(c, "Invalid group")
-			return
+	withGroup := func(action func(*gin.Context, *service.Group)) gin.HandlerFunc {
+		return func(c *gin.Context) {
+			id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+			if err != nil || id <= 0 {
+				response.BadRequest(c, "Invalid group")
+				return
+			}
+			subject, _ := servermiddleware.GetAuthSubjectFromContext(c)
+			groups, err := keys.GetAvailableGroups(c.Request.Context(), subject.UserID)
+			if err != nil {
+				response.ErrorFrom(c, err)
+				return
+			}
+			index := slices.IndexFunc(groups, func(group service.Group) bool { return group.ID == id })
+			if index < 0 {
+				response.Error(c, http.StatusForbidden, "当前账号无权使用这个分组")
+				return
+			}
+			action(c, &groups[index])
 		}
-		subject, _ := servermiddleware.GetAuthSubjectFromContext(c)
-		groups, err := keys.GetAvailableGroups(c.Request.Context(), subject.UserID)
-		if err != nil {
-			response.ErrorFrom(c, err)
-			return
-		}
-		index := slices.IndexFunc(groups, func(group service.Group) bool { return group.ID == id })
-		if index < 0 {
-			response.Error(c, http.StatusForbidden, "当前账号无权使用这个分组")
-			return
-		}
-		c.Set("creative_studio_group", &groups[index])
-		c.Next()
-	})
-	groupRoute.GET("/models", func(c *gin.Context) {
-		group := c.MustGet("creative_studio_group").(*service.Group)
+	}
+	authorized.GET("/groups/:id/models", withGroup(func(c *gin.Context, group *service.Group) {
 		c.Header("X-Creative-Studio-Group-Platform", group.Platform)
 		// 模型目录只需要已授权的分组，不创建或使用计费密钥。
 		c.Set(string(servermiddleware.ContextKeyAPIKey), &service.APIKey{GroupID: &group.ID, Group: group})
@@ -216,9 +216,8 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 			return
 		}
 		h.Gateway.Models(c)
-	})
-	groupRoute.POST("/key", func(c *gin.Context) {
-		group := c.MustGet("creative_studio_group").(*service.Group)
+	}))
+	authorized.POST("/groups/:id/key", withGroup(func(c *gin.Context, group *service.Group) {
 		id := group.ID
 		subject, _ := servermiddleware.GetAuthSubjectFromContext(c)
 		ctx := c.Request.Context()
@@ -253,5 +252,5 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 		default:
 			response.Success(c, gin.H{"key": raw})
 		}
-	})
+	}))
 }

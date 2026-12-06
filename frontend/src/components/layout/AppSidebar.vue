@@ -688,7 +688,6 @@ const creativeStudioNavItem: NavItem = {
   path: '/creative-studio',
   label: '词元创意坊',
   icon: BatchImageIcon,
-  newTab: true,
   featureFlag: () => creativeStudioEnabled.value
 }
 const imageStudioNavItem = computed<NavItem>(() => ({
