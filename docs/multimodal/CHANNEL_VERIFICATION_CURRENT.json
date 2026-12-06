@@ -1,15 +1,15 @@
 {
-  "version": "v1.3.48",
+  "version": "v1.3.49",
   "status": "recorded",
-  "acceptance_state": "The authenticated v1.3.44 retention endpoint and existing signed Range ticket were verified on an isolated restored database. Matched v1.3.42/v1.3.47 transfer, multipart, polling and SSE workloads measured peak anonymous memory. Frontend production build passed. No paid provider requests issued.",
+  "acceptance_state": "Creative Studio authorization and account isolation were verified in staging. The live v1.3.44 model gateway separately returned DeepSeek SSE, generated and edited GPT Image results, and delivered a settled Seedance MP4. The audio task entered manual review and is excluded from launch.",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
-  "verified_at": "2026-12-02T08:21:31.851556+00:00",
-  "new_paid_submissions": 0,
-  "requests_attempted": 0,
+  "verified_at": "2026-12-06T13:43:36.696617+00:00",
+  "new_paid_submissions": 5,
+  "requests_attempted": 5,
   "credentials_recorded": false,
-  "environment": "Read-only production inventory, cloned database restore and HTTP health smoke. No new paid provider submissions.",
-  "source_release": "v1.3.47",
-  "reuse_scope": "Carries forward v1.3.47 health details and opt-in new-session text routing, with a service-interface fix so transient cache failures do not appear as missing sticky sessions. Adds the configurable media retention and bounded media processing from v1.3.44-v1.3.46.",
+  "environment": "Isolated integration environment plus one ordinary account on the live model gateway.",
+  "source_release": "v1.3.48",
+  "reuse_scope": "Carries forward existing verification evidence and adds Creative Studio acceptance.",
   "prior_cases_source_release": "v1.3.19",
   "reused_for_release": true,
   "cases": [
@@ -478,5 +478,44 @@
       }
     },
     "evidence_path": "docs/multimodal/DEPLOY-v1.3.26.md"
+  },
+  "creative_studio": {
+    "staging": {
+      "accounts": 2,
+      "concurrent_connections": 8,
+      "keys_created_for_same_user_and_group": 1,
+      "replay_denied": true,
+      "workspace_isolation": true,
+      "legacy_import": true
+    },
+    "live_gateway_release": "v1.3.44",
+    "model_checks": [
+      {
+        "model": "deepseek-flash",
+        "group_id": 71,
+        "http": 200,
+        "sse_completed": true
+      },
+      {
+        "model": "gpt-image-2.5",
+        "group_id": 53,
+        "generation_http": 200,
+        "edit_http": 200
+      },
+      {
+        "model": "sd-2.0-mini-720p",
+        "group_id": 66,
+        "submit_http": 202,
+        "range_download_http": 206,
+        "settlement": "settled"
+      },
+      {
+        "model": "lyria-3-pro",
+        "group_id": 66,
+        "submit_http": 202,
+        "settlement": "manual_review",
+        "included_in_launch": false
+      }
+    ]
   }
 }
