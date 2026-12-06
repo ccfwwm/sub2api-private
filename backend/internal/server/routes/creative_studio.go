@@ -187,7 +187,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 	})
 	authorized.GET("/groups", h.APIKey.GetAvailableGroups)
 	authorized.GET("/rates", h.APIKey.GetUserGroupRates)
-	authorized.GET("/channels", h.AvailableChannel.List)
+	authorized.GET("/pricing", h.ModelPlaza.Get)
 	authorized.POST("/groups/:id/key", func(c *gin.Context) {
 		id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 		if err != nil || id <= 0 {

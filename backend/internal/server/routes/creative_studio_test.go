@@ -38,7 +38,7 @@ func TestCreativeStudioGrant(t *testing.T) {
 	}
 	RegisterCreativeStudioRoutes(router.Group("/api/v1"), CreativeStudioConfig{
 		Origin: "https://canvas.example.test", secret: secret, keySecret: strings.Repeat("K", 32),
-	}, &config.Config{}, &handler.Handlers{APIKey: &handler.APIKeyHandler{}, AvailableChannel: &handler.AvailableChannelHandler{}}, jwt, nil, nil, client)
+	}, &config.Config{}, &handler.Handlers{APIKey: &handler.APIKeyHandler{}, ModelPlaza: &handler.ModelPlazaHandler{}}, jwt, nil, nil, client)
 
 	request := func(method, path, bearer, grant, user, body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
