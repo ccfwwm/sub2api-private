@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 import HomeView from '../HomeView.vue'
 
@@ -37,7 +38,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
   }
 })
 
-function mountHome(settings: Record<string, unknown> = {}) {
+function mountHome(settings: Record<string, unknown> = {}, router?: Router) {
   appStore.cachedPublicSettings = {
     site_name: 'Test site',
     site_subtitle: 'Test subtitle',
@@ -46,8 +47,9 @@ function mountHome(settings: Record<string, unknown> = {}) {
 
   return mount(HomeView, {
     global: {
+      plugins: router ? [router] : [],
       stubs: {
-        RouterLink: RouterLinkStub,
+        ...(router ? {} : { RouterLink: RouterLinkStub }),
         LocaleSwitcher: { template: '<div data-testid="locale-switcher" />' },
         Icon: { template: '<span data-testid="icon" />' },
       },
@@ -194,6 +196,25 @@ describe('HomeView compact mode', () => {
     await landing.get('[data-product="studio"]').trigger('click')
     expect(landing.get('[data-scene="studio"]').isVisible()).toBe(true)
     expect(landing.get('[data-scene="api"]').isVisible()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each(['', 'https://docs.example.com/'])('renders usable documentation links with doc_url=%s', async (docUrl) => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: ['/home', '/dashboard', '/login', '/keys', '/media-capabilities', '/image-studio', '/docs']
+        .map(path => ({ path, component: { template: '<div />' } })),
+    })
+    await router.push('/home')
+    const wrapper = mountHome({ doc_url: docUrl, model_plaza_enabled: false }, router)
+
+    const links = wrapper.findAll('a').filter(link => [
+      'home.orbit.docs',
+      'home.orbit.readDocs',
+      'home.orbit.footerDocs',
+    ].includes(link.text()))
+    expect(links.map(link => link.attributes('href'))).toEqual(Array(3).fill(docUrl || '/docs'))
+    expect(links.map(link => link.attributes('target'))).toEqual(Array(3).fill(docUrl ? '_blank' : undefined))
     wrapper.unmount()
   })
 

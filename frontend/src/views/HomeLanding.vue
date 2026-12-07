@@ -29,7 +29,9 @@
           <RouterLink :to="dashboardPath">{{ t('home.orbit.console') }}</RouterLink>
           <RouterLink to="/image-studio">{{ t('home.orbit.studio') }}</RouterLink>
           <a :href="scienceUrl">{{ t('home.orbit.science') }}</a>
-          <component :is="docUrl ? 'a' : RouterLink" :href="docUrl || undefined" :to="docUrl ? undefined : '/docs'" :target="docUrl ? '_blank' : undefined" :rel="docUrl ? 'noopener noreferrer' : undefined" class="nav-docs" ><svg aria-hidden="true"><use href="#landing-icon-book"/></svg><span>{{ t('home.orbit.docs') }}</span></component>
+          <component :is="docUrl ? 'a' : RouterLink" v-bind="docsLink" class="nav-docs">
+            <svg aria-hidden="true"><use href="#landing-icon-book"/></svg><span>{{ t('home.orbit.docs') }}</span>
+          </component>
         </nav>
         <div class="header-actions">
           <ThemeToggle />
@@ -117,7 +119,9 @@
           <p class="eyebrow"><span class="eyebrow-mark"></span><span>{{ t('home.orbit.quickstartLabel') }}</span></p>
           <h2 id="quick-title">{{ t('home.orbit.quickTitle') }}</h2>
           <p>{{ t('home.orbit.quickDescription') }}</p>
-          <component :is="docUrl ? 'a' : RouterLink" :href="docUrl || undefined" :to="docUrl ? undefined : '/docs'" :target="docUrl ? '_blank' : undefined" :rel="docUrl ? 'noopener noreferrer' : undefined" class="product-link" ><span>{{ t('home.orbit.readDocs') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg></component>
+          <component :is="docUrl ? 'a' : RouterLink" v-bind="docsLink" class="product-link">
+            <span>{{ t('home.orbit.readDocs') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg>
+          </component>
           <div class="endpoint">
             <span>{{ t('home.orbit.apiAddress') }}</span>
             <code>{{ apiAddress }}</code>
@@ -168,7 +172,7 @@
       <div class="shell footer-inner">
         <span>&copy; {{ currentYear }} {{ siteName }}</span>
         <nav :aria-label="t('home.landing.footerNavigation')">
-          <component :is="docUrl ? 'a' : RouterLink" :href="docUrl || undefined" :to="docUrl ? undefined : '/docs'" :target="docUrl ? '_blank' : undefined" :rel="docUrl ? 'noopener noreferrer' : undefined">{{ t('home.orbit.footerDocs') }}</component>
+          <component :is="docUrl ? 'a' : RouterLink" v-bind="docsLink">{{ t('home.orbit.footerDocs') }}</component>
         </nav>
       </div>
     </footer>
@@ -212,6 +216,10 @@ const flow = ref<'request' | 'response'>('request')
 const menuBreakpoint = window.matchMedia('(max-width: 900px)')
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
 let motionObserver: IntersectionObserver | undefined
+
+const docsLink = computed(() => props.docUrl
+  ? { href: props.docUrl, target: '_blank', rel: 'noopener noreferrer' }
+  : { to: '/docs' })
 
 const apiAddress = computed(() => {
   const base = new URL(sanitizeUrl(props.apiBaseUrl) || window.location.origin)
