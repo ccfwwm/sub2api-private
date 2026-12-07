@@ -1,0 +1,1857 @@
+{
+  "final_check": {
+    "verified_at": "2026-11-04T01:28:45.730652+08:00",
+    "health": {
+      "status": "ok"
+    },
+    "direct_cases": 24,
+    "direct_accepted": 17,
+    "direct_rejected": 7,
+    "all_accepted_tasks_completed": true,
+    "all_gateway_tasks_completed_and_settled": true,
+    "unrelated_templates_and_bindings_unchanged": true,
+    "provided_key_used_for_direct_tests": true,
+    "production_key_replaced": false
+  },
+  "production_apply": {
+    "account_id": 2150,
+    "group_id": 66,
+    "template_ref": {
+      "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+      "version": 1
+    },
+    "binding_versions": [
+      {
+        "id": "foxrouter-gemini-omni-flash-a2150-g66",
+        "version": 3
+      }
+    ],
+    "credentials_unchanged": true
+  },
+  "dedicated_template_before": {
+    "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+    "version": 1,
+    "published_version": 1,
+    "status": "enabled",
+    "config": {
+      "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+      "auth": {
+        "mode": "bearer"
+      },
+      "mode": "async",
+      "name": "omni-foxbas64-视频组",
+      "query": {
+        "path": "/v1/videos/{task_id}",
+        "method": "GET"
+      },
+      "rules": [
+        {
+          "op": "rename",
+          "phase": "wire",
+          "source": "seconds",
+          "target": "duration"
+        },
+        {
+          "op": "rename",
+          "phase": "wire",
+          "source": "ratio",
+          "target": "aspect_ratio"
+        }
+      ],
+      "status": "enabled",
+      "submit": {
+        "path": "/v1/videos",
+        "method": "POST",
+        "encoding": "json"
+      },
+      "version": "1",
+      "response": {
+        "mime": "video/mp4",
+        "urls": [
+          "url",
+          "data.url",
+          "data[].url",
+          "output.url",
+          "output.video_url"
+        ],
+        "base64": [
+          "data[].b64_json"
+        ],
+        "errors": [
+          "error.message",
+          "error.code",
+          "message"
+        ],
+        "states": {
+          "error": "failed",
+          "failed": "failed",
+          "queued": "in_progress",
+          "pending": "in_progress",
+          "running": "in_progress",
+          "success": "completed",
+          "canceled": "failed",
+          "cancelled": "failed",
+          "completed": "completed",
+          "succeeded": "completed",
+          "processing": "in_progress",
+          "in_progress": "in_progress"
+        },
+        "status": [
+          "status",
+          "state",
+          "data.status"
+        ],
+        "task_id": [
+          "id",
+          "task_id",
+          "data.id"
+        ],
+        "progress": [
+          "progress",
+          "data.progress"
+        ]
+      },
+      "discovery": {
+        "path": "/v1/models",
+        "method": "GET"
+      },
+      "materials": [
+        {
+          "kind": "image",
+          "shape": "string",
+          "target": "image_urls",
+          "encoding": "data_url"
+        },
+        {
+          "kind": "video",
+          "shape": "preserve",
+          "target": "videos",
+          "encoding": "preserve"
+        },
+        {
+          "kind": "audio",
+          "shape": "preserve",
+          "target": "audios",
+          "encoding": "preserve"
+        }
+      ],
+      "model_ids": [
+        "data[].id"
+      ],
+      "operations": [
+        "video"
+      ],
+      "media_types": [
+        "video"
+      ],
+      "content_path": "/v1/videos/{task_id}/content",
+      "poll_seconds": 10,
+      "schema_version": 1
+    },
+    "published_config": {
+      "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+      "auth": {
+        "mode": "bearer"
+      },
+      "mode": "async",
+      "name": "omni-foxbas64-视频组",
+      "query": {
+        "path": "/v1/videos/{task_id}",
+        "method": "GET"
+      },
+      "rules": [
+        {
+          "op": "rename",
+          "phase": "wire",
+          "source": "seconds",
+          "target": "duration"
+        },
+        {
+          "op": "rename",
+          "phase": "wire",
+          "source": "ratio",
+          "target": "aspect_ratio"
+        }
+      ],
+      "status": "enabled",
+      "submit": {
+        "path": "/v1/videos",
+        "method": "POST",
+        "encoding": "json"
+      },
+      "version": "1",
+      "response": {
+        "mime": "video/mp4",
+        "urls": [
+          "url",
+          "data.url",
+          "data[].url",
+          "output.url",
+          "output.video_url"
+        ],
+        "base64": [
+          "data[].b64_json"
+        ],
+        "errors": [
+          "error.message",
+          "error.code",
+          "message"
+        ],
+        "states": {
+          "error": "failed",
+          "failed": "failed",
+          "queued": "in_progress",
+          "pending": "in_progress",
+          "running": "in_progress",
+          "success": "completed",
+          "canceled": "failed",
+          "cancelled": "failed",
+          "completed": "completed",
+          "succeeded": "completed",
+          "processing": "in_progress",
+          "in_progress": "in_progress"
+        },
+        "status": [
+          "status",
+          "state",
+          "data.status"
+        ],
+        "task_id": [
+          "id",
+          "task_id",
+          "data.id"
+        ],
+        "progress": [
+          "progress",
+          "data.progress"
+        ]
+      },
+      "discovery": {
+        "path": "/v1/models",
+        "method": "GET"
+      },
+      "materials": [
+        {
+          "kind": "image",
+          "shape": "string",
+          "target": "image_urls",
+          "encoding": "data_url"
+        },
+        {
+          "kind": "video",
+          "shape": "preserve",
+          "target": "videos",
+          "encoding": "preserve"
+        },
+        {
+          "kind": "audio",
+          "shape": "preserve",
+          "target": "audios",
+          "encoding": "preserve"
+        }
+      ],
+      "model_ids": [
+        "data[].id"
+      ],
+      "operations": [
+        "video"
+      ],
+      "media_types": [
+        "video"
+      ],
+      "content_path": "/v1/videos/{task_id}/content",
+      "poll_seconds": 10,
+      "schema_version": 1
+    }
+  },
+  "dedicated_template_after": {
+    "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+    "version": 1,
+    "published_version": 1,
+    "status": "enabled",
+    "config": {
+      "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+      "auth": {
+        "mode": "bearer"
+      },
+      "mode": "async",
+      "name": "omni-foxbas64-视频组",
+      "query": {
+        "path": "/v1/videos/{task_id}",
+        "method": "GET"
+      },
+      "rules": [
+        {
+          "op": "rename",
+          "phase": "wire",
+          "source": "seconds",
+          "target": "duration"
+        },
+        {
+          "op": "rename",
+          "phase": "wire",
+          "source": "ratio",
+          "target": "aspect_ratio"
+        }
+      ],
+      "status": "enabled",
+      "submit": {
+        "path": "/v1/videos",
+        "method": "POST",
+        "encoding": "json"
+      },
+      "version": "1",
+      "response": {
+        "mime": "video/mp4",
+        "urls": [
+          "url",
+          "data.url",
+          "data[].url",
+          "output.url",
+          "output.video_url"
+        ],
+        "base64": [
+          "data[].b64_json"
+        ],
+        "errors": [
+          "error.message",
+          "error.code",
+          "message"
+        ],
+        "states": {
+          "error": "failed",
+          "failed": "failed",
+          "queued": "in_progress",
+          "pending": "in_progress",
+          "running": "in_progress",
+          "success": "completed",
+          "canceled": "failed",
+          "cancelled": "failed",
+          "completed": "completed",
+          "succeeded": "completed",
+          "processing": "in_progress",
+          "in_progress": "in_progress"
+        },
+        "status": [
+          "status",
+          "state",
+          "data.status"
+        ],
+        "task_id": [
+          "id",
+          "task_id",
+          "data.id"
+        ],
+        "progress": [
+          "progress",
+          "data.progress"
+        ]
+      },
+      "discovery": {
+        "path": "/v1/models",
+        "method": "GET"
+      },
+      "materials": [
+        {
+          "kind": "image",
+          "shape": "string",
+          "target": "images",
+          "encoding": "data_url",
+          "max_count": 5
+        },
+        {
+          "kind": "video",
+          "shape": "preserve",
+          "target": "videos",
+          "encoding": "preserve"
+        },
+        {
+          "kind": "audio",
+          "shape": "preserve",
+          "target": "audios",
+          "encoding": "preserve"
+        }
+      ],
+      "model_ids": [
+        "data[].id"
+      ],
+      "operations": [
+        "video"
+      ],
+      "description": "FoxRouter gemini-omni-flash Base64 reference images. Verified string arrays under images; image_urls is ignored in live tests. Bare Base64 is normalized to MIME Data URLs.",
+      "media_types": [
+        "video"
+      ],
+      "content_path": "/v1/videos/{task_id}/content",
+      "poll_seconds": 10,
+      "schema_version": 1
+    },
+    "published_config": {
+      "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+      "auth": {
+        "mode": "bearer"
+      },
+      "mode": "async",
+      "name": "omni-foxbas64-视频组",
+      "query": {
+        "path": "/v1/videos/{task_id}",
+        "method": "GET"
+      },
+      "rules": [
+        {
+          "op": "rename",
+          "phase": "wire",
+          "source": "seconds",
+          "target": "duration"
+        },
+        {
+          "op": "rename",
+          "phase": "wire",
+          "source": "ratio",
+          "target": "aspect_ratio"
+        }
+      ],
+      "status": "enabled",
+      "submit": {
+        "path": "/v1/videos",
+        "method": "POST",
+        "encoding": "json"
+      },
+      "version": "1",
+      "response": {
+        "mime": "video/mp4",
+        "urls": [
+          "url",
+          "data.url",
+          "data[].url",
+          "output.url",
+          "output.video_url"
+        ],
+        "base64": [
+          "data[].b64_json"
+        ],
+        "errors": [
+          "error.message",
+          "error.code",
+          "message"
+        ],
+        "states": {
+          "error": "failed",
+          "failed": "failed",
+          "queued": "in_progress",
+          "pending": "in_progress",
+          "running": "in_progress",
+          "success": "completed",
+          "canceled": "failed",
+          "cancelled": "failed",
+          "completed": "completed",
+          "succeeded": "completed",
+          "processing": "in_progress",
+          "in_progress": "in_progress"
+        },
+        "status": [
+          "status",
+          "state",
+          "data.status"
+        ],
+        "task_id": [
+          "id",
+          "task_id",
+          "data.id"
+        ],
+        "progress": [
+          "progress",
+          "data.progress"
+        ]
+      },
+      "discovery": {
+        "path": "/v1/models",
+        "method": "GET"
+      },
+      "materials": [
+        {
+          "kind": "image",
+          "shape": "string",
+          "target": "images",
+          "encoding": "data_url",
+          "max_count": 5
+        },
+        {
+          "kind": "video",
+          "shape": "preserve",
+          "target": "videos",
+          "encoding": "preserve"
+        },
+        {
+          "kind": "audio",
+          "shape": "preserve",
+          "target": "audios",
+          "encoding": "preserve"
+        }
+      ],
+      "model_ids": [
+        "data[].id"
+      ],
+      "operations": [
+        "video"
+      ],
+      "description": "FoxRouter gemini-omni-flash Base64 reference images. Verified string arrays under images; image_urls is ignored in live tests. Bare Base64 is normalized to MIME Data URLs.",
+      "media_types": [
+        "video"
+      ],
+      "content_path": "/v1/videos/{task_id}/content",
+      "poll_seconds": 10,
+      "schema_version": 1
+    }
+  },
+  "binding_before": {
+    "id": "foxrouter-gemini-omni-flash-a2150-g66",
+    "version": 2,
+    "published_version": 2,
+    "status": "enabled",
+    "config": {
+      "id": "foxrouter-gemini-omni-flash-a2150-g66",
+      "model": "gemini-omni-flash",
+      "status": "enabled",
+      "version": "2",
+      "group_id": 66,
+      "template": {
+        "id": "foxrouter-video-base64-image-strings",
+        "version": 2
+      },
+      "account_id": 2150
+    },
+    "published_config": {
+      "id": "foxrouter-gemini-omni-flash-a2150-g66",
+      "model": "gemini-omni-flash",
+      "status": "enabled",
+      "version": "2",
+      "group_id": 66,
+      "template": {
+        "id": "foxrouter-video-base64-image-strings",
+        "version": 2
+      },
+      "account_id": 2150
+    }
+  },
+  "binding_after": {
+    "id": "foxrouter-gemini-omni-flash-a2150-g66",
+    "version": 3,
+    "published_version": 3,
+    "status": "enabled",
+    "config": {
+      "id": "foxrouter-gemini-omni-flash-a2150-g66",
+      "model": "gemini-omni-flash",
+      "status": "enabled",
+      "version": "3",
+      "group_id": 66,
+      "template": {
+        "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+        "version": 1
+      },
+      "account_id": 2150
+    },
+    "published_config": {
+      "id": "foxrouter-gemini-omni-flash-a2150-g66",
+      "model": "gemini-omni-flash",
+      "status": "enabled",
+      "version": "3",
+      "group_id": 66,
+      "template": {
+        "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+        "version": 1
+      },
+      "account_id": 2150
+    }
+  },
+  "direct_cases": [
+    {
+      "case": "image_urls_b64_json_objects",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.479,
+      "idempotency_key": "codex-fox-b64-image_urls_b64_json_objects-d2a3809e88734204ac70930f1249e7b2",
+      "request_hash": "c40cc40639373293061bab05126b068db4a1934b84ef8f33af2d23401b34d8bf",
+      "response": {
+        "created_at": 1793726476,
+        "id": "task_EZDvaIgu6RpcJqL31GvvrGXKg3cOy2xk",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_EZDvaIgu6RpcJqL31GvvrGXKg3cOy2xk"
+      },
+      "final": {
+        "completed_at": 1793726575,
+        "created_at": 1793726476,
+        "error": null,
+        "expires_at": 1794331352,
+        "id": "task_EZDvaIgu6RpcJqL31GvvrGXKg3cOy2xk",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_data_mime_objects",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.381,
+      "idempotency_key": "codex-fox-b64-image_urls_data_mime_objects-96aa1f1ab3f74565a5e5d268f0dc5384",
+      "request_hash": "3294972c0e906e8ec6e8dd81c0c3024da2b44c8f3e36d82a57a3441e03eac8f0",
+      "response": {
+        "created_at": 1793726476,
+        "id": "task_X4O6zUhRk1m1tUbKvZZwXsrsKGgA5zyi",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_X4O6zUhRk1m1tUbKvZZwXsrsKGgA5zyi"
+      },
+      "final": {
+        "completed_at": 1793726574,
+        "created_at": 1793726476,
+        "error": null,
+        "expires_at": 1794331350,
+        "id": "task_X4O6zUhRk1m1tUbKvZZwXsrsKGgA5zyi",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_data_url_one",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.44,
+      "idempotency_key": "codex-fox-b64-image_urls_data_url_one-72f32ecf63304e9bb54b334f842f3bd6",
+      "request_hash": "347174eb0180b60e042e4ee815c47eccbd63caf7328a934f9d6685112c111ec8",
+      "response": {
+        "created_at": 1793726437,
+        "id": "task_PzCUdVba1nwHJkXuqxuB7icqu99n1q3Z",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_PzCUdVba1nwHJkXuqxuB7icqu99n1q3Z"
+      },
+      "final": {
+        "completed_at": 1793726508,
+        "created_at": 1793726437,
+        "error": null,
+        "expires_at": 1794331282,
+        "id": "task_PzCUdVba1nwHJkXuqxuB7icqu99n1q3Z",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_data_url_scalar",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.723,
+      "idempotency_key": "codex-fox-b64-image_urls_data_url_scalar-7146fea223ad4ddabf52d748f35bc189",
+      "request_hash": "4d5ef99e2a6d09bdc1763682972bab000c86d9ea741348ddfde4d8192f6e8a0b",
+      "response": {
+        "created_at": 1793726475,
+        "id": "task_QmBPMSlYqL1rA5AlCUWSga6zN7kxH0wj",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_QmBPMSlYqL1rA5AlCUWSga6zN7kxH0wj"
+      },
+      "final": {
+        "completed_at": 1793726613,
+        "created_at": 1793726475,
+        "error": null,
+        "expires_at": 1794331405,
+        "id": "task_QmBPMSlYqL1rA5AlCUWSga6zN7kxH0wj",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_data_url_two",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.952,
+      "idempotency_key": "codex-fox-b64-image_urls_data_url_two-1939133e2f574ec6a8cbfb1bf5593335",
+      "request_hash": "f1aa2ef2f568ff913bd55f37d16c670bc929899503922f640048f8e838c97968",
+      "response": {
+        "created_at": 1793726476,
+        "id": "task_s15ZygRjRs2wx1ZEvJCTDlvLhuff20xE",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_s15ZygRjRs2wx1ZEvJCTDlvLhuff20xE"
+      },
+      "final": {
+        "completed_at": 1793726571,
+        "created_at": 1793726476,
+        "error": null,
+        "expires_at": 1794331318,
+        "id": "task_s15ZygRjRs2wx1ZEvJCTDlvLhuff20xE",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_invalid_data_url",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.559,
+      "idempotency_key": "codex-fox-b64-image_urls_invalid_data_url-cf0466748c704d708a804f8645d89880",
+      "request_hash": "8106975e39365288f7fec3c77d1a836cb0b8adaf8f9dd60c25812c9d640f3727",
+      "response": {
+        "created_at": 1793726437,
+        "id": "task_bOpEcTP1Q9uFqM4CcsPYFlW8JjoatFeS",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_bOpEcTP1Q9uFqM4CcsPYFlW8JjoatFeS"
+      },
+      "final": {
+        "completed_at": 1793726509,
+        "created_at": 1793726437,
+        "error": null,
+        "expires_at": 1794331274,
+        "id": "task_bOpEcTP1Q9uFqM4CcsPYFlW8JjoatFeS",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_mixed_array",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.342,
+      "idempotency_key": "codex-fox-b64-image_urls_mixed_array-3ee927bd2f114fb480de9539a08a3d76",
+      "request_hash": "a985252b63bdbc2ecbaef9e434cc3859c5062d05f65cb57b98c409d9e1ce7ec7",
+      "response": {
+        "created_at": 1793726476,
+        "id": "task_H9aHqptjDt2Em6NQJYsboU761SjGR4IO",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_H9aHqptjDt2Em6NQJYsboU761SjGR4IO"
+      },
+      "final": {
+        "completed_at": 1793726573,
+        "created_at": 1793726476,
+        "error": null,
+        "expires_at": 1794331328,
+        "id": "task_H9aHqptjDt2Em6NQJYsboU761SjGR4IO",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_openai_image_url_objects",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.938,
+      "idempotency_key": "codex-fox-b64-image_urls_openai_image_url_objects-488a641f5018486b918df2c512d66e58",
+      "request_hash": "0b260a8c3d3b4406939fa1579d068987d48d6138a31030d6f65a7a452e15f954",
+      "response": {
+        "created_at": 1793726477,
+        "id": "task_aHSdc9ljt821fINaDpKmyMMpl8Ck9LtQ",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_aHSdc9ljt821fINaDpKmyMMpl8Ck9LtQ"
+      },
+      "final": {
+        "completed_at": 1793726673,
+        "created_at": 1793726477,
+        "error": null,
+        "expires_at": 1794331452,
+        "id": "task_aHSdc9ljt821fINaDpKmyMMpl8Ck9LtQ",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_raw_one",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.699,
+      "idempotency_key": "codex-fox-b64-image_urls_raw_one-9a83d0443a7b4863b957100e4b664be5",
+      "request_hash": "e8668f1e43eee94542e5bde0b3842aaadfdd1e993315a757e78796873ab6b47a",
+      "response": {
+        "created_at": 1793726475,
+        "id": "task_sAZfxEFPqzRqMSFQKxgSFyV39Y0mGHJp",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_sAZfxEFPqzRqMSFQKxgSFyV39Y0mGHJp"
+      },
+      "final": {
+        "completed_at": 1793726568,
+        "created_at": 1793726475,
+        "error": null,
+        "expires_at": 1794331315,
+        "id": "task_sAZfxEFPqzRqMSFQKxgSFyV39Y0mGHJp",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_raw_scalar",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.95,
+      "idempotency_key": "codex-fox-b64-image_urls_raw_scalar-2b36617d610b454abb9eae1a051c9fe7",
+      "request_hash": "62aba11123a22a286290b4820fe750d761a082983d617a05a75890622ab87390",
+      "response": {
+        "created_at": 1793726476,
+        "id": "task_UuG6Mr6xk6H3mOmJkfIHzjFxl1groUYZ",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_UuG6Mr6xk6H3mOmJkfIHzjFxl1groUYZ"
+      },
+      "final": {
+        "completed_at": 1793726643,
+        "created_at": 1793726476,
+        "error": null,
+        "expires_at": 1794331415,
+        "id": "task_UuG6Mr6xk6H3mOmJkfIHzjFxl1groUYZ",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_raw_two",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.356,
+      "idempotency_key": "codex-fox-b64-image_urls_raw_two-c05a5804ba46405da022b094e51bfd12",
+      "request_hash": "1c26faacbbaeb03335e410368db0d0866a3e8022211dfa59226757fe12c43771",
+      "response": {
+        "created_at": 1793726476,
+        "id": "task_9C20TztPdWUefqI1ZclFQ06nzgzuhmIT",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_9C20TztPdWUefqI1ZclFQ06nzgzuhmIT"
+      },
+      "final": {
+        "completed_at": 1793726572,
+        "created_at": 1793726476,
+        "error": null,
+        "expires_at": 1794331322,
+        "id": "task_9C20TztPdWUefqI1ZclFQ06nzgzuhmIT",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "image_urls_url_objects",
+      "field": "image_urls",
+      "http": 200,
+      "elapsed_seconds": 0.979,
+      "idempotency_key": "codex-fox-b64-image_urls_url_objects-17942bc7a8f9496e8e9a150bccd6e4fd",
+      "request_hash": "6dbeb0ddbdcc66dfaaae0a1c64955e0c24d8ca8d41935171cf8bac87af3560b4",
+      "response": {
+        "created_at": 1793726477,
+        "id": "task_pSt2DTFm7k0ymd4XGdoV3OimkB2hBfhR",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_pSt2DTFm7k0ymd4XGdoV3OimkB2hBfhR"
+      },
+      "final": {
+        "completed_at": 1793726644,
+        "created_at": 1793726477,
+        "error": null,
+        "expires_at": 1794331430,
+        "id": "task_pSt2DTFm7k0ymd4XGdoV3OimkB2hBfhR",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "images_b64_json_objects",
+      "field": "images",
+      "http": 400,
+      "elapsed_seconds": 0.3,
+      "idempotency_key": "codex-fox-b64-images_b64_json_objects-8beea674f93b46a6998e30d8d1bf0f80",
+      "request_hash": "3f26140b1fb7cf10f222757ed1745c7a0d93d0744a0a2304f302d42d711ac4f0",
+      "response": {
+        "code": "invalid_request",
+        "message": "json: cannot unmarshal object into Go struct field .Alias.images of type string",
+        "data": null
+      }
+    },
+    {
+      "case": "images_data_mime_objects",
+      "field": "images",
+      "http": 400,
+      "elapsed_seconds": 0.921,
+      "idempotency_key": "codex-fox-b64-images_data_mime_objects-d8bfd71bc28342b7bee2b59504cfbd54",
+      "request_hash": "af6ff2752fadc25d64e33c0132e2925748e7f7341d4e82f5f627abede44c863f",
+      "response": {
+        "code": "invalid_request",
+        "message": "json: cannot unmarshal object into Go struct field .Alias.images of type string",
+        "data": null
+      }
+    },
+    {
+      "case": "images_data_url_one",
+      "field": "images",
+      "http": 200,
+      "elapsed_seconds": 1.047,
+      "idempotency_key": "codex-fox-b64-images_data_url_one-09bd5bed2aba40c9b0fea2462c249927",
+      "request_hash": "f3e89f802c509b92e8a45ea3879931c2aa485baa7ed67cb6181cc239cc9adb13",
+      "response": {
+        "created_at": 1793726438,
+        "id": "task_FTbRKmLK7sXF7M5SIXV4jAn4RJpZqoz1",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_FTbRKmLK7sXF7M5SIXV4jAn4RJpZqoz1"
+      },
+      "final": {
+        "completed_at": 1793726510,
+        "created_at": 1793726438,
+        "error": null,
+        "expires_at": 1794331282,
+        "id": "task_FTbRKmLK7sXF7M5SIXV4jAn4RJpZqoz1",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "images_data_url_scalar",
+      "field": "images",
+      "http": 400,
+      "elapsed_seconds": 0.274,
+      "idempotency_key": "codex-fox-b64-images_data_url_scalar-525e67c959994214b879b6b0a7a65272",
+      "request_hash": "6387b48067af5e1b7397787dd6da8a49c19a5077b340c69c471dd0d23abff393",
+      "response": {
+        "code": "invalid_request",
+        "message": "json: cannot unmarshal string into Go struct field .Alias.images of type []string",
+        "data": null
+      }
+    },
+    {
+      "case": "images_data_url_two",
+      "field": "images",
+      "http": 200,
+      "elapsed_seconds": 2.953,
+      "idempotency_key": "codex-fox-b64-images_data_url_two-a00955877c3f4d8b8aaa5e4d952ab4eb",
+      "request_hash": "733cbb784e43f90b531cfa034c0ad229004b7f5891d30946a808c9d0c8346d00",
+      "response": {
+        "created_at": 1793726481,
+        "id": "task_VQ1AyzPWG1iRlnZ0RyQZNlItMRy5wfML",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_VQ1AyzPWG1iRlnZ0RyQZNlItMRy5wfML"
+      },
+      "final": {
+        "completed_at": 1793726617,
+        "created_at": 1793726481,
+        "error": null,
+        "expires_at": 1794331387,
+        "id": "task_VQ1AyzPWG1iRlnZ0RyQZNlItMRy5wfML",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "images_invalid_data_url",
+      "field": "images",
+      "http": 400,
+      "elapsed_seconds": 0.409,
+      "idempotency_key": "codex-fox-b64-images_invalid_data_url-706b813921d54e2f8b1da26cb5f0c538",
+      "request_hash": "5864f7248f757cc808127bb1864c3e64f2faa1f10b560897bdd4d97e83db58ba",
+      "response": {
+        "code": "fail_to_fetch_task",
+        "message": "{\"code\":\"invalid_reference_image\",\"error\":{\"code\":\"invalid_reference_image\",\"message\":\"image 0 has an invalid data URI\",\"param\":\"image\",\"type\":\"invalid_request_error\"},\"message\":\"image 0 has an invalid data URI\"}\n",
+        "data": null
+      }
+    },
+    {
+      "case": "images_mixed_array",
+      "field": "images",
+      "http": 200,
+      "elapsed_seconds": 2.165,
+      "idempotency_key": "codex-fox-b64-images_mixed_array-f4548208c15f4f01879b82e77b2c3b1d",
+      "request_hash": "01b078bfd651793b59d70ad1da1db7a10adeae98783f34349bb1d9a4b18a3a53",
+      "response": {
+        "created_at": 1793726483,
+        "id": "task_Foqc7YoDYcTM8gYrPDIRXZwg6pQCFNyP",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_Foqc7YoDYcTM8gYrPDIRXZwg6pQCFNyP"
+      },
+      "final": {
+        "completed_at": 1793726618,
+        "created_at": 1793726483,
+        "error": null,
+        "expires_at": 1794331390,
+        "id": "task_Foqc7YoDYcTM8gYrPDIRXZwg6pQCFNyP",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "images_openai_image_url_objects",
+      "field": "images",
+      "http": 400,
+      "elapsed_seconds": 0.372,
+      "idempotency_key": "codex-fox-b64-images_openai_image_url_objects-26bccb21f83c4aa59370718f34059397",
+      "request_hash": "9945b4ad937e9bda41271c9dd435d646f25b3cef28d1c7a474035672db3d6ab5",
+      "response": {
+        "code": "invalid_request",
+        "message": "json: cannot unmarshal object into Go struct field .Alias.images of type string",
+        "data": null
+      }
+    },
+    {
+      "case": "images_raw_one",
+      "field": "images",
+      "http": 200,
+      "elapsed_seconds": 1.442,
+      "idempotency_key": "codex-fox-b64-images_raw_one-50b09c6510434d6390a9357d19f2d22b",
+      "request_hash": "91be413e4a7e7572ee0f5834fae8b2699d5551ca9bf515a8cc1ef5cb025ec3d7",
+      "response": {
+        "created_at": 1793726479,
+        "id": "task_wODB44G1d0Po1FJ9YrNDKk52iqko9ocK",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_wODB44G1d0Po1FJ9YrNDKk52iqko9ocK"
+      },
+      "final": {
+        "completed_at": 1793726578,
+        "created_at": 1793726479,
+        "error": null,
+        "expires_at": 1794331364,
+        "id": "task_wODB44G1d0Po1FJ9YrNDKk52iqko9ocK",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "images_raw_scalar",
+      "field": "images",
+      "http": 400,
+      "elapsed_seconds": 0.921,
+      "idempotency_key": "codex-fox-b64-images_raw_scalar-858508032cca4865b81fc7ff4c723386",
+      "request_hash": "21e530a8753151dba7d92815d5e807e9717e5b98655c6e9539a84fe5864b42c9",
+      "response": {
+        "code": "invalid_request",
+        "message": "json: cannot unmarshal string into Go struct field .Alias.images of type []string",
+        "data": null
+      }
+    },
+    {
+      "case": "images_raw_two",
+      "field": "images",
+      "http": 200,
+      "elapsed_seconds": 2.452,
+      "idempotency_key": "codex-fox-b64-images_raw_two-03be4b3cb6b64b2d81520ac3ecc2c987",
+      "request_hash": "30f0e2e2ce5308c587f899bfa1b485e2eaef38f0a601b81793ef1ce776597569",
+      "response": {
+        "created_at": 1793726481,
+        "id": "task_7RoWII7lU2EqFlaQAiVxG1TO1ECzJqgG",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "task_id": "task_7RoWII7lU2EqFlaQAiVxG1TO1ECzJqgG"
+      },
+      "final": {
+        "completed_at": 1793726579,
+        "created_at": 1793726481,
+        "error": null,
+        "expires_at": 1794331373,
+        "id": "task_7RoWII7lU2EqFlaQAiVxG1TO1ECzJqgG",
+        "model": "gemini-omni-flash",
+        "object": "video",
+        "progress": 100,
+        "prompt": "A red circle and a green circle move slowly sideways on a pale blue background. Preserve reference objects and colors. Static camera.",
+        "remixed_from_video_id": null,
+        "seconds": "3",
+        "size": "1280x720",
+        "status": "completed"
+      }
+    },
+    {
+      "case": "images_url_objects",
+      "field": "images",
+      "http": 400,
+      "elapsed_seconds": 0.96,
+      "idempotency_key": "codex-fox-b64-images_url_objects-8bc977c7a8ac4888bcf45815c016b8ef",
+      "request_hash": "98e2ff5b7406980538c57fc2735c2a3a7dedc68871404b4f1adfa07bad6c1928",
+      "response": {
+        "code": "invalid_request",
+        "message": "json: cannot unmarshal object into Go struct field .Alias.images of type string",
+        "data": null
+      }
+    }
+  ],
+  "direct_artifacts": [
+    {
+      "case": "images_raw_one",
+      "task_id": "task_wODB44G1d0Po1FJ9YrNDKk52iqko9ocK",
+      "content_type": "video/mp4",
+      "bytes": 1304128,
+      "sha256": "d6f50abe71414120ef551644d323d1cbdddfde41c96981d5004f3bb491b2376e",
+      "ffprobe": {
+        "programs": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio"
+          }
+        ],
+        "format": {
+          "duration": "3.029333"
+        }
+      },
+      "full_decode": "passed"
+    },
+    {
+      "case": "images_data_url_one",
+      "task_id": "task_FTbRKmLK7sXF7M5SIXV4jAn4RJpZqoz1",
+      "content_type": "video/mp4",
+      "bytes": 1288039,
+      "sha256": "1c901810554115494f305aa01114a03be7552623694b313d8958e966ab253ac2",
+      "ffprobe": {
+        "programs": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio"
+          }
+        ],
+        "format": {
+          "duration": "3.029333"
+        }
+      },
+      "full_decode": "passed"
+    },
+    {
+      "case": "images_raw_two",
+      "task_id": "task_7RoWII7lU2EqFlaQAiVxG1TO1ECzJqgG",
+      "content_type": "video/mp4",
+      "bytes": 1309410,
+      "sha256": "f3b035d9e780e85a6cb0845741b51cce4350cb317a771a2004b51264546ac0af",
+      "ffprobe": {
+        "programs": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio"
+          }
+        ],
+        "format": {
+          "duration": "3.029333"
+        }
+      },
+      "full_decode": "passed"
+    },
+    {
+      "case": "images_data_url_two",
+      "task_id": "task_VQ1AyzPWG1iRlnZ0RyQZNlItMRy5wfML",
+      "content_type": "video/mp4",
+      "bytes": 1312221,
+      "sha256": "d15e4d00b7e1cf5b305b1667d31ecbaf1cebc6ec2ea212a3b83f30e8e564276f",
+      "ffprobe": {
+        "programs": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio"
+          }
+        ],
+        "format": {
+          "duration": "3.029333"
+        }
+      },
+      "full_decode": "passed"
+    },
+    {
+      "case": "images_mixed_array",
+      "task_id": "task_Foqc7YoDYcTM8gYrPDIRXZwg6pQCFNyP",
+      "content_type": "video/mp4",
+      "bytes": 1292981,
+      "sha256": "0159c26f796e021e59cc4eb93fbe3fa1dbb12bfe81397665691e101f89351d0c",
+      "ffprobe": {
+        "programs": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio"
+          }
+        ],
+        "format": {
+          "duration": "3.029333"
+        }
+      },
+      "full_decode": "passed"
+    },
+    {
+      "case": "image_urls_invalid_data_url",
+      "task_id": "task_bOpEcTP1Q9uFqM4CcsPYFlW8JjoatFeS",
+      "content_type": "video/mp4",
+      "bytes": 1383803,
+      "sha256": "24e8a7be99894192568f07b68826e3edb37980f896bb18f6545ec52f63db4479",
+      "ffprobe": {
+        "programs": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio"
+          }
+        ],
+        "format": {
+          "duration": "3.029333"
+        }
+      },
+      "full_decode": "passed"
+    },
+    {
+      "case": "image_urls_data_url_one",
+      "task_id": "task_PzCUdVba1nwHJkXuqxuB7icqu99n1q3Z",
+      "content_type": "video/mp4",
+      "bytes": 1383035,
+      "sha256": "1891bd1a0aed33f88d52e579e1a52e348e486d6c82279c5b58a70151f9bf9d58",
+      "ffprobe": {
+        "programs": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio"
+          }
+        ],
+        "format": {
+          "duration": "3.029333"
+        }
+      },
+      "full_decode": "passed"
+    }
+  ],
+  "draft_previews": [
+    {
+      "case": "single_raw",
+      "http": 200,
+      "hash": "e5a62c0d4baa553f5bf8d28feec637006123c5ddb7edcc5dbff8dc43496d9aa0",
+      "response": null
+    },
+    {
+      "case": "single_data_url",
+      "http": 200,
+      "hash": "e5a62c0d4baa553f5bf8d28feec637006123c5ddb7edcc5dbff8dc43496d9aa0",
+      "response": null
+    },
+    {
+      "case": "two_raw",
+      "http": 200,
+      "hash": "a683a0f0ef54f1c6eaa9adfd1da353c36b3e657763afa4f55c07e064f0a5f5bb",
+      "response": null
+    },
+    {
+      "case": "two_data_url",
+      "http": 200,
+      "hash": "a683a0f0ef54f1c6eaa9adfd1da353c36b3e657763afa4f55c07e064f0a5f5bb",
+      "response": null
+    },
+    {
+      "case": "mixed",
+      "http": 200,
+      "hash": "a683a0f0ef54f1c6eaa9adfd1da353c36b3e657763afa4f55c07e064f0a5f5bb",
+      "response": null
+    },
+    {
+      "case": "b64_json_object",
+      "http": 200,
+      "hash": "e5a62c0d4baa553f5bf8d28feec637006123c5ddb7edcc5dbff8dc43496d9aa0",
+      "response": null
+    },
+    {
+      "case": "data_mime_object",
+      "http": 400,
+      "hash": null,
+      "response": {
+        "error": {
+          "code": "invalid_reference",
+          "message": "Reference object requires url",
+          "type": "invalid_reference"
+        }
+      }
+    },
+    {
+      "case": "url_object",
+      "http": 200,
+      "hash": "e5a62c0d4baa553f5bf8d28feec637006123c5ddb7edcc5dbff8dc43496d9aa0",
+      "response": null
+    }
+  ],
+  "effective_previews": [
+    {
+      "case": "single_raw",
+      "http": 200,
+      "account_id": 2150,
+      "request_hash": "4d2064c37f4bf385b82823d7e9dc2639f3c8346ec3f5bd2cf64a547a7d039772",
+      "template_ref": {
+        "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+        "version": 1
+      }
+    },
+    {
+      "case": "single_data_url",
+      "http": 200,
+      "account_id": 2150,
+      "request_hash": "4d2064c37f4bf385b82823d7e9dc2639f3c8346ec3f5bd2cf64a547a7d039772",
+      "template_ref": {
+        "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+        "version": 1
+      }
+    },
+    {
+      "case": "two_raw",
+      "http": 200,
+      "account_id": 2150,
+      "request_hash": "3a38bb6c4ba31f015ef7d00b5433f62e1c14856e6de543e26e753ac2eb1d60f4",
+      "template_ref": {
+        "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+        "version": 1
+      }
+    },
+    {
+      "case": "two_data_url",
+      "http": 200,
+      "account_id": 2150,
+      "request_hash": "3a38bb6c4ba31f015ef7d00b5433f62e1c14856e6de543e26e753ac2eb1d60f4",
+      "template_ref": {
+        "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+        "version": 1
+      }
+    },
+    {
+      "case": "mixed",
+      "http": 200,
+      "account_id": 2150,
+      "request_hash": "3a38bb6c4ba31f015ef7d00b5433f62e1c14856e6de543e26e753ac2eb1d60f4",
+      "template_ref": {
+        "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+        "version": 1
+      }
+    },
+    {
+      "case": "b64_json_object",
+      "http": 200,
+      "account_id": 2150,
+      "request_hash": "4d2064c37f4bf385b82823d7e9dc2639f3c8346ec3f5bd2cf64a547a7d039772",
+      "template_ref": {
+        "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+        "version": 1
+      }
+    },
+    {
+      "case": "url_object",
+      "http": 200,
+      "account_id": 2150,
+      "request_hash": "4d2064c37f4bf385b82823d7e9dc2639f3c8346ec3f5bd2cf64a547a7d039772",
+      "template_ref": {
+        "id": "custom-48b1d051-aa42-4048-a350-12d363a54fe6",
+        "version": 1
+      }
+    }
+  ],
+  "gateway_results": [
+    {
+      "case": "single_raw",
+      "task_id": "mt_283f6944-d9f5-46a7-bb4f-490fecc1419b",
+      "status": "completed",
+      "account_id": 2150,
+      "upstream_http": 200,
+      "request_hash": "4d2064c37f4bf385b82823d7e9dc2639f3c8346ec3f5bd2cf64a547a7d039772",
+      "expected_request_hash": "4d2064c37f4bf385b82823d7e9dc2639f3c8346ec3f5bd2cf64a547a7d039772",
+      "wire_images_data_url_array_verified": true,
+      "billing": {
+        "accepted": "0.00000000",
+        "calculation": {
+          "currency": "USD",
+          "items": [
+            {
+              "name": "generation",
+              "unit": "second",
+              "original": [
+                "4"
+              ],
+              "quantity": "4",
+              "unit_price": "0.17",
+              "raw_amount": "0.68",
+              "trigger": "success"
+            }
+          ],
+          "total": "0.68000000",
+          "uncapped": "0.68000000",
+          "missing_usage": []
+        },
+        "currency": "USD",
+        "maximum_charge": "0.68000000",
+        "multiplier": "1",
+        "price_version": "6e3b0e6e2fe11dd60584a461c55157879ce2853dd73746916f311ac498fefc68",
+        "quantities": {
+          "accepted_input_image_duration": [],
+          "accepted_input_images": [
+            "1"
+          ],
+          "artifact_duration": [
+            "4.032"
+          ],
+          "fixed_duration": [
+            "4"
+          ],
+          "request_duration": [
+            "4"
+          ],
+          "successful_outputs": [
+            "1"
+          ],
+          "task_count": [
+            "1"
+          ],
+          "upstream_progress": [
+            "100"
+          ]
+        },
+        "refunded": "0.00000000",
+        "released": "0.00000000",
+        "reserved": "0.68000000",
+        "settled": "0.68000000",
+        "state": "settled",
+        "time_multiplier": "1",
+        "version": 14
+      },
+      "diagnostic": "upstream_status_code=200",
+      "submission": {
+        "encoding": "json",
+        "method": "POST",
+        "path": "/v1/videos",
+        "references": {
+          "audio": 0,
+          "image": 1,
+          "video": 0
+        },
+        "request": {
+          "aspect_ratio": "16:9",
+          "async": true,
+          "duration": 4,
+          "images": [
+            "[image/png 编码内容已省略，4982 字符]"
+          ],
+          "model": "gemini-omni-flash",
+          "prompt": "Reference shapes move gently. Static camera.",
+          "resolution": "720p"
+        },
+        "request_hash": "4d2064c37f4bf385b82823d7e9dc2639f3c8346ec3f5bd2cf64a547a7d039772",
+        "response": {
+          "created_at": 1793726747,
+          "id": "task_XoGRFwhn9PEMfVa78CEEUhxJ2tfuSQ74",
+          "model": "gemini-omni-flash",
+          "status": "queued",
+          "task_id": "task_XoGRFwhn9PEMfVa78CEEUhxJ2tfuSQ74"
+        },
+        "response_content_type": "application/json; charset=utf-8",
+        "response_status_code": 200,
+        "stage": "accepted"
+      },
+      "artifact": {
+        "content_type": "video/mp4",
+        "bytes": 1391753,
+        "sha256": "b20251330ab9999d78cf1c9a2bcda3bce6523cdf875c43877356b7ca4086de97",
+        "ffprobe": {
+          "programs": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "width": 1280,
+              "height": 720
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio"
+            }
+          ],
+          "format": {
+            "duration": "4.032000"
+          }
+        },
+        "full_decode": "passed"
+      }
+    },
+    {
+      "case": "two_raw",
+      "task_id": "mt_27aa28dd-bae0-4990-81b7-e44676304ee6",
+      "status": "completed",
+      "account_id": 2150,
+      "upstream_http": 200,
+      "request_hash": "3a38bb6c4ba31f015ef7d00b5433f62e1c14856e6de543e26e753ac2eb1d60f4",
+      "expected_request_hash": "3a38bb6c4ba31f015ef7d00b5433f62e1c14856e6de543e26e753ac2eb1d60f4",
+      "wire_images_data_url_array_verified": true,
+      "billing": {
+        "accepted": "0.00000000",
+        "calculation": {
+          "currency": "USD",
+          "items": [
+            {
+              "name": "generation",
+              "unit": "second",
+              "original": [
+                "4"
+              ],
+              "quantity": "4",
+              "unit_price": "0.17",
+              "raw_amount": "0.68",
+              "trigger": "success"
+            }
+          ],
+          "total": "0.68000000",
+          "uncapped": "0.68000000",
+          "missing_usage": []
+        },
+        "currency": "USD",
+        "maximum_charge": "0.68000000",
+        "multiplier": "1",
+        "price_version": "6e3b0e6e2fe11dd60584a461c55157879ce2853dd73746916f311ac498fefc68",
+        "quantities": {
+          "accepted_input_image_duration": [],
+          "accepted_input_images": [
+            "2"
+          ],
+          "artifact_duration": [
+            "4.032"
+          ],
+          "fixed_duration": [
+            "4"
+          ],
+          "request_duration": [
+            "4"
+          ],
+          "successful_outputs": [
+            "1"
+          ],
+          "task_count": [
+            "1"
+          ],
+          "upstream_progress": [
+            "100"
+          ]
+        },
+        "refunded": "0.00000000",
+        "released": "0.00000000",
+        "reserved": "0.68000000",
+        "settled": "0.68000000",
+        "state": "settled",
+        "time_multiplier": "1",
+        "version": 14
+      },
+      "diagnostic": "upstream_status_code=200",
+      "submission": {
+        "encoding": "json",
+        "method": "POST",
+        "path": "/v1/videos",
+        "references": {
+          "audio": 0,
+          "image": 2,
+          "video": 0
+        },
+        "request": {
+          "aspect_ratio": "16:9",
+          "async": true,
+          "duration": 4,
+          "images": [
+            "[image/png 编码内容已省略，4982 字符]",
+            "[image/png 编码内容已省略，4990 字符]"
+          ],
+          "model": "gemini-omni-flash",
+          "prompt": "Reference shapes move gently. Static camera.",
+          "resolution": "720p"
+        },
+        "request_hash": "3a38bb6c4ba31f015ef7d00b5433f62e1c14856e6de543e26e753ac2eb1d60f4",
+        "response": {
+          "created_at": 1793726748,
+          "id": "task_9DpOrjobd2WgCMBjw8mtrcF7MjnHZkxX",
+          "model": "gemini-omni-flash",
+          "status": "queued",
+          "task_id": "task_9DpOrjobd2WgCMBjw8mtrcF7MjnHZkxX"
+        },
+        "response_content_type": "application/json; charset=utf-8",
+        "response_status_code": 200,
+        "stage": "accepted"
+      },
+      "artifact": {
+        "content_type": "video/mp4",
+        "bytes": 1362196,
+        "sha256": "4c9b43bd2d736f955cde394706b634d4030d2dd51a8b842f1245cdde99b93b1d",
+        "ffprobe": {
+          "programs": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "width": 1280,
+              "height": 720
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio"
+            }
+          ],
+          "format": {
+            "duration": "4.032000"
+          }
+        },
+        "full_decode": "passed"
+      }
+    },
+    {
+      "case": "b64_json_object",
+      "task_id": "mt_23772dbc-1854-45b3-bb18-3bfac427d564",
+      "status": "completed",
+      "account_id": 2150,
+      "upstream_http": 200,
+      "request_hash": "4d2064c37f4bf385b82823d7e9dc2639f3c8346ec3f5bd2cf64a547a7d039772",
+      "expected_request_hash": "4d2064c37f4bf385b82823d7e9dc2639f3c8346ec3f5bd2cf64a547a7d039772",
+      "wire_images_data_url_array_verified": true,
+      "billing": {
+        "accepted": "0.00000000",
+        "calculation": {
+          "currency": "USD",
+          "items": [
+            {
+              "name": "generation",
+              "unit": "second",
+              "original": [
+                "4"
+              ],
+              "quantity": "4",
+              "unit_price": "0.17",
+              "raw_amount": "0.68",
+              "trigger": "success"
+            }
+          ],
+          "total": "0.68000000",
+          "uncapped": "0.68000000",
+          "missing_usage": []
+        },
+        "currency": "USD",
+        "maximum_charge": "0.68000000",
+        "multiplier": "1",
+        "price_version": "6e3b0e6e2fe11dd60584a461c55157879ce2853dd73746916f311ac498fefc68",
+        "quantities": {
+          "accepted_input_image_duration": [],
+          "accepted_input_images": [
+            "1"
+          ],
+          "artifact_duration": [
+            "4.032"
+          ],
+          "fixed_duration": [
+            "4"
+          ],
+          "request_duration": [
+            "4"
+          ],
+          "successful_outputs": [
+            "1"
+          ],
+          "task_count": [
+            "1"
+          ],
+          "upstream_progress": [
+            "100"
+          ]
+        },
+        "refunded": "0.00000000",
+        "released": "0.00000000",
+        "reserved": "0.68000000",
+        "settled": "0.68000000",
+        "state": "settled",
+        "time_multiplier": "1",
+        "version": 22
+      },
+      "diagnostic": "upstream_status_code=200",
+      "submission": {
+        "encoding": "json",
+        "method": "POST",
+        "path": "/v1/videos",
+        "references": {
+          "audio": 0,
+          "image": 1,
+          "video": 0
+        },
+        "request": {
+          "aspect_ratio": "16:9",
+          "async": true,
+          "duration": 4,
+          "images": [
+            "[image/png 编码内容已省略，4982 字符]"
+          ],
+          "model": "gemini-omni-flash",
+          "prompt": "Reference shapes move gently. Static camera.",
+          "resolution": "720p"
+        },
+        "request_hash": "4d2064c37f4bf385b82823d7e9dc2639f3c8346ec3f5bd2cf64a547a7d039772",
+        "response": {
+          "created_at": 1793726747,
+          "id": "task_daZqbK7bm95jomD0uUMvNjulY4p2ltsW",
+          "model": "gemini-omni-flash",
+          "status": "queued",
+          "task_id": "task_daZqbK7bm95jomD0uUMvNjulY4p2ltsW"
+        },
+        "response_content_type": "application/json; charset=utf-8",
+        "response_status_code": 200,
+        "stage": "accepted"
+      },
+      "artifact": {
+        "content_type": "video/mp4",
+        "bytes": 1390476,
+        "sha256": "8a64609fb6b29f4f0066761e274e90329ad6c253a798680a934684f8817a035e",
+        "ffprobe": {
+          "programs": [],
+          "streams": [
+            {
+              "codec_name": "h264",
+              "codec_type": "video",
+              "width": 1280,
+              "height": 720
+            },
+            {
+              "codec_name": "aac",
+              "codec_type": "audio"
+            }
+          ],
+          "format": {
+            "duration": "4.032000"
+          }
+        },
+        "full_decode": "passed"
+      }
+    }
+  ]
+}

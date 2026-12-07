@@ -16,12 +16,6 @@ SEALED = {
     '261_group_usage_rollup_nonblocking_build.sql': '5b6e9b57f9b354a96c6870185c034db8adc7def944efcddf654e39cd97770718',
     '262_channel_pricing_ultrafast_multiplier.sql': '458752b3523254ee60ab4a821261ab64df9216a6f208c1960e7b816f8c7cfd1d',
 }
-
-
-RETENTION_RELEASES = ('v1.3.43', 'v1.3.44')
-RETENTION_SQL = {'263_media_artifact_delivery.sql': '129a587cc1415eaa10bddebeebb46d80264addf172ea0b18be68bf2e573aaa1f'}
-
-
 LOGIN_FIREWALL_SEALED = {
     '264_login_protection.sql': 'ac928f678c44056a2453668b622341406ffc4345dfde6830da5be20e099dde44',
 }
@@ -46,22 +40,20 @@ def validate(version, before, target, folder):
     if before == target:
         return []
     if version == VERSION:
-        inventory = SEALED
-    elif version in RETENTION_RELEASES:
-        inventory = RETENTION_SQL
+        sealed = SEALED
     elif version and version == reviewed_login_firewall_release():
-        inventory = LOGIN_FIREWALL_SEALED
+        sealed = LOGIN_FIREWALL_SEALED
     else:
         raise ValueError('new migrations require an explicitly reviewed release')
     missing = set(target) - set(before)
-    if not missing or not missing <= inventory.keys():
+    if not missing or not missing <= sealed.keys():
         raise ValueError('outside sealed migration inventory')
     if any(target.get(k) != v for k, v in before.items()):
         raise ValueError('historical migrations changed or disappeared')
-    if any(target.get(k) != v for k, v in inventory.items()):
+    if any(target.get(k) != v for k, v in sealed.items()):
         raise ValueError('release differs from sealed migration checksums')
     files = []
-    for name, digest in inventory.items():
+    for name, digest in sealed.items():
         sql = (folder / name).read_text(encoding='utf8').replace('\r\n', '\n').strip()
         if hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('sealed SQL source checksum mismatch')
@@ -75,7 +67,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | LOGIN_FIREWALL_SEALED).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):

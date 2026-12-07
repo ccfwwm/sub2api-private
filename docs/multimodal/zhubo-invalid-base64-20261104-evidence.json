@@ -1,0 +1,192 @@
+{
+  "verified_at": "2026-11-04T01:46:13.632657+08:00",
+  "upstream": "https://video.zhubo.asia",
+  "model": "gemini-omni-flash",
+  "negative_cases_rejected": 8,
+  "both_fields_decode_invalid_references": true,
+  "production_configuration_modified": false,
+  "current_template": {
+    "id": "custom-f97e621a-5f47-40ff-ac38-5a88c47e255b",
+    "version": 1,
+    "name": "omni-bas64-视频组",
+    "materials": [
+      {
+        "kind": "image",
+        "shape": "string",
+        "target": "images",
+        "encoding": "data_url"
+      },
+      {
+        "kind": "video",
+        "shape": "preserve",
+        "target": "videos",
+        "encoding": "preserve"
+      },
+      {
+        "kind": "audio",
+        "shape": "preserve",
+        "target": "audios",
+        "encoding": "preserve"
+      }
+    ]
+  },
+  "fixtures": {
+    "valid_png_sha256": "dc792ceeebcec36c49c07134024b2692f0c98bb915241986d4d172e12da39976",
+    "image_size": "512x512",
+    "bad_syntax": "data:image/png;base64,%%%INVALID_BASE64%%%",
+    "valid_base64_not_image": "data:image/png;base64,VGhpcyBpcyBub3QgYW4gaW1hZ2Uu",
+    "truncated_png": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAAAOT0lEQVR4nO3VQY4b2XZF0T8htz3/objttvsGVA==",
+    "total_cases": 9
+  },
+  "submissions": [
+    {
+      "case": "images_invalid_syntax_array",
+      "field": "images",
+      "http": 500,
+      "elapsed_seconds": 1.015,
+      "idempotency_key": "codex-zhubo-invalid-images_invalid_syntax_array-b11442d03e8547f3b34db51a774e2fd2",
+      "request_hash": "ac4733307207e19fac2f11bec75a15ca7a73a5758a4449b64e26fe6d77d55ed4",
+      "response": {
+        "error": {
+          "message": "参考图 1 无法读取：图片数据格式不正确"
+        },
+        "request_id": "task_req_24613ad773a337c598da9ac9ab936139"
+      }
+    },
+    {
+      "case": "images_valid_base64_not_image",
+      "field": "images",
+      "http": 500,
+      "elapsed_seconds": 1.285,
+      "idempotency_key": "codex-zhubo-invalid-images_valid_base64_not_image-59e2883ca33a4fb7930ff45589ffe87a",
+      "request_hash": "71589e5c2a01111f16fef8bf60c2b097570d0e6b90b50f45337aa63b12c8c94a",
+      "response": {
+        "error": {
+          "message": "参考图 1 无法读取：Input buffer contains unsupported image format"
+        },
+        "request_id": "task_req_0c0bcbfbdc816d273a35ed4e6813bb6c"
+      }
+    },
+    {
+      "case": "images_truncated_png",
+      "field": "images",
+      "http": 500,
+      "elapsed_seconds": 1.055,
+      "idempotency_key": "codex-zhubo-invalid-images_truncated_png-0d6f402302aa4b17acdff4a2f9a7e28d",
+      "request_hash": "422b7b0f4586cd59d299990d5c9ae3e6f88fa797d8d661a9d8f312276ae4ff55",
+      "response": {
+        "error": {
+          "message": "参考图 1 无法读取：pngload_buffer: end of stream"
+        },
+        "request_id": "task_req_92389deacb7d8d8cce07523224c74777"
+      }
+    },
+    {
+      "case": "images_invalid_syntax_scalar",
+      "field": "images",
+      "http": 500,
+      "elapsed_seconds": 0.75,
+      "idempotency_key": "codex-zhubo-invalid-images_invalid_syntax_scalar-b54d20d1d4264f7bb3b277dfe31639e6",
+      "request_hash": "3858b387fe720ab47f933726674d199ba9ae59c62ce7711bd23d214681a08b85",
+      "response": {
+        "error": {
+          "message": "参考图 1 无法读取：图片数据格式不正确"
+        },
+        "request_id": "task_req_f1170678b50ac5f9ffe4b3efb749ae9a"
+      }
+    },
+    {
+      "case": "image_urls_invalid_syntax_array",
+      "field": "image_urls",
+      "http": 500,
+      "elapsed_seconds": 1.028,
+      "idempotency_key": "codex-zhubo-invalid-image_urls_invalid_syntax_array-548b2014356c4c3dae14ed3f51b46ac6",
+      "request_hash": "2c6e1011d6c71a9759e89e80b7de1bb795d3c010eb918baf788d88cec472a27e",
+      "response": {
+        "error": {
+          "message": "参考图 1 无法读取：图片数据格式不正确"
+        },
+        "request_id": "task_req_1f8289341b1dba8fa6576871f7397780"
+      }
+    },
+    {
+      "case": "image_urls_valid_base64_not_image",
+      "field": "image_urls",
+      "http": 500,
+      "elapsed_seconds": 1.015,
+      "idempotency_key": "codex-zhubo-invalid-image_urls_valid_base64_not_image-e523e442f7dd418491ec249fb8b34ceb",
+      "request_hash": "860f8d1a020e297edda0b5e94610c521486d3b776a150728d5c1b0905933e5e3",
+      "response": {
+        "error": {
+          "message": "参考图 1 无法读取：Input buffer contains unsupported image format"
+        },
+        "request_id": "task_req_faf734d4d811633789c2257b4e875ed7"
+      }
+    },
+    {
+      "case": "image_urls_truncated_png",
+      "field": "image_urls",
+      "http": 500,
+      "elapsed_seconds": 0.884,
+      "idempotency_key": "codex-zhubo-invalid-image_urls_truncated_png-417fcbdcad464923bfdae2c9bcba6832",
+      "request_hash": "d12de2507a9dd7156d1e5e61a90116d3034d8cb0a1f7c3e5040e9f1c620b0643",
+      "response": {
+        "error": {
+          "message": "参考图 1 无法读取：pngload_buffer: end of stream"
+        },
+        "request_id": "task_req_8682c97bc88d71996223351a68ef002e"
+      }
+    },
+    {
+      "case": "image_urls_invalid_syntax_scalar",
+      "field": "image_urls",
+      "http": 500,
+      "elapsed_seconds": 0.864,
+      "idempotency_key": "codex-zhubo-invalid-image_urls_invalid_syntax_scalar-ee893e1b9ca94c099278d7adef5bbbcd",
+      "request_hash": "1bd1591282467bc702f12702985881458a7984ebbb8cb51271f04d3cbef52b17",
+      "response": {
+        "error": {
+          "message": "参考图 1 无法读取：图片数据格式不正确"
+        },
+        "request_id": "task_req_d01bd963392b16aeedd5762725542fa9"
+      }
+    },
+    {
+      "case": "images_valid_control",
+      "field": "images",
+      "http": 200,
+      "elapsed_seconds": 1.002,
+      "idempotency_key": "codex-zhubo-invalid-images_valid_control-d111267073b342fe8c5cf477513cbee4",
+      "request_hash": "63cab12770cd972638b6b359ab6f060a5d14aa75549d6ee9a538d4fbe58fda2f",
+      "response": {
+        "id": "task_req_bcdbc11d709435fa06f61a4d9cfbc2bf",
+        "task_id": "task_req_bcdbc11d709435fa06f61a4d9cfbc2bf",
+        "object": "video",
+        "model": "gemini-omni-flash",
+        "status": "queued",
+        "progress": 0,
+        "status_url": "https://video.zhubo.asia/v1/videos/task_req_bcdbc11d709435fa06f61a4d9cfbc2bf"
+      }
+    }
+  ],
+  "valid_control_final": {
+    "http": 200,
+    "response": {
+      "id": "task_req_bcdbc11d709435fa06f61a4d9cfbc2bf",
+      "task_id": "task_req_bcdbc11d709435fa06f61a4d9cfbc2bf",
+      "object": "video",
+      "model": "gemini-omni-flash",
+      "status": "failed",
+      "billing_status": "refunded",
+      "generation_status": "failed",
+      "progress": 0,
+      "progress_pct": 0,
+      "progress_text": "所有候选线路均未完成提交：[上游诊断 funai 提交] HTTP 403 code=insufficient_user_quota：insufficient_user_quota: 用户额度不足, 剩余额度: ¥0.000000",
+      "status_url": "https://video.zhubo.asia/v1/videos/task_req_bcdbc11d709435fa06f61a4d9cfbc2bf",
+      "error": "所有候选线路均未完成提交：[上游诊断 funai 提交] HTTP 403 code=insufficient_user_quota：insufficient_user_quota: 用户额度不足, 剩余额度: ¥0.000000",
+      "error_message": "所有候选线路均未完成提交：[上游诊断 funai 提交] HTTP 403 code=insufficient_user_quota：insufficient_user_quota: 用户额度不足, 剩余额度: ¥0.000000",
+      "failed_at": "2026-11-03T17:43:36.660Z",
+      "refund_amount": 0.6
+    }
+  }
+}

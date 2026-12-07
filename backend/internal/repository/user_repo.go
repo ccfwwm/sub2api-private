@@ -293,6 +293,9 @@ func (r *userRepository) Update(ctx context.Context, userIn *service.User, field
 	oldEmail := existing.Email
 
 	updateOp := txClient.User.UpdateOneID(userIn.ID)
+	if fields.RequireRegularUser {
+		updateOp.Where(dbuser.RoleEQ(service.RoleUser))
+	}
 	if fields.Email {
 		updateOp = updateOp.SetEmail(userIn.Email)
 	}

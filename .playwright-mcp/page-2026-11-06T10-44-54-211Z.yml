@@ -1,0 +1,277 @@
+- generic [ref=f1e1]:
+  - generic [ref=f1e28]:
+    - complementary [ref=f1e29]:
+      - generic [ref=f1e30]:
+        - link [ref=f1e31] [cursor=pointer]:
+          - /url: /admin/dashboard
+          - img "Logo" [ref=f1e32]
+        - generic [ref=f1e33]:
+          - link "Sub2API" [ref=f1e34] [cursor=pointer]:
+            - /url: /admin/dashboard
+          - button "v… · 私有版本" [ref=f1e36] [cursor=pointer]
+      - navigation [ref=f1e37]:
+        - generic [ref=f1e38]:
+          - link "仪表盘" [ref=f1e39] [cursor=pointer]:
+            - /url: /admin/dashboard
+          - link "运维监控" [ref=f1e43] [cursor=pointer]:
+            - /url: /admin/ops
+          - link "用户管理" [ref=f1e47] [cursor=pointer]:
+            - /url: /admin/users
+          - link "分组管理" [ref=f1e51] [cursor=pointer]:
+            - /url: /admin/groups
+          - button "渠道管理" [ref=f1e55] [cursor=pointer]
+          - generic [ref=f1e62]:
+            - link "渠道定价" [ref=f1e63] [cursor=pointer]:
+              - /url: /admin/channels/pricing
+            - link "渠道监控" [ref=f1e68] [cursor=pointer]:
+              - /url: /admin/channels/monitor
+          - link "订阅管理" [ref=f1e72] [cursor=pointer]:
+            - /url: /admin/subscriptions
+          - link "账号管理" [ref=f1e76] [cursor=pointer]:
+            - /url: /admin/accounts
+          - button "媒体管理" [ref=f1e80] [cursor=pointer]
+          - link "公告" [ref=f1e87] [cursor=pointer]:
+            - /url: /admin/announcements
+          - link "IP管理" [ref=f1e91] [cursor=pointer]:
+            - /url: /admin/proxies
+          - link "兑换码" [ref=f1e95] [cursor=pointer]:
+            - /url: /admin/redeem
+          - link "优惠码" [ref=f1e99] [cursor=pointer]:
+            - /url: /admin/promo-codes
+          - link "多媒体模型能力" [ref=f1e103] [cursor=pointer]:
+            - /url: /media-capabilities
+          - link "多媒体接口文档" [ref=f1e108] [cursor=pointer]:
+            - /url: /media-docs
+          - link "使用记录" [ref=f1e113] [cursor=pointer]:
+            - /url: /admin/usage
+          - link "操作日志" [ref=f1e117] [cursor=pointer]:
+            - /url: /admin/audit-logs
+          - link "系统设置" [ref=f1e121] [cursor=pointer]:
+            - /url: /admin/settings
+        - generic [ref=f1e126]:
+          - generic [ref=f1e127]: 我的账户
+          - link "API 密钥" [ref=f1e129] [cursor=pointer]:
+            - /url: /keys
+          - link "使用记录" [ref=f1e133] [cursor=pointer]:
+            - /url: /usage
+          - link "媒体任务" [ref=f1e137] [cursor=pointer]:
+            - /url: /media-tasks
+          - link "渠道状态" [ref=f1e142] [cursor=pointer]:
+            - /url: /monitor
+          - link "我的订阅" [ref=f1e146] [cursor=pointer]:
+            - /url: /subscriptions
+          - link "充值/订阅" [ref=f1e150] [cursor=pointer]:
+            - /url: /purchase
+          - link "我的订单" [ref=f1e158] [cursor=pointer]:
+            - /url: /orders
+          - link "兑换" [ref=f1e162] [cursor=pointer]:
+            - /url: /redeem
+          - link "个人资料" [ref=f1e166] [cursor=pointer]:
+            - /url: /profile
+      - generic [ref=f1e170]:
+        - button "深色模式" [ref=f1e171] [cursor=pointer]
+        - button "收起" [ref=f1e175] [cursor=pointer]
+    - generic [ref=f1e179]:
+      - banner [ref=f1e180]:
+        - generic [ref=f1e181]:
+          - generic [ref=f1e183]:
+            - heading "渠道监控" [level=1] [ref=f1e184]
+            - paragraph [ref=f1e185]: 监测各渠道的可用性、延迟和状态
+          - generic [ref=f1e186]:
+            - button "公告" [ref=f1e188] [cursor=pointer]
+            - button "🇨🇳 ZH" [ref=f1e192] [cursor=pointer]:
+              - generic [ref=f1e193]: 🇨🇳
+              - generic [ref=f1e194]: ZH
+            - generic [ref=f1e197]: $0.00
+            - button "用户菜单" [ref=f1e202] [cursor=pointer]:
+              - generic [ref=f1e203]: FI
+              - generic [ref=f1e205]:
+                - generic [ref=f1e206]: fixture
+                - generic [ref=f1e207]: 管理员
+      - main [ref=f1e210]:
+        - generic [ref=f1e211]:
+          - generic [ref=f1e212]:
+            - heading "渠道监控" [level=1] [ref=f1e213]
+            - paragraph [ref=f1e217]: 当前系统设置为 V1 主动探测：可管理监控项并立即检测；V2 聚合不会运行。
+            - tablist "监控管理" [ref=f1e219]:
+              - tab "V2 数据监控配置" [ref=f1e220] [cursor=pointer]
+              - tab "V1 主动探测" [selected] [ref=f1e221] [cursor=pointer]
+          - generic [ref=f1e222]:
+            - generic [ref=f1e224]:
+              - generic [ref=f1e225]:
+                - textbox "搜索监控名称..." [ref=f1e229]
+                - button "Select option" [ref=f1e231] [cursor=pointer]:
+                  - generic [ref=f1e232]: 全部供应商
+                - button "Select option" [ref=f1e237] [cursor=pointer]:
+                  - generic [ref=f1e238]: 全部状态
+              - generic [ref=f1e242]:
+                - button "刷新" [ref=f1e243] [cursor=pointer]
+                - button "模板管理" [ref=f1e246] [cursor=pointer]
+                - button "新增监控" [ref=f1e249] [cursor=pointer]
+            - table [ref=f1e255]:
+              - rowgroup [ref=f1e256]:
+                - row [ref=f1e257]:
+                  - columnheader "名称" [ref=f1e258]
+                  - columnheader "供应商" [ref=f1e261]
+                  - columnheader "主模型" [ref=f1e264]
+                  - columnheader "7 天可用率" [ref=f1e267]
+                  - columnheader "延迟 (ms)" [ref=f1e270]
+                  - columnheader "启用" [ref=f1e273]
+                  - columnheader "操作" [ref=f1e276]
+              - rowgroup [ref=f1e279]:
+                - row [ref=f1e280]:
+                  - cell "图片音视频分组" [ref=f1e281]
+                  - cell "图片 / 视频 / 音频 连接检查" [ref=f1e284]:
+                    - generic [ref=f1e285]: 图片 / 视频 / 音频
+                    - generic [ref=f1e286]: 连接检查
+                  - 'cell "gpt-image-2.5 - 结果已过期 实际结果时间: 2026/10/29 02:40:00" [ref=f1e287]':
+                    - generic [ref=f1e288]:
+                      - generic [ref=f1e289]:
+                        - generic [ref=f1e290]: gpt-image-2.5
+                        - generic [ref=f1e291]: "-"
+                      - generic "2026-10-29T02:40:00+08:00" [ref=f1e293]: 结果已过期
+                      - generic [ref=f1e294]: "实际结果时间: 2026/10/29 02:40:00"
+                  - cell "暂无数据 有效样本：0" [ref=f1e295]:
+                    - text: 暂无数据
+                    - generic [ref=f1e296]: 有效样本：0
+                  - cell "-" [ref=f1e297]
+                  - cell [ref=f1e298]:
+                    - switch [checked] [ref=f1e299] [cursor=pointer]
+                  - cell [ref=f1e300]:
+                    - generic [ref=f1e301]:
+                      - button "立即检测" [ref=f1e302] [cursor=pointer]
+                      - button "复制" [ref=f1e306] [cursor=pointer]
+                      - button "历史结果" [ref=f1e310] [cursor=pointer]
+                      - button "编辑" [ref=f1e314] [cursor=pointer]
+                      - button "删除" [ref=f1e318] [cursor=pointer]
+            - generic [ref=f1e324]:
+              - generic [ref=f1e325]:
+                - paragraph [ref=f1e326]: 显示 1 至 1 共 1 条结果
+                - generic [ref=f1e327]:
+                  - generic [ref=f1e328]: "每页:"
+                  - button "Select option" [ref=f1e331] [cursor=pointer]:
+                    - generic [ref=f1e332]: "20"
+              - navigation "Pagination" [ref=f1e336]:
+                - button "上一页" [disabled] [ref=f1e337]
+                - button "跳转到第 1 页" [ref=f1e340] [cursor=pointer]: "1"
+                - button "下一页" [disabled] [ref=f1e341]
+  - dialog [ref=f1e344]:
+    - generic [ref=f1e345]:
+      - generic [ref=f1e346]:
+        - heading "编辑渠道监控" [level=3] [ref=f1e347]
+        - button "Close modal" [active] [ref=f1e348] [cursor=pointer]
+      - generic [ref=f1e352]:
+        - generic [ref=f1e353]:
+          - generic [ref=f1e354]: 名称 *
+          - textbox "输入监控名称" [ref=f1e355]: 图片音视频分组
+        - generic [ref=f1e356]:
+          - generic [ref=f1e357]: 检查方式
+          - generic [ref=f1e358]:
+            - button "探活 向上游发送轻量 LLM 请求，检测可用性与延迟" [pressed] [ref=f1e359] [cursor=pointer]:
+              - generic [ref=f1e360]: 探活
+              - generic [ref=f1e361]: 向上游发送轻量 LLM 请求，检测可用性与延迟
+            - button "配额 只查询关联账号的用量滚动窗口/余额，不发送探活请求" [disabled] [ref=f1e362]:
+              - generic [ref=f1e363]: 配额
+              - generic [ref=f1e364]: 只查询关联账号的用量滚动窗口/余额，不发送探活请求
+            - button "探活 + 配额 探活的同时查询配额，用量快照附加在主模型结果上" [disabled] [ref=f1e365]:
+              - generic [ref=f1e366]: 探活 + 配额
+              - generic [ref=f1e367]: 探活的同时查询配额，用量快照附加在主模型结果上
+        - generic [ref=f1e368]:
+          - generic [ref=f1e369]: 平台 *
+          - generic [ref=f1e370]:
+            - button "I 图片 / 视频 / 音频" [pressed] [ref=f1e371] [cursor=pointer]:
+              - generic [ref=f1e372]: I
+              - generic [ref=f1e373]: 图片 / 视频 / 音频
+            - button "Anthropic" [ref=f1e374] [cursor=pointer]
+            - button "OpenAI" [ref=f1e378] [cursor=pointer]
+            - button "Gemini" [ref=f1e382] [cursor=pointer]
+            - button "Grok" [ref=f1e386] [cursor=pointer]
+            - button "Antigravity" [ref=f1e390] [cursor=pointer]
+            - button "Kimi" [ref=f1e394] [cursor=pointer]
+            - button "智谱 GLM" [ref=f1e398] [cursor=pointer]
+            - button "DeepSeek" [ref=f1e402] [cursor=pointer]
+            - button "MiniMax" [ref=f1e406] [cursor=pointer]
+            - button "OpenCode" [ref=f1e410] [cursor=pointer]
+        - generic [ref=f1e414]:
+          - generic [ref=f1e415]: 上游地址 *
+          - generic [ref=f1e416]:
+            - textbox "https://api.example.com" [ref=f1e417]: https://example.test
+            - button "使用当前服务" [ref=f1e418] [cursor=pointer]
+        - generic [ref=f1e419]:
+          - generic [ref=f1e420]: API Key
+          - generic [ref=f1e421]:
+            - textbox "留空表示不修改" [ref=f1e422]
+            - button "使用我的 Key" [ref=f1e423] [cursor=pointer]
+        - generic [ref=f1e424]:
+          - generic [ref=f1e425]: 主模型 *
+          - textbox "gpt-4o-mini" [ref=f1e426]: gpt-image-2.5
+        - generic [ref=f1e427]:
+          - generic [ref=f1e428]: 附加模型
+          - generic [ref=f1e429]:
+            - textbox "回车添加附加模型" [ref=f1e431]
+            - paragraph [ref=f1e432]: 按回车添加，支持粘贴批量导入
+        - generic [ref=f1e433]:
+          - heading "检测提示词与延时" [level=3] [ref=f1e434]
+          - generic [ref=f1e435]:
+            - text: 配置对象
+            - combobox "配置对象" [ref=f1e436]:
+              - option "监控默认配置" [selected]
+              - option "gpt-image-2.5"
+          - paragraph [ref=f1e437]: 留空继承默认值；逐模型配置优先。
+          - generic [ref=f1e438]:
+            - text: 检测提示词
+            - textbox "检测提示词" [ref=f1e439]:
+              - /placeholder: 留空使用当前协议的默认提示词
+          - generic [ref=f1e440]:
+            - generic [ref=f1e441]:
+              - text: 正常耗时上限（秒）
+              - spinbutton "正常耗时上限（秒）" [ref=f1e442]
+            - generic [ref=f1e443]:
+              - text: 单次请求超时（秒）
+              - spinbutton "单次请求超时（秒）" [ref=f1e444]
+            - generic [ref=f1e445]:
+              - text: 生成总观察期限（秒）
+              - spinbutton "生成总观察期限（秒）" [ref=f1e446]
+          - paragraph [ref=f1e447]: 成功但超过正常耗时上限显示降级，仍计入可用率。异步生成使用总耗时；生成中不计入失败。
+        - generic [ref=f1e448]:
+          - heading "媒体检测配置" [level=3] [ref=f1e449]
+          - generic [ref=f1e450]:
+            - text: 检测内容
+            - combobox "检测内容" [ref=f1e451]:
+              - option "连接检查（默认，不生成）" [selected]
+              - option "生成检测（上游可能收费）"
+          - paragraph [ref=f1e452]: 读取模型列表，检查鉴权和所选模型是否可见。连接通过不代表生成通过。
+          - generic [ref=f1e453]:
+            - text: 配置模型
+            - combobox "配置模型" [ref=f1e454]:
+              - option "gpt-image-2.5" [selected]
+          - paragraph [ref=f1e455]: 模型名称须与该 Key 的 /v1/models 返回值完全一致。上游模型是实际发送的模型 ID；模型名称与域名不决定协议。
+          - generic [ref=f1e456]:
+            - generic [ref=f1e457]:
+              - text: 协议模板
+              - combobox "协议模板" [ref=f1e458]:
+                - option "请选择当前模板" [selected]
+            - generic [ref=f1e459]:
+              - text: 上游模型
+              - textbox "上游模型" [ref=f1e460]: gpt-image-2.5
+          - group [ref=f1e461]:
+            - generic "高级能力覆盖（未知模型时长、允许产物域名等）" [ref=f1e462] [cursor=pointer]
+        - generic [ref=f1e463]:
+          - generic [ref=f1e464]: 分组名称
+          - textbox "可选，用于在用户视图中聚合显示" [ref=f1e465]
+        - generic [ref=f1e466]:
+          - generic [ref=f1e467]: 检测间隔 (秒) *
+          - spinbutton [ref=f1e468]: "1800"
+          - paragraph [ref=f1e469]: 范围：15 - 3600 秒
+        - generic [ref=f1e470]:
+          - generic [ref=f1e471]: 随机抖动 (± 秒)
+          - spinbutton [ref=f1e472]: "0"
+          - paragraph [ref=f1e473]: 每次检测在间隔基础上正负随机偏移该秒数，0 表示固定间隔；需满足 间隔 - 抖动 ≥ 15 秒
+        - generic [ref=f1e474]:
+          - generic [ref=f1e475]: 启用监控
+          - switch [checked] [ref=f1e476] [cursor=pointer]
+        - group [ref=f1e477]:
+          - generic "高级（可选）" [ref=f1e478] [cursor=pointer]
+      - generic [ref=f1e480]:
+        - button "取消" [ref=f1e481] [cursor=pointer]
+        - button "更新" [ref=f1e482] [cursor=pointer]

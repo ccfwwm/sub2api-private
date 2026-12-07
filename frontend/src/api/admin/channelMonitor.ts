@@ -403,6 +403,14 @@ export async function listHistory(
   return data
 }
 
+export async function discoverModels(
+  request: { provider: Provider; endpoint: string; api_key?: string; monitor_id?: number },
+  signal: AbortSignal,
+): Promise<string[]> {
+  const { data } = await apiClient.post<{ models: string[] }>('/admin/channel-monitors/models', request, { signal })
+  return data.models
+}
+
 export const channelMonitorAPI = {
   list,
   get,
@@ -413,6 +421,7 @@ export const channelMonitorAPI = {
   runNow,
   confirmMediaTaskReset,
   listHistory,
+  discoverModels,
 }
 
 export default channelMonitorAPI

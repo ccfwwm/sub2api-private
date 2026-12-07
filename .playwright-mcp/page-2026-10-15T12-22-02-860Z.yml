@@ -1,0 +1,39 @@
+- generic [active] [ref=f1e1]:
+  - complementary [ref=f1e2]:
+    - heading "词元互联 ↗" [level=2] [ref=f1e3]:
+      - text: 词元互联
+      - generic [ref=f1e4]: ↗
+    - paragraph [ref=f1e5]: MEDIA API / DOCUMENTATION
+    - navigation
+    - generic [ref=f1e6]:
+      - paragraph [ref=f1e7]: API BASE
+      - code [ref=f1e8]: https://code.aicodeme.xyz
+      - paragraph [ref=f1e9]: 已发布文档
+      - link "管理 API Key ↗" [ref=f1e10] [cursor=pointer]:
+        - /url: /keys
+  - main [ref=f1e11]:
+    - generic [ref=f1e12]:
+      - generic [ref=f1e13]: IMAGEVIDEO · 开发者指南
+      - generic [ref=f1e14]:
+        - button "☾ 深色" [ref=f1e15] [cursor=pointer]
+        - button "下载完整 Markdown" [ref=f1e16] [cursor=pointer]
+        - button "复制完整 Markdown ↗" [ref=f1e17] [cursor=pointer]
+    - generic [ref=f1e18]:
+      - paragraph [ref=f1e19]: CREATE WITH ONE API
+      - heading "词元互联 图片、视频与音乐接口文档" [level=1] [ref=f1e20]:
+        - generic [ref=f1e21]: 词元互联
+        - text: 图片、视频与音乐接口文档
+      - paragraph [ref=f1e22]: 每种调用场景独立列出接口地址、请求参数、示例与响应。
+      - generic [ref=f1e23]:
+        - generic [ref=f1e24]: 图片生成
+        - generic [ref=f1e25]: 视频创作
+        - generic [ref=f1e26]: 音乐生成
+      - generic [ref=f1e27]:
+        - generic [ref=f1e28]: 统一接口地址
+        - code [ref=f1e29]: https://code.aicodeme.xyz
+        - button "复制" [ref=f1e30] [cursor=pointer]
+    - paragraph [ref=f1e32]: 正在读取已发布的接口文档…
+    - generic [ref=f1e33]:
+      - text: 词元互联 ·
+      - link "返回顶部 ↑" [ref=f1e34] [cursor=pointer]:
+        - /url: "#start"

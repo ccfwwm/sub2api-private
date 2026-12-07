@@ -1,0 +1,385 @@
+{
+  "verified_at": "2026-11-17T11:55:15.211467+08:00",
+  "server": "rakserver.aicodeme.cn",
+  "template": "custom-f8f9a4a7-dcc6-4f2c-8694-251fbbb7aaef",
+  "added_url_paths": [
+    "video_url",
+    "metadata.url"
+  ],
+  "recovered_count": 11,
+  "total_settled": "18.20000000",
+  "currency": "USD",
+  "tasks": [
+    {
+      "id": "mt_79337181-fe8b-4016-ab11-d6bde1c1507a",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.20000000",
+      "reserved": "1.20000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.2,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "23d527e6d61e5675c128cf67ed5773fb7655b30eaa9642215db05f753a1c3b6c",
+        "size": 5389222,
+        "duration": 10.026667,
+        "available": true
+      }
+    },
+    {
+      "id": "mt_de0261c3-6c5c-49a9-921c-c15c146a08a1",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.70000000",
+      "reserved": "1.70000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.7,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "33e662644ce08bb2c4357d6d0871f5d9a56b7ce25bc99db6e4e74124bf374140",
+        "size": 4220147,
+        "duration": 10.026667,
+        "available": true
+      }
+    },
+    {
+      "id": "mt_a97d37c9-0101-40ef-9e7e-2dda6dc09c7c",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.70000000",
+      "reserved": "1.70000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.7,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "6ec6f8b235e176d508d4566cf8fb031eaa0d2c513f22a683b472929d3344709a",
+        "size": 4693831,
+        "duration": 10.026667,
+        "available": true
+      }
+    },
+    {
+      "id": "mt_e264b617-678e-4541-babb-9f883f48389d",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.70000000",
+      "reserved": "1.70000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.7,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "0e99385fef1eae19b7e938ad5d8046337fafe79f7a3fe547be6c8c3fe6fa3627",
+        "size": 4884061,
+        "duration": 10.026667,
+        "available": true
+      }
+    },
+    {
+      "id": "mt_1e3b0cf4-6d9b-4f98-9419-11a93755863b",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.70000000",
+      "reserved": "1.70000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.7,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "cdf11715bf58084d4656e9b06300864b5328ae9269a58274110175a6ec762964",
+        "size": 4747684,
+        "duration": 10.026667,
+        "available": true
+      }
+    },
+    {
+      "id": "mt_024391cd-0b6c-497f-8dc7-0647c41aa3f8",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.70000000",
+      "reserved": "1.70000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.7,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "9278d8beb2b8ca911e671dce0e76cdfb7b547ace99073558cf593481aa04bb8b",
+        "size": 4596911,
+        "duration": 10.026667,
+        "available": true
+      }
+    },
+    {
+      "id": "mt_90dc3398-7f90-43a5-9686-b8240f317dea",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.70000000",
+      "reserved": "1.70000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.7,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "13f3f1a2c854b958c7707d9f049ada8d1b4918aca7bab875691e91b6cd73838d",
+        "size": 4445338,
+        "duration": 10.026667,
+        "available": true
+      }
+    },
+    {
+      "id": "mt_94eda3a6-f076-4eaf-ac4b-1b863dce62d4",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.70000000",
+      "reserved": "1.70000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.7,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "1ce563960c99a279ff3165f9992ee9e3ab32637b09912da1740f54f01343518c",
+        "size": 4918586,
+        "duration": 10.026667,
+        "available": true
+      }
+    },
+    {
+      "id": "mt_cc5da4d2-e4d3-413e-9c0e-0fc6a8101a32",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.70000000",
+      "reserved": "1.70000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.7,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "448aee72af4d303176adbafcddd29663e7798dbbcc3f317d08bbd1404ff437c2",
+        "size": 5339828,
+        "duration": 10.026667,
+        "available": true
+      }
+    },
+    {
+      "id": "mt_349be569-2747-4069-bcf0-a257cacd48f1",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.70000000",
+      "reserved": "1.70000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.7,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "ae203a8925775c86921bab81c0da690480eb273847e47edd11ab4c2d16fa583c",
+        "size": 5454166,
+        "duration": 10.026667,
+        "available": true
+      }
+    },
+    {
+      "id": "mt_6fb008b8-059e-45c1-8ca2-fe3f80f56da8",
+      "state": "completed",
+      "settlement": "settled",
+      "captured": "1.70000000",
+      "reserved": "1.70000000",
+      "price_snapshot_preserved": true,
+      "finalizations": 1,
+      "usage_cost": 1.7,
+      "quota_hold": 0.0,
+      "artifact": {
+        "key": "video1",
+        "hash": "3b37a6b32c2932ad5cdcf5e5f1f5edb6e7e8b78e40fd19e5466a8e9fffe62b88",
+        "size": 4308034,
+        "duration": 10.026667,
+        "available": true
+      }
+    }
+  ],
+  "public_range_checks": [
+    {
+      "id": "mt_79337181-fe8b-4016-ab11-d6bde1c1507a",
+      "range_http": 206,
+      "bytes": 1024
+    },
+    {
+      "id": "mt_de0261c3-6c5c-49a9-921c-c15c146a08a1",
+      "range_http": 206,
+      "bytes": 1024
+    },
+    {
+      "id": "mt_a97d37c9-0101-40ef-9e7e-2dda6dc09c7c",
+      "range_http": 206,
+      "bytes": 1024
+    },
+    {
+      "id": "mt_e264b617-678e-4541-babb-9f883f48389d",
+      "range_http": 206,
+      "bytes": 1024
+    },
+    {
+      "id": "mt_1e3b0cf4-6d9b-4f98-9419-11a93755863b",
+      "range_http": 206,
+      "bytes": 1024
+    },
+    {
+      "id": "mt_024391cd-0b6c-497f-8dc7-0647c41aa3f8",
+      "range_http": 206,
+      "bytes": 1024
+    },
+    {
+      "id": "mt_90dc3398-7f90-43a5-9686-b8240f317dea",
+      "range_http": 206,
+      "bytes": 1024
+    },
+    {
+      "id": "mt_94eda3a6-f076-4eaf-ac4b-1b863dce62d4",
+      "range_http": 206,
+      "bytes": 1024
+    },
+    {
+      "id": "mt_cc5da4d2-e4d3-413e-9c0e-0fc6a8101a32",
+      "range_http": 206,
+      "bytes": 1024
+    },
+    {
+      "id": "mt_349be569-2747-4069-bcf0-a257cacd48f1",
+      "range_http": 206,
+      "bytes": 1024
+    },
+    {
+      "id": "mt_6fb008b8-059e-45c1-8ca2-fe3f80f56da8",
+      "range_http": 206,
+      "bytes": 1024
+    }
+  ],
+  "target_public_verification": {
+    "task": "mt_90dc3398-7f90-43a5-9686-b8240f317dea",
+    "http": 200,
+    "status": "completed",
+    "billing": {
+      "accepted": "0.00000000",
+      "calculation": {
+        "currency": "USD",
+        "items": [
+          {
+            "name": "generation",
+            "unit": "request",
+            "original": [
+              "1"
+            ],
+            "quantity": "1",
+            "unit_price": "1.7",
+            "raw_amount": "1.7",
+            "trigger": "success"
+          }
+        ],
+        "total": "1.70000000",
+        "uncapped": "1.70000000",
+        "missing_usage": []
+      },
+      "currency": "USD",
+      "maximum_charge": "1.70000000",
+      "multiplier": "1",
+      "price_version": "96b90ebf8d2a09ee92f596f2979ae377ae21fe9da3a1c17a4c5a5d9e0b0feaec",
+      "quantities": {
+        "accepted_input_images": [
+          "0"
+        ],
+        "artifact_duration": [
+          "10.026667"
+        ],
+        "fixed_duration": [
+          "10"
+        ],
+        "request_duration": [
+          "10"
+        ],
+        "successful_outputs": [
+          "1"
+        ],
+        "task_count": [
+          "1"
+        ],
+        "upstream_progress": [
+          "100"
+        ]
+      },
+      "refunded": "0.00000000",
+      "released": "0.00000000",
+      "reserved": "1.70000000",
+      "settled": "1.70000000",
+      "state": "settled",
+      "time_multiplier": "1",
+      "version": 59
+    },
+    "artifact": {
+      "key": "video1",
+      "type": "video",
+      "mime_type": "video/mp4",
+      "size_bytes": 4445338,
+      "duration_seconds": "10.026667",
+      "content_url": "/v1/tasks/mt_90dc3398-7f90-43a5-9686-b8240f317dea/artifacts/video1/content",
+      "available": true
+    },
+    "site_url": "https://code.aicodeme.cn/v1/tasks/mt_90dc3398-7f90-43a5-9686-b8240f317dea/artifacts/video1/content",
+    "download": {
+      "status": 200,
+      "size": 4445338,
+      "sha256": "13f3f1a2c854b958c7707d9f049ada8d1b4918aca7bab875691e91b6cd73838d",
+      "mime": "video/mp4"
+    },
+    "range": {
+      "status": 206,
+      "bytes": 1024,
+      "content_range": "bytes 0-1023/4445338"
+    },
+    "head": {
+      "status": 200,
+      "mime": "video/mp4"
+    }
+  },
+  "target_full_decode_passed": true,
+  "free_estimate": {
+    "calculation": {
+      "currency": "USD",
+      "items": [
+        {
+          "name": "generation",
+          "unit": "request",
+          "original": [
+            "1"
+          ],
+          "quantity": "1",
+          "unit_price": "1.7",
+          "raw_amount": "1.7",
+          "trigger": "success"
+        }
+      ],
+      "total": "1.70000000",
+      "uncapped": "1.70000000",
+      "missing_usage": []
+    },
+    "currency": "USD",
+    "locks_price": false,
+    "maximum_charge": "1.70000000",
+    "price_version": "96b90ebf8d2a09ee92f596f2979ae377ae21fe9da3a1c17a4c5a5d9e0b0feaec"
+  },
+  "remaining_same_error": 0,
+  "production_backup": "/root/sub2api-ops/model-fixes/cangyuan-omni-20261117-034827",
+  "service_restart": false,
+  "new_generation_submitted": false
+}

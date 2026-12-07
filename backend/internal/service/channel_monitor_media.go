@@ -553,6 +553,8 @@ func (s *ChannelMonitorService) runMonitorMediaGeneration(ctx context.Context, m
 		limit := policy.RequestTimeout
 		if entry.Capability.Template.Mode == "async" {
 			limit = policy.ObservationTimeout
+		} else if kind == "video" {
+			policy = resolveMonitorPolicy(m.ProbeConfig, model, "video_sync")
 		}
 		if policy.NormalLatency >= limit {
 			res.Message = "generation: normal latency must be below the resolved protocol timeout; no submission"

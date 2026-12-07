@@ -132,7 +132,7 @@ func TestBuiltinTemplatesCompleteHTTP(t *testing.T) {
 						return
 					}
 					if template.Mode == "async" {
-						_, _ = io.WriteString(w, `{"id":"job/a","status":"queued"}`)
+						_, _ = io.WriteString(w, `{"id":"job/a","status":"processing"}`)
 						return
 					}
 				}

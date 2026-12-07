@@ -1,9 +1,10 @@
 import { defineComponent } from 'vue'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ChannelMonitor } from '@/api/admin/channelMonitor'
+import type { ChannelMonitor, RunNowResponse } from '@/api/admin/channelMonitor'
 import MonitorActionsCell from '@/components/admin/monitor/MonitorActionsCell.vue'
+import MonitorRunResultDialog from '@/components/admin/monitor/MonitorRunResultDialog.vue'
 import ChannelMonitorView from '@/views/admin/ChannelMonitorView.vue'
 
 const {
@@ -11,16 +12,24 @@ const {
   duplicateMonitor,
   showSuccess,
   showError,
+  isV1Mode,
+  runMonitor,
+  listHistory,
+  fetchPublicSettings,
 } = vi.hoisted(() => ({
   listMonitors: vi.fn(),
   duplicateMonitor: vi.fn(),
   showSuccess: vi.fn(),
   showError: vi.fn(),
+  isV1Mode: vi.fn(),
+  runMonitor: vi.fn(),
+  listHistory: vi.fn(),
+  fetchPublicSettings: vi.fn(),
 }))
 
 
 vi.mock('@/utils/featureFlags', () => ({
-  isChannelMonitorV1Mode: () => true,
+  isChannelMonitorV1Mode: isV1Mode,
   isChannelMonitorV2Mode: () => false,
   getChannelMonitorMode: () => 'v1' as const,
 }))
@@ -35,14 +44,15 @@ vi.mock('@/api/admin', () => ({
       list: listMonitors,
       duplicate: duplicateMonitor,
       update: vi.fn(),
-      runNow: vi.fn(),
+      runNow: runMonitor,
+      listHistory,
       del: vi.fn(),
     },
   },
 }))
 
 vi.mock('@/stores/app', () => ({
-  useAppStore: () => ({ showSuccess, showError }),
+  useAppStore: () => ({ showSuccess, showError, fetchPublicSettings }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -121,6 +131,7 @@ function mountView() {
         MonitorTemplateManagerDialog: true,
         MonitorRunResultDialog: true,
         MonitorPrimaryModelCell: true,
+        RouterLink: RouterLinkStub,
       },
     },
   })
@@ -129,7 +140,9 @@ function mountView() {
 describe('ChannelMonitorView duplicate action', () => {
   beforeEach(() => {
     localStorage.clear()
-    for (const fn of [listMonitors, duplicateMonitor, showSuccess, showError]) fn.mockReset()
+    for (const fn of [listMonitors, duplicateMonitor, showSuccess, showError, runMonitor, listHistory]) fn.mockReset()
+    isV1Mode.mockReturnValue(true)
+    fetchPublicSettings.mockReset().mockResolvedValue(null)
     listMonitors.mockResolvedValue({
       items: [monitor],
       total: 1,
@@ -138,6 +151,65 @@ describe('ChannelMonitorView duplicate action', () => {
       pages: 1,
     })
     duplicateMonitor.mockResolvedValue(makeMonitor({ id: 43, name: 'primary (Copy)', enabled: false }))
+  })
+
+  it('gives V2 users a settings link and disables the V1 run action', async () => {
+    isV1Mode.mockReturnValue(false)
+    const wrapper = mountView()
+    expect(wrapper.text()).toContain('channelMonitorV2.admin.openModeSettings')
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ path: '/admin/settings', query: { tab: 'features' } })
+    const tabs = wrapper.findAll('[role="tab"]')
+    await tabs[1].trigger('click')
+    await flushPromises()
+    const button = wrapper.get('[data-testid="monitor-run-now"]')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('title')).toBe('admin.channelMonitor.runRequiresV1')
+    await button.trigger('click')
+    expect(runMonitor).not.toHaveBeenCalled()
+    expect(showError).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('shows the current V1 run error without presenting old results as success', async () => {
+    runMonitor.mockRejectedValue({ message: 'The stored API key could not be decrypted' })
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-testid="monitor-run-now"]').trigger('click')
+    await flushPromises()
+    expect(runMonitor).toHaveBeenCalledWith(42)
+    expect(listHistory).not.toHaveBeenCalled()
+    expect(showError).toHaveBeenCalledWith('The stored API key could not be decrypted')
+    expect(showSuccess).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('starts checks independently and keeps the dialog on the latest requested monitor', async () => {
+    const other = makeMonitor({ id: 43, name: 'second monitor' })
+    listMonitors.mockResolvedValue({ items: [monitor, other], total: 2, page: 1, page_size: 20, pages: 1 })
+    let finishFirst!: (result: RunNowResponse) => void
+    let finishSecond!: (result: RunNowResponse) => void
+    runMonitor
+      .mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve }))
+      .mockImplementationOnce(() => new Promise(resolve => { finishSecond = resolve }))
+
+    const wrapper = mountView()
+    await flushPromises()
+    const buttons = wrapper.findAll('[data-testid="monitor-run-now"]')
+    await buttons[0].trigger('click')
+    expect(buttons[0].attributes('disabled')).toBeDefined()
+    expect(buttons[1].attributes('disabled')).toBeUndefined()
+    await buttons[1].trigger('click')
+    expect(runMonitor.mock.calls).toEqual([[42], [43]])
+
+    finishSecond({ results: [] })
+    await flushPromises()
+    expect(wrapper.getComponent(MonitorRunResultDialog).props('monitorName')).toBe(other.name)
+    expect(buttons[0].attributes('disabled')).toBeDefined()
+    finishFirst({ results: [] })
+    await flushPromises()
+    expect(wrapper.getComponent(MonitorRunResultDialog).props('monitorName')).toBe(other.name)
+    expect(buttons[0].attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
   })
 
   it('duplicates the selected monitor, reports success, and refreshes the list', async () => {

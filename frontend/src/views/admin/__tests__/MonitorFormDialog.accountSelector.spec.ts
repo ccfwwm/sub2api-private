@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ChannelMonitor } from '@/api/admin/channelMonitor'
 import MonitorFormDialog from '@/components/admin/monitor/MonitorFormDialog.vue'
+import Select from '@/components/common/Select.vue'
 
 const {
   listTemplates,
@@ -11,12 +12,22 @@ const {
   accountsGetById,
   monitorCreate,
   monitorUpdate,
+  discoverModels,
+  keyGroups,
+  listKeys,
+  createKey,
+  listMediaTemplates,
 } = vi.hoisted(() => ({
   listTemplates: vi.fn(),
   accountsList: vi.fn(),
   accountsGetById: vi.fn(),
   monitorCreate: vi.fn(),
   monitorUpdate: vi.fn(),
+  discoverModels: vi.fn(),
+  keyGroups: vi.fn(),
+  listKeys: vi.fn(),
+  createKey: vi.fn(),
+  listMediaTemplates: vi.fn(),
 }))
 
 
@@ -47,11 +58,20 @@ vi.mock('@/api/admin', () => ({
 }))
 
 vi.mock('@/api/keys', () => ({
-  keysAPI: { list: vi.fn() },
+  keysAPI: { list: listKeys, create: createKey },
 }))
 
 vi.mock('@/api/groups', () => ({
-  userGroupsAPI: { getUserGroupRates: vi.fn() },
+  userGroupsAPI: { getAvailable: keyGroups },
+}))
+
+vi.mock('@/api/admin/channelMonitor', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/api/admin/channelMonitor')>(),
+  discoverModels,
+}))
+
+vi.mock('@/api/media-protocols', () => ({
+  mediaProtocolsAPI: { list: listMediaTemplates },
 }))
 
 vi.mock('@/stores/app', () => ({
@@ -116,8 +136,6 @@ function mountDialog(monitor: ChannelMonitor | null = null) {
       stubs: {
         BaseDialog: BaseDialogStub,
         Toggle: true,
-        ModelTagInput: true,
-        MonitorKeyPickerDialog: true,
         MonitorAdvancedRequestConfig: true,
         MonitorMediaConfig: true,
       },
@@ -129,6 +147,11 @@ function mountDialog(monitor: ChannelMonitor | null = null) {
 
 const accountTrigger = (wrapper: VueWrapper) =>
   wrapper.get('[data-testid="monitor-linked-account"] button')
+
+const selectModel = (wrapper: VueWrapper, model: string) => {
+  wrapper.findAllComponents(Select).find(select => select.attributes('data-testid') === 'monitor-primary-model')!
+    .vm.$emit('update:modelValue', model)
+}
 
 const openAccountDropdown = async (wrapper: VueWrapper) => {
   await accountTrigger(wrapper).trigger('click')
@@ -169,6 +192,11 @@ describe('MonitorFormDialog linked account selector', () => {
     accountsGetById.mockReset()
     monitorCreate.mockReset().mockResolvedValue({})
     monitorUpdate.mockReset().mockResolvedValue({})
+    discoverModels.mockReset().mockResolvedValue([])
+    keyGroups.mockReset().mockResolvedValue([])
+    listKeys.mockReset()
+    createKey.mockReset()
+    listMediaTemplates.mockReset().mockResolvedValue([])
   })
 
   it('saves image probes as manual by default and preserves explicit schedule opt-in', async () => {
@@ -182,23 +210,6 @@ describe('MonitorFormDialog linked account selector', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(monitorUpdate.mock.calls[1][1]).toMatchObject({ probe_type: 'image', image_probe_schedule_enabled: true })
-  })
-
-  it('loads a saved streaming probe and can switch it back to sync', async () => {
-    const wrapper = mountDialog(makeMonitor({
-      api_mode: 'responses',
-      probe_config: { request_mode: 'stream', defaults: { prompt: 'Say OK' } },
-    }))
-    await flushPromises()
-    const requestMode = wrapper.get<HTMLSelectElement>('[data-testid="probe-request-mode"]')
-    expect(requestMode.element.value).toBe('stream')
-    await requestMode.setValue('sync')
-    await wrapper.get('form').trigger('submit')
-    await flushPromises()
-    expect(monitorUpdate).toHaveBeenCalledWith(42, expect.objectContaining({
-      api_mode: 'responses',
-      probe_config: { request_mode: 'sync', defaults: { prompt: 'Say OK' } },
-    }))
   })
 
   it('saves custom method, path, headers and body without requiring a model', async () => {
@@ -409,7 +420,7 @@ describe('MonitorFormDialog linked account selector', () => {
     await flushPromises()
     expect(monitorUpdate).not.toHaveBeenCalled()
 
-    await wrapper.get('[data-testid="monitor-primary-model"]').setValue('claude-sonnet-4-5')
+    selectModel(wrapper, 'claude-sonnet-4-5')
     await wrapper.get('#channel-monitor-form').trigger('submit')
     await flushPromises()
     expect(monitorUpdate).toHaveBeenCalledWith(42, expect.objectContaining({
@@ -431,7 +442,7 @@ describe('MonitorFormDialog linked account selector', () => {
     await flushPromises()
 
     await wrapper.get('[data-testid="monitor-check-mode-probe"]').trigger('click')
-    await wrapper.get('[data-testid="monitor-primary-model"]').setValue('claude-sonnet-4-5')
+    selectModel(wrapper, 'claude-sonnet-4-5')
     await wrapper.get('#channel-monitor-form').trigger('submit')
     await flushPromises()
 
@@ -439,20 +450,68 @@ describe('MonitorFormDialog linked account selector', () => {
   })
 
   // P2-7(c)：create 绝不发 0（后端会把 0 存成 &0 触发外键违约），保持 null。
-  it('creates a streaming probe monitor without a linked account', async () => {
+  it('keeps account_id null when creating a probe monitor', async () => {
     const wrapper = mountDialog()
     await flushPromises()
 
     await wrapper.findAll('input[type="text"]')[0].setValue('my monitor')
-    await wrapper.get('[data-testid="monitor-primary-model"]').setValue('claude-sonnet-4-5')
-    await wrapper.get('[data-testid="probe-request-mode"]').setValue('stream')
+    selectModel(wrapper, 'claude-sonnet-4-5')
     await wrapper.get('#channel-monitor-form').trigger('submit')
     await flushPromises()
 
     expect(monitorCreate).toHaveBeenCalledWith(expect.objectContaining({
       check_mode: 'probe',
       account_id: null,
-      probe_config: expect.objectContaining({ request_mode: 'stream' }),
     }))
+  })
+
+  it('creates a key in the selected group and offers the models returned for that key', async () => {
+    keyGroups.mockResolvedValue([{ id: 12, name: 'Text group', status: 'active', platform: 'anthropic' }])
+    listKeys.mockResolvedValueOnce({ items: [], pages: 2 }).mockResolvedValueOnce({
+      items: [{ id: 20, name: 'Existing', key: 'sk-existing', status: 'active', group_id: 12 }], pages: 2,
+    })
+    createKey.mockResolvedValue({ id: 21, name: 'Monitor key', key: 'sk-new-credential', status: 'active', group_id: 12 })
+    discoverModels.mockResolvedValue(['group-model', 'other-model'])
+    const wrapper = mountDialog()
+    await flushPromises()
+    await wrapper.get('input[type="text"]').setValue('Grouped monitor')
+
+    const choose = async (trigger: string, label: string) => {
+      const openDropdowns = new Set(document.querySelectorAll('.select-dropdown-portal'))
+      await wrapper.get(trigger).trigger('click')
+      await nextTick()
+      const dropdown = [...document.querySelectorAll<HTMLElement>('.select-dropdown-portal')].find(element => !openDropdowns.has(element))
+      expect(dropdown).toBeDefined()
+      clickOption(dropdown!, label)
+      await flushPromises()
+    }
+
+    await choose('#monitor-key-group', 'Text group')
+    expect(listKeys).toHaveBeenCalledTimes(2)
+    await choose('#monitor-group-key', 'Existing')
+    expect(discoverModels).toHaveBeenLastCalledWith(expect.objectContaining({ api_key: 'sk-existing' }), expect.any(AbortSignal))
+
+    await wrapper.findAll('button').find(button => button.text() === 'admin.channelMonitor.form.createGroupKey')!.trigger('click')
+    await flushPromises()
+    expect(createKey).toHaveBeenCalledWith(expect.any(String), 12)
+    expect(wrapper.get('#monitor-group-key').text()).toContain('Monitor key')
+    expect(wrapper.get('#monitor-group-key').text()).not.toContain('sk-new-credential')
+    expect(discoverModels).toHaveBeenLastCalledWith({ provider: 'anthropic', endpoint: window.location.origin, api_key: 'sk-new-credential' }, expect.any(AbortSignal))
+    expect(wrapper.get('[data-testid="monitor-endpoint"]').attributes('readonly')).toBeDefined()
+
+    await choose('[data-testid="monitor-primary-model"] button', 'group-model')
+    await choose('[data-testid="monitor-extra-model"] button', 'other-model')
+    await wrapper.get('#channel-monitor-form').trigger('submit')
+    expect(monitorCreate).toHaveBeenCalledWith(expect.objectContaining({ api_key: 'sk-new-credential', primary_model: 'group-model', extra_models: ['other-model'] }))
+  })
+
+  it('loads models with the saved key and keeps an existing model missing from the returned list', async () => {
+    discoverModels.mockResolvedValue(['advertised-model'])
+    const wrapper = mountDialog(makeMonitor({ primary_model: 'legacy-model' }))
+    await flushPromises()
+    expect(discoverModels).toHaveBeenCalledWith({ provider: 'openai', endpoint: 'https://api.example.com', monitor_id: 42 }, expect.any(AbortSignal))
+    await wrapper.get('#channel-monitor-form').trigger('submit')
+    expect(monitorUpdate).toHaveBeenCalledWith(42, expect.objectContaining({ primary_model: 'legacy-model' }))
+    expect(monitorUpdate.mock.calls[0][1]).not.toHaveProperty('api_key')
   })
 })

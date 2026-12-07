@@ -1719,5 +1719,85 @@
     ],
     "content_path": "/v1/videos/{task_id}/content",
     "description": "用于接受公开 URL 或 Data URL 字符串的 /v1/videos 兼容接口。仅普通 reference 图片移除 role 属性；首尾帧及其他未知属性不会静默丢弃。"
+  },
+  {
+    "id": "video-sync-json",
+    "version": "1",
+    "status": "enabled",
+    "schema_version": 1,
+    "name": "视频生成 · 同步 JSON",
+    "description": "适用于 /v1/videos 直接返回视频 URL 的同步接口。",
+    "media_types": ["video"],
+    "operations": ["video"],
+    "mode": "sync_json",
+    "auth": { "mode": "bearer" },
+    "discovery": { "method": "GET", "path": "/v1/models" },
+    "model_ids": ["data[].id"],
+    "submit": { "method": "POST", "path": "/v1/videos", "encoding": "json" },
+    "response": {
+      "status": ["status"],
+      "errors": ["error.message"],
+      "states": { "succeeded": "completed", "completed": "completed", "failed": "failed" },
+      "urls": ["data[].url", "output.video_url", "video_url"],
+      "mime": "video/mp4"
+    },
+    "poll_seconds": 10
+  },
+  {
+    "id": "sub2api-media-task",
+    "version": "1",
+    "status": "enabled",
+    "schema_version": 1,
+    "name": "Sub2API 媒体分组 · 异步任务",
+    "media_types": ["image", "audio", "video"],
+    "operations": ["image", "audio", "video"],
+    "mode": "async",
+    "auth": { "mode": "bearer" },
+    "discovery": { "method": "GET", "path": "/v1/models" },
+    "model_ids": ["data[].id"],
+    "submit": { "method": "POST", "path": "/v1/images/generations", "encoding": "json" },
+    "operation_submit": {
+      "audio": { "method": "POST", "path": "/v1/audio/generations", "encoding": "json" },
+      "video": { "method": "POST", "path": "/v1/videos", "encoding": "json" }
+    },
+    "query": { "method": "GET", "path": "/v1/tasks/{task_id}" },
+    "recover": {
+      "method": "GET",
+      "path": "/v1/media/tasks/recover",
+      "query": { "operation": "{operation}", "idempotency_key": "{idempotency_key}" }
+    },
+    "response": {
+      "task_id": ["id"],
+      "status": ["status"],
+      "progress": ["progress"],
+      "errors": ["diagnostic", "error.message"],
+      "states": { "queued": "in_progress", "in_progress": "in_progress", "processing": "in_progress", "completed": "completed", "failed": "failed", "cancelled": "failed" },
+      "results": [{ "path": "data[]", "url": "content_url", "mime": "mime_type" }]
+    },
+    "poll_seconds": 10
+  },
+  {
+    "id": "sub2api-image-task",
+    "version": "1",
+    "status": "enabled",
+    "schema_version": 1,
+    "name": "Sub2API OpenAI / Grok 图片 · 异步任务",
+    "media_types": ["image"],
+    "operations": ["image"],
+    "mode": "async",
+    "auth": { "mode": "bearer" },
+    "discovery": { "method": "GET", "path": "/v1/models" },
+    "model_ids": ["data[].id"],
+    "submit": { "method": "POST", "path": "/v1/images/generations/async", "encoding": "json" },
+    "query": { "method": "GET", "path": "/v1/images/tasks/{task_id}" },
+    "response": {
+      "task_id": ["id", "task_id"],
+      "status": ["status"],
+      "errors": ["error.message"],
+      "states": { "processing": "in_progress", "completed": "completed", "failed": "failed" },
+      "results": [{ "path": "result.data[]", "url": "url", "base64": "b64_json" }],
+      "mime": "image/png"
+    },
+    "poll_seconds": 10
   }
 ]

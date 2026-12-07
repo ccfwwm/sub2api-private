@@ -1,0 +1,152 @@
+- generic [ref=f8e3]:
+  - complementary [ref=f8e4]:
+    - generic [ref=f8e5]:
+      - link [ref=f8e6] [cursor=pointer]:
+        - /url: /dashboard
+        - img "Logo" [ref=f8e7]
+      - link "词元互联" [ref=f8e9] [cursor=pointer]:
+        - /url: /dashboard
+    - navigation [ref=f8e10]:
+      - generic [ref=f8e11]:
+        - link "仪表盘" [ref=f8e12] [cursor=pointer]:
+          - /url: /dashboard
+        - link "API 密钥" [ref=f8e16] [cursor=pointer]:
+          - /url: /keys
+        - link "音视频接口文档" [ref=f8e20] [cursor=pointer]:
+          - /url: /docs/imagevideo
+        - link "使用记录" [ref=f8e25] [cursor=pointer]:
+          - /url: /usage
+        - link "可用渠道" [ref=f8e29] [cursor=pointer]:
+          - /url: /available-channels
+        - link "渠道状态" [ref=f8e33] [cursor=pointer]:
+          - /url: /monitor
+        - link "我的订阅" [ref=f8e37] [cursor=pointer]:
+          - /url: /subscriptions
+        - link "充值/订阅" [ref=f8e41] [cursor=pointer]:
+          - /url: /purchase
+        - link "我的订单" [ref=f8e49] [cursor=pointer]:
+          - /url: /orders
+        - link "兑换" [ref=f8e53] [cursor=pointer]:
+          - /url: /redeem
+        - link "个人资料" [ref=f8e57] [cursor=pointer]:
+          - /url: /profile
+        - link "图万物" [ref=f8e61] [cursor=pointer]:
+          - /url: /custom/37fd8ee5e6ce9a4a
+        - link "科研无界" [ref=f8e67] [cursor=pointer]:
+          - /url: /custom/4ce4001b3895d5c2
+    - generic [ref=f8e72]:
+      - button "深色模式" [ref=f8e73] [cursor=pointer]
+      - button "收起" [ref=f8e77] [cursor=pointer]
+  - generic [ref=f8e81]:
+    - banner [ref=f8e82]:
+      - generic [ref=f8e83]:
+        - button "切换菜单" [ref=f8e85] [cursor=pointer]
+        - generic [ref=f8e88]:
+          - button "公告" [ref=f8e90] [cursor=pointer]
+          - link "模型广场" [ref=f8e93] [cursor=pointer]:
+            - /url: /model-plaza?embedded=1
+          - button "🇨🇳" [ref=f8e97] [cursor=pointer]
+          - button "用户菜单" [ref=f8e102] [cursor=pointer]:
+            - generic [ref=f8e103]: "40"
+    - main [ref=f8e105]:
+      - generic [ref=f8e106]:
+        - generic [ref=f8e107]:
+          - generic [ref=f8e112]:
+            - paragraph [ref=f8e113]: 总请求数
+            - paragraph [ref=f8e114]: 3,249
+            - paragraph [ref=f8e115]: 所选范围内
+          - generic [ref=f8e120]:
+            - paragraph [ref=f8e121]: 总 Token
+            - paragraph [ref=f8e122]: 524.29M
+            - paragraph [ref=f8e123]:
+              - generic [ref=f8e124]: "输入: 87.56M"
+              - generic [ref=f8e125]: /
+              - generic [ref=f8e126]: "输出: 2.72M"
+              - generic [ref=f8e127]: /
+              - generic [ref=f8e128]: "缓存: 434.00M"
+          - generic [ref=f8e136]:
+            - paragraph [ref=f8e137]: 总消费
+            - paragraph [ref=f8e138]: $75.6575
+            - paragraph [ref=f8e139]:
+              - generic [ref=f8e140]: 标准 $252.1918
+          - generic [ref=f8e145]:
+            - paragraph [ref=f8e146]: 平均耗时
+            - paragraph [ref=f8e147]: 20.31s
+        - generic [ref=f8e148]:
+          - generic [ref=f8e150]:
+            - generic [ref=f8e151]:
+              - generic [ref=f8e152]: "时间范围:"
+              - button "近24小时" [ref=f8e154] [cursor=pointer]
+            - generic [ref=f8e162]:
+              - generic [ref=f8e163]: "粒度:"
+              - button "Select option" [ref=f8e166] [cursor=pointer]:
+                - generic [ref=f8e167]: 按小时
+          - generic [ref=f8e171]:
+            - generic [ref=f8e172]:
+              - generic [ref=f8e173]:
+                - heading "模型分布" [level=3] [ref=f8e174]
+                - generic [ref=f8e176]:
+                  - button "按 Token" [ref=f8e177] [cursor=pointer]
+                  - button "按实际消费" [ref=f8e178] [cursor=pointer]
+              - table [ref=f8e183]:
+                - rowgroup [ref=f8e184]:
+                  - row [ref=f8e185]:
+                    - columnheader "模型" [ref=f8e186]
+                    - columnheader "请求" [ref=f8e187]
+                    - columnheader "Token" [ref=f8e188]
+                    - columnheader "实际" [ref=f8e189]
+                    - columnheader "标准" [ref=f8e190]
+                - rowgroup [ref=f8e191]:
+                  - row [ref=f8e192]:
+                    - cell "gpt-6.1-sol" [ref=f8e193]
+                    - cell "3,242" [ref=f8e195]
+                    - cell "523.82M" [ref=f8e196]
+                    - cell "$75.50" [ref=f8e197]
+                    - cell "$251.67" [ref=f8e198]
+                  - row [ref=f8e199]:
+                    - cell "gpt-5.6-terra" [ref=f8e200]
+                    - cell "7" [ref=f8e202]
+                    - cell "470.32K" [ref=f8e203]
+                    - cell "$0.157" [ref=f8e204]
+                    - cell "$0.523" [ref=f8e205]
+            - generic [ref=f8e206]:
+              - generic [ref=f8e207]:
+                - heading "分组使用分布" [level=3] [ref=f8e208]
+                - generic [ref=f8e209]:
+                  - button "按 Token" [ref=f8e210] [cursor=pointer]
+                  - button "按实际消费" [ref=f8e211] [cursor=pointer]
+              - generic [ref=f8e212]: 暂无数据
+          - generic [ref=f8e213]:
+            - generic [ref=f8e214]:
+              - generic [ref=f8e215]:
+                - heading "端点分布" [level=3] [ref=f8e216]
+                - generic [ref=f8e218]:
+                  - button "按 Token" [ref=f8e219] [cursor=pointer]
+                  - button "按实际消费" [ref=f8e220] [cursor=pointer]
+              - table [ref=f8e225]:
+                - rowgroup [ref=f8e226]:
+                  - row [ref=f8e227]:
+                    - columnheader "端点" [ref=f8e228]
+                    - columnheader "请求" [ref=f8e229]
+                    - columnheader "Token" [ref=f8e230]
+                    - columnheader "实际" [ref=f8e231]
+                    - columnheader "标准" [ref=f8e232]
+                - rowgroup [ref=f8e233]:
+                  - row [ref=f8e234]:
+                    - cell "/v1/responses" [ref=f8e235]
+                    - cell "3,249" [ref=f8e237]
+                    - cell "524.29M" [ref=f8e238]
+                    - cell "$75.66" [ref=f8e239]
+                    - cell "$252.19" [ref=f8e240]
+            - generic [ref=f8e241]:
+              - heading "Token 使用趋势" [level=3] [ref=f8e242]
+              - generic [ref=f8e243]: 暂无数据
+        - generic [ref=f8e244]:
+          - generic [ref=f8e245]:
+            - button "用量明细" [ref=f8e246] [cursor=pointer]
+            - button "媒体任务" [active] [ref=f8e247] [cursor=pointer]
+          - generic [ref=f8e326]:
+            - generic [ref=f8e327]:
+              - button "筛选与列设置" [ref=f8e328] [cursor=pointer]
+              - button "刷新" [ref=f8e329] [cursor=pointer]
+            - paragraph [ref=f8e335]: 暂无数据

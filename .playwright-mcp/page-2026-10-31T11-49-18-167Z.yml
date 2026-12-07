@@ -1,0 +1,794 @@
+- generic [active] [ref=f3e1]:
+  - generic [ref=f3e3]:
+    - complementary [ref=f3e4]:
+      - generic [ref=f3e5]:
+        - link [ref=f3e6] [cursor=pointer]:
+          - /url: /dashboard
+          - img "Logo" [ref=f3e7]
+        - link "词元互联" [ref=f3e9] [cursor=pointer]:
+          - /url: /dashboard
+      - navigation [ref=f3e10]:
+        - generic [ref=f3e11]:
+          - link "仪表盘" [ref=f3e12] [cursor=pointer]:
+            - /url: /dashboard
+          - link "API 密钥" [ref=f3e16] [cursor=pointer]:
+            - /url: /keys
+          - link "模型广场" [ref=f3e20] [cursor=pointer]:
+            - /url: /model-plaza?embedded=1
+          - link "多媒体模型能力" [ref=f3e24] [cursor=pointer]:
+            - /url: /media-capabilities
+          - link "多媒体接口文档" [ref=f3e29] [cursor=pointer]:
+            - /url: /media-docs
+          - link "使用记录" [ref=f3e34] [cursor=pointer]:
+            - /url: /usage
+          - link "媒体任务" [ref=f3e38] [cursor=pointer]:
+            - /url: /media-tasks
+          - link "可用渠道" [ref=f3e43] [cursor=pointer]:
+            - /url: /available-channels
+          - link "渠道状态" [ref=f3e47] [cursor=pointer]:
+            - /url: /monitor
+          - link "我的订阅" [ref=f3e51] [cursor=pointer]:
+            - /url: /subscriptions
+          - link "充值/订阅" [ref=f3e55] [cursor=pointer]:
+            - /url: /purchase
+          - link "我的订单" [ref=f3e63] [cursor=pointer]:
+            - /url: /orders
+          - link "兑换" [ref=f3e67] [cursor=pointer]:
+            - /url: /redeem
+          - link "个人资料" [ref=f3e71] [cursor=pointer]:
+            - /url: /profile
+          - link "zerowall" [ref=f3e75] [cursor=pointer]:
+            - /url: /custom/4ce4001b3895d5c2
+      - generic [ref=f3e77]:
+        - button "深色模式" [ref=f3e78] [cursor=pointer]
+        - button "收起" [ref=f3e82] [cursor=pointer]
+    - generic [ref=f3e86]:
+      - banner [ref=f3e87]:
+        - generic [ref=f3e88]:
+          - generic [ref=f3e90]:
+            - heading "API 密钥" [level=1] [ref=f3e91]
+            - paragraph [ref=f3e92]: 管理您的 API 密钥和访问令牌
+          - generic [ref=f3e93]:
+            - button "公告" [ref=f3e95] [cursor=pointer]
+            - link "模型广场" [ref=f3e98] [cursor=pointer]:
+              - /url: /model-plaza?embedded=1
+            - button "🇨🇳 ZH" [ref=f3e103] [cursor=pointer]:
+              - generic [ref=f3e104]: 🇨🇳
+              - generic [ref=f3e105]: ZH
+            - generic [ref=f3e108]:
+              - generic [ref=f3e111]: $107.19
+              - generic [ref=f3e112]: 冻结金额 $1.50
+            - button "用户菜单" [ref=f3e114] [cursor=pointer]:
+              - generic [ref=f3e115]: "40"
+              - generic [ref=f3e117]:
+                - generic [ref=f3e118]: "404922381"
+                - generic [ref=f3e119]: 用户
+      - main [ref=f3e122]:
+        - generic [ref=f3e123]:
+          - generic [ref=f3e125]:
+            - button "刷新" [ref=f3e126] [cursor=pointer]
+            - button "列设置" [ref=f3e130] [cursor=pointer]
+            - button "创建密钥" [ref=f3e134] [cursor=pointer]
+          - generic [ref=f3e138]:
+            - generic [ref=f3e139]:
+              - textbox "搜索名称或Key..." [ref=f3e141]
+              - button "Select option" [ref=f3e143] [cursor=pointer]:
+                - generic [ref=f3e144]: 全部分组
+              - button "Select option" [ref=f3e149] [cursor=pointer]:
+                - generic [ref=f3e150]: 全部状态
+            - generic [ref=f3e370]:
+              - generic [ref=f3e371]:
+                - generic [ref=f3e372]: API 端点
+                - generic [ref=f3e373]: 默认
+                - generic [ref=f3e374]: "|"
+                - generic [ref=f3e375]:
+                  - generic:
+                    - paragraph: 点击可复制此端点
+                  - button "https://code.aicodeme.cn" [ref=f3e376] [cursor=pointer]
+                  - button "点击可复制此端点" [ref=f3e377] [cursor=pointer]
+                  - link "测速" [ref=f3e380] [cursor=pointer]:
+                    - /url: https://www.tcptest.cn/http/https%3A%2F%2Fcode.aicodeme.cn
+              - generic [ref=f3e383]:
+                - generic [ref=f3e384]: 直接域名
+                - generic [ref=f3e385]: "|"
+                - generic [ref=f3e386]:
+                  - generic:
+                    - paragraph: 如果主网站不通，请链接直连域名
+                    - paragraph: 点击可复制此端点
+                  - button "https://code.aicodeme.xyz" [ref=f3e387] [cursor=pointer]
+                  - button "点击可复制此端点" [ref=f3e388] [cursor=pointer]
+                  - link "测速" [ref=f3e391] [cursor=pointer]:
+                    - /url: https://www.tcptest.cn/http/https%3A%2F%2Fcode.aicodeme.xyz
+              - generic [ref=f3e394]:
+                - generic [ref=f3e395]: 香港接入站点
+                - generic [ref=f3e396]: "|"
+                - generic [ref=f3e397]:
+                  - generic:
+                    - paragraph: 香港接入站点，延时更低
+                    - paragraph: 点击可复制此端点
+                  - button "https://hkcode.aicodeme.xyz" [ref=f3e398] [cursor=pointer]
+                  - button "点击可复制此端点" [ref=f3e399] [cursor=pointer]
+                  - link "测速" [ref=f3e402] [cursor=pointer]:
+                    - /url: https://www.tcptest.cn/http/https%3A%2F%2Fhkcode.aicodeme.xyz
+          - table [ref=f3e157]:
+            - rowgroup [ref=f3e158]:
+              - row [ref=f3e159]:
+                - columnheader [ref=f3e160]:
+                  - checkbox "全选" [ref=f3e161]
+                - columnheader "名称" [ref=f3e162] [cursor=pointer]
+                - columnheader "API 密钥" [ref=f3e170]
+                - columnheader "分组" [ref=f3e173] [cursor=pointer]
+                - columnheader "当前并发" [ref=f3e181] [cursor=pointer]
+                - columnheader "用量" [ref=f3e189]
+                - columnheader "过期时间" [ref=f3e192] [cursor=pointer]
+                - columnheader "状态" [ref=f3e200] [cursor=pointer]
+                - columnheader "创建时间" [ref=f3e208] [cursor=pointer]
+                - columnheader "操作" [ref=f3e216]
+            - rowgroup [ref=f3e219]:
+              - row [ref=f3e2986]:
+                - cell [ref=f3e2987]:
+                  - checkbox "选择密钥 bjb-codex" [ref=f3e2988]
+                - cell "bjb-codex" [ref=f3e2989]
+                - cell [ref=f3e2992]:
+                  - generic [ref=f3e2993]:
+                    - code [ref=f3e2994]: sk-144...364c
+                    - button "复制到剪贴板" [ref=f3e2995] [cursor=pointer]
+                - cell [ref=f3e2998]:
+                  - button "codex-企业分组 0.3x 选择分组" [ref=f3e3000] [cursor=pointer]:
+                    - generic [ref=f3e3001]:
+                      - generic [ref=f3e3004]: codex-企业分组
+                      - generic [ref=f3e3005]: 0.3x
+                    - generic [ref=f3e3006]: 选择分组
+                - cell "0" [ref=f3e3009]
+                - 'cell "今日: $0.0000 近30天: $0.4431" [ref=f3e3011]':
+                  - generic [ref=f3e3012]:
+                    - generic [ref=f3e3013]:
+                      - generic [ref=f3e3014]: "今日:"
+                      - generic [ref=f3e3015]: $0.0000
+                    - generic [ref=f3e3016]:
+                      - generic [ref=f3e3017]: "近30天:"
+                      - generic [ref=f3e3018]: $0.4431
+                - cell "永久有效" [ref=f3e3019]
+                - cell "活跃" [ref=f3e3020]
+                - cell "2026/10/27 19:09:46" [ref=f3e3022]
+                - cell [ref=f3e3023]:
+                  - generic [ref=f3e3024]:
+                    - button "使用密钥" [ref=f3e3025] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3029] [cursor=pointer]
+                    - button "禁用" [ref=f3e3033] [cursor=pointer]
+                    - button "编辑" [ref=f3e3037] [cursor=pointer]
+                    - button "删除" [ref=f3e3041] [cursor=pointer]
+              - row [ref=f3e3045]:
+                - cell [ref=f3e3046]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3047]
+                - cell "ZeroWall Science" [ref=f3e3048]
+                - cell [ref=f3e3051]:
+                  - generic [ref=f3e3052]:
+                    - code [ref=f3e3053]: sk-55b...9631
+                    - button "复制到剪贴板" [ref=f3e3054] [cursor=pointer]
+                - cell [ref=f3e3057]:
+                  - button "codex自用 1x0.1x 选择分组" [ref=f3e3059] [cursor=pointer]:
+                    - generic [ref=f3e3060]:
+                      - generic [ref=f3e3063]: codex自用
+                      - generic [ref=f3e3064]: 1x0.1x
+                    - generic [ref=f3e3065]: 选择分组
+                - cell "0" [ref=f3e3068]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3070]':
+                  - generic [ref=f3e3071]:
+                    - generic [ref=f3e3072]:
+                      - generic [ref=f3e3073]: "今日:"
+                      - generic [ref=f3e3074]: $0.0000
+                    - generic [ref=f3e3075]:
+                      - generic [ref=f3e3076]: "近30天:"
+                      - generic [ref=f3e3077]: $0.0000
+                - cell "永久有效" [ref=f3e3078]
+                - cell "活跃" [ref=f3e3079]
+                - cell "2026/10/24 11:58:33" [ref=f3e3081]
+                - cell [ref=f3e3082]:
+                  - generic [ref=f3e3083]:
+                    - button "使用密钥" [ref=f3e3084] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3088] [cursor=pointer]
+                    - button "禁用" [ref=f3e3092] [cursor=pointer]
+                    - button "编辑" [ref=f3e3096] [cursor=pointer]
+                    - button "删除" [ref=f3e3100] [cursor=pointer]
+              - row [ref=f3e3104]:
+                - cell [ref=f3e3105]:
+                  - checkbox "选择密钥 词元互联 Codex [56]" [ref=f3e3106]
+                - cell "词元互联 Codex [56]" [ref=f3e3107]
+                - cell [ref=f3e3110]:
+                  - generic [ref=f3e3111]:
+                    - code [ref=f3e3112]: sk-ead...b9da
+                    - button "复制到剪贴板" [ref=f3e3113] [cursor=pointer]
+                - cell [ref=f3e3116]:
+                  - button "codex-Ultra-企业分组 0.6x 选择分组" [ref=f3e3118] [cursor=pointer]:
+                    - generic [ref=f3e3119]:
+                      - generic [ref=f3e3122]: codex-Ultra-企业分组
+                      - generic [ref=f3e3123]: 0.6x
+                    - generic [ref=f3e3124]: 选择分组
+                - cell "0" [ref=f3e3127]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3129]':
+                  - generic [ref=f3e3130]:
+                    - generic [ref=f3e3131]:
+                      - generic [ref=f3e3132]: "今日:"
+                      - generic [ref=f3e3133]: $0.0000
+                    - generic [ref=f3e3134]:
+                      - generic [ref=f3e3135]: "近30天:"
+                      - generic [ref=f3e3136]: $0.0000
+                - cell "永久有效" [ref=f3e3137]
+                - cell "活跃" [ref=f3e3138]
+                - cell "2026/10/14 20:25:08" [ref=f3e3140]
+                - cell [ref=f3e3141]:
+                  - generic [ref=f3e3142]:
+                    - button "使用密钥" [ref=f3e3143] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3147] [cursor=pointer]
+                    - button "禁用" [ref=f3e3151] [cursor=pointer]
+                    - button "编辑" [ref=f3e3155] [cursor=pointer]
+                    - button "删除" [ref=f3e3159] [cursor=pointer]
+              - row [ref=f3e3163]:
+                - cell [ref=f3e3164]:
+                  - checkbox "选择密钥 词元互联 Codex [33]" [ref=f3e3165]
+                - cell "词元互联 Codex [33]" [ref=f3e3166]
+                - cell [ref=f3e3169]:
+                  - generic [ref=f3e3170]:
+                    - code [ref=f3e3171]: sk-166...cf7a
+                    - button "复制到剪贴板" [ref=f3e3172] [cursor=pointer]
+                - cell [ref=f3e3175]:
+                  - button "codex-企业分组 0.3x 选择分组" [ref=f3e3177] [cursor=pointer]:
+                    - generic [ref=f3e3178]:
+                      - generic [ref=f3e3181]: codex-企业分组
+                      - generic [ref=f3e3182]: 0.3x
+                    - generic [ref=f3e3183]: 选择分组
+                - cell "0" [ref=f3e3186]
+                - 'cell "今日: $85.0522 近30天: $1492.7303" [ref=f3e3188]':
+                  - generic [ref=f3e3189]:
+                    - generic [ref=f3e3190]:
+                      - generic [ref=f3e3191]: "今日:"
+                      - generic [ref=f3e3192]: $85.0522
+                    - generic [ref=f3e3193]:
+                      - generic [ref=f3e3194]: "近30天:"
+                      - generic [ref=f3e3195]: $1492.7303
+                - cell "永久有效" [ref=f3e3196]
+                - cell "活跃" [ref=f3e3197]
+                - cell "2026/10/14 20:25:00" [ref=f3e3199]
+                - cell [ref=f3e3200]:
+                  - generic [ref=f3e3201]:
+                    - button "使用密钥" [ref=f3e3202] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3206] [cursor=pointer]
+                    - button "禁用" [ref=f3e3210] [cursor=pointer]
+                    - button "编辑" [ref=f3e3214] [cursor=pointer]
+                    - button "删除" [ref=f3e3218] [cursor=pointer]
+              - row [ref=f3e3222]:
+                - cell [ref=f3e3223]:
+                  - checkbox "选择密钥 词元互联 Codex [3]" [ref=f3e3224]
+                - cell "词元互联 Codex [3]" [ref=f3e3225]
+                - cell [ref=f3e3228]:
+                  - generic [ref=f3e3229]:
+                    - code [ref=f3e3230]: sk-1e5...46ed
+                    - button "复制到剪贴板" [ref=f3e3231] [cursor=pointer]
+                - cell [ref=f3e3234]:
+                  - button "codex-pro分组 0.2x 选择分组" [ref=f3e3236] [cursor=pointer]:
+                    - generic [ref=f3e3237]:
+                      - generic [ref=f3e3240]: codex-pro分组
+                      - generic [ref=f3e3241]: 0.2x
+                    - generic [ref=f3e3242]: 选择分组
+                - cell "0" [ref=f3e3245]
+                - 'cell "今日: $0.0000 近30天: $0.0362" [ref=f3e3247]':
+                  - generic [ref=f3e3248]:
+                    - generic [ref=f3e3249]:
+                      - generic [ref=f3e3250]: "今日:"
+                      - generic [ref=f3e3251]: $0.0000
+                    - generic [ref=f3e3252]:
+                      - generic [ref=f3e3253]: "近30天:"
+                      - generic [ref=f3e3254]: $0.0362
+                - cell "永久有效" [ref=f3e3255]
+                - cell "活跃" [ref=f3e3256]
+                - cell "2026/10/14 13:00:20" [ref=f3e3258]
+                - cell [ref=f3e3259]:
+                  - generic [ref=f3e3260]:
+                    - button "使用密钥" [ref=f3e3261] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3265] [cursor=pointer]
+                    - button "禁用" [ref=f3e3269] [cursor=pointer]
+                    - button "编辑" [ref=f3e3273] [cursor=pointer]
+                    - button "删除" [ref=f3e3277] [cursor=pointer]
+              - row [ref=f3e3281]:
+                - cell [ref=f3e3282]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3283]
+                - cell "ZeroWall Science" [ref=f3e3284]
+                - cell [ref=f3e3287]:
+                  - generic [ref=f3e3288]:
+                    - code [ref=f3e3289]: sk-995...0414
+                    - button "复制到剪贴板" [ref=f3e3290] [cursor=pointer]
+                - cell [ref=f3e3293]:
+                  - button "图片音频视频分组 1x 选择分组" [ref=f3e3295] [cursor=pointer]:
+                    - generic [ref=f3e3296]:
+                      - generic [ref=f3e3299]: 图片音频视频分组
+                      - generic [ref=f3e3300]: 1x
+                    - generic [ref=f3e3301]: 选择分组
+                - cell "0" [ref=f3e3304]
+                - 'cell "今日: $0.0000 近30天: $2.7600" [ref=f3e3306]':
+                  - generic [ref=f3e3307]:
+                    - generic [ref=f3e3308]:
+                      - generic [ref=f3e3309]: "今日:"
+                      - generic [ref=f3e3310]: $0.0000
+                    - generic [ref=f3e3311]:
+                      - generic [ref=f3e3312]: "近30天:"
+                      - generic [ref=f3e3313]: $2.7600
+                - cell "永久有效" [ref=f3e3314]
+                - cell "活跃" [ref=f3e3315]
+                - cell "2026/10/14 08:58:44" [ref=f3e3317]
+                - cell [ref=f3e3318]:
+                  - generic [ref=f3e3319]:
+                    - button "使用密钥" [ref=f3e3320] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3324] [cursor=pointer]
+                    - button "禁用" [ref=f3e3328] [cursor=pointer]
+                    - button "编辑" [ref=f3e3332] [cursor=pointer]
+                    - button "删除" [ref=f3e3336] [cursor=pointer]
+              - row [ref=f3e3340]:
+                - cell [ref=f3e3341]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3342]
+                - cell "ZeroWall Science" [ref=f3e3343]
+                - cell [ref=f3e3346]:
+                  - generic [ref=f3e3347]:
+                    - code [ref=f3e3348]: sk-8fc...565c
+                    - button "复制到剪贴板" [ref=f3e3349] [cursor=pointer]
+                - cell [ref=f3e3352]:
+                  - button "codex-官方key 1x 选择分组" [ref=f3e3354] [cursor=pointer]:
+                    - generic [ref=f3e3355]:
+                      - generic [ref=f3e3358]: codex-官方key
+                      - generic [ref=f3e3359]: 1x
+                    - generic [ref=f3e3360]: 选择分组
+                - cell "0" [ref=f3e3363]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3365]':
+                  - generic [ref=f3e3366]:
+                    - generic [ref=f3e3367]:
+                      - generic [ref=f3e3368]: "今日:"
+                      - generic [ref=f3e3369]: $0.0000
+                    - generic [ref=f3e3370]:
+                      - generic [ref=f3e3371]: "近30天:"
+                      - generic [ref=f3e3372]: $0.0000
+                - cell "永久有效" [ref=f3e3373]
+                - cell "活跃" [ref=f3e3374]
+                - cell "2026/09/17 08:00:50" [ref=f3e3376]
+                - cell [ref=f3e3377]:
+                  - generic [ref=f3e3378]:
+                    - button "使用密钥" [ref=f3e3379] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3383] [cursor=pointer]
+                    - button "禁用" [ref=f3e3387] [cursor=pointer]
+                    - button "编辑" [ref=f3e3391] [cursor=pointer]
+                    - button "删除" [ref=f3e3395] [cursor=pointer]
+              - row [ref=f3e3399]:
+                - cell [ref=f3e3400]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3401]
+                - cell "ZeroWall Science" [ref=f3e3402]
+                - cell [ref=f3e3405]:
+                  - generic [ref=f3e3406]:
+                    - code [ref=f3e3407]: sk-1ea...4aa5
+                    - button "复制到剪贴板" [ref=f3e3408] [cursor=pointer]
+                - cell [ref=f3e3411]:
+                  - button "codex-官方key 1x 选择分组" [ref=f3e3413] [cursor=pointer]:
+                    - generic [ref=f3e3414]:
+                      - generic [ref=f3e3417]: codex-官方key
+                      - generic [ref=f3e3418]: 1x
+                    - generic [ref=f3e3419]: 选择分组
+                - cell "0" [ref=f3e3422]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3424]':
+                  - generic [ref=f3e3425]:
+                    - generic [ref=f3e3426]:
+                      - generic [ref=f3e3427]: "今日:"
+                      - generic [ref=f3e3428]: $0.0000
+                    - generic [ref=f3e3429]:
+                      - generic [ref=f3e3430]: "近30天:"
+                      - generic [ref=f3e3431]: $0.0000
+                - cell "永久有效" [ref=f3e3432]
+                - cell "活跃" [ref=f3e3433]
+                - cell "2026/09/17 08:00:50" [ref=f3e3435]
+                - cell [ref=f3e3436]:
+                  - generic [ref=f3e3437]:
+                    - button "使用密钥" [ref=f3e3438] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3442] [cursor=pointer]
+                    - button "禁用" [ref=f3e3446] [cursor=pointer]
+                    - button "编辑" [ref=f3e3450] [cursor=pointer]
+                    - button "删除" [ref=f3e3454] [cursor=pointer]
+              - row [ref=f3e3458]:
+                - cell [ref=f3e3459]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3460]
+                - cell "ZeroWall Science" [ref=f3e3461]
+                - cell [ref=f3e3464]:
+                  - generic [ref=f3e3465]:
+                    - code [ref=f3e3466]: sk-7f0...6de1
+                    - button "复制到剪贴板" [ref=f3e3467] [cursor=pointer]
+                - cell [ref=f3e3470]:
+                  - button "无分组 选择分组" [ref=f3e3472] [cursor=pointer]:
+                    - generic [ref=f3e3473]: 无分组
+                    - generic [ref=f3e3474]: 选择分组
+                - cell "0" [ref=f3e3477]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3479]':
+                  - generic [ref=f3e3480]:
+                    - generic [ref=f3e3481]:
+                      - generic [ref=f3e3482]: "今日:"
+                      - generic [ref=f3e3483]: $0.0000
+                    - generic [ref=f3e3484]:
+                      - generic [ref=f3e3485]: "近30天:"
+                      - generic [ref=f3e3486]: $0.0000
+                - cell "永久有效" [ref=f3e3487]
+                - cell "活跃" [ref=f3e3488]
+                - cell "2026/09/10 16:21:10" [ref=f3e3490]
+                - cell [ref=f3e3491]:
+                  - generic [ref=f3e3492]:
+                    - button "使用密钥" [ref=f3e3493] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3497] [cursor=pointer]
+                    - button "禁用" [ref=f3e3501] [cursor=pointer]
+                    - button "编辑" [ref=f3e3505] [cursor=pointer]
+                    - button "删除" [ref=f3e3509] [cursor=pointer]
+              - row [ref=f3e3513]:
+                - cell [ref=f3e3514]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3515]
+                - cell "ZeroWall Science" [ref=f3e3516]
+                - cell [ref=f3e3519]:
+                  - generic [ref=f3e3520]:
+                    - code [ref=f3e3521]: sk-47a...4c02
+                    - button "复制到剪贴板" [ref=f3e3522] [cursor=pointer]
+                - cell [ref=f3e3525]:
+                  - button "无分组 选择分组" [ref=f3e3527] [cursor=pointer]:
+                    - generic [ref=f3e3528]: 无分组
+                    - generic [ref=f3e3529]: 选择分组
+                - cell "0" [ref=f3e3532]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3534]':
+                  - generic [ref=f3e3535]:
+                    - generic [ref=f3e3536]:
+                      - generic [ref=f3e3537]: "今日:"
+                      - generic [ref=f3e3538]: $0.0000
+                    - generic [ref=f3e3539]:
+                      - generic [ref=f3e3540]: "近30天:"
+                      - generic [ref=f3e3541]: $0.0000
+                - cell "永久有效" [ref=f3e3542]
+                - cell "活跃" [ref=f3e3543]
+                - cell "2026/09/10 16:21:08" [ref=f3e3545]
+                - cell [ref=f3e3546]:
+                  - generic [ref=f3e3547]:
+                    - button "使用密钥" [ref=f3e3548] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3552] [cursor=pointer]
+                    - button "禁用" [ref=f3e3556] [cursor=pointer]
+                    - button "编辑" [ref=f3e3560] [cursor=pointer]
+                    - button "删除" [ref=f3e3564] [cursor=pointer]
+              - row [ref=f3e3568]:
+                - cell [ref=f3e3569]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3570]
+                - cell "ZeroWall Science" [ref=f3e3571]
+                - cell [ref=f3e3574]:
+                  - generic [ref=f3e3575]:
+                    - code [ref=f3e3576]: sk-f77...f882
+                    - button "复制到剪贴板" [ref=f3e3577] [cursor=pointer]
+                - cell [ref=f3e3580]:
+                  - button "生图分组-AZ-非常稳定 3x 选择分组" [ref=f3e3582] [cursor=pointer]:
+                    - generic [ref=f3e3583]:
+                      - generic [ref=f3e3586]: 生图分组-AZ-非常稳定
+                      - generic [ref=f3e3587]: 3x
+                    - generic [ref=f3e3588]: 选择分组
+                - cell "0" [ref=f3e3591]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3593]':
+                  - generic [ref=f3e3594]:
+                    - generic [ref=f3e3595]:
+                      - generic [ref=f3e3596]: "今日:"
+                      - generic [ref=f3e3597]: $0.0000
+                    - generic [ref=f3e3598]:
+                      - generic [ref=f3e3599]: "近30天:"
+                      - generic [ref=f3e3600]: $0.0000
+                - cell "永久有效" [ref=f3e3601]
+                - cell "活跃" [ref=f3e3602]
+                - cell "2026/08/27 13:23:37" [ref=f3e3604]
+                - cell [ref=f3e3605]:
+                  - generic [ref=f3e3606]:
+                    - button "使用密钥" [ref=f3e3607] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3611] [cursor=pointer]
+                    - button "禁用" [ref=f3e3615] [cursor=pointer]
+                    - button "编辑" [ref=f3e3619] [cursor=pointer]
+                    - button "删除" [ref=f3e3623] [cursor=pointer]
+              - row [ref=f3e3627]:
+                - cell [ref=f3e3628]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3629]
+                - cell "ZeroWall Science" [ref=f3e3630]
+                - cell [ref=f3e3633]:
+                  - generic [ref=f3e3634]:
+                    - code [ref=f3e3635]: sk-b96...b07d
+                    - button "复制到剪贴板" [ref=f3e3636] [cursor=pointer]
+                - cell [ref=f3e3639]:
+                  - button "codex-Ultra-企业分组 0.6x 选择分组" [ref=f3e3641] [cursor=pointer]:
+                    - generic [ref=f3e3642]:
+                      - generic [ref=f3e3645]: codex-Ultra-企业分组
+                      - generic [ref=f3e3646]: 0.6x
+                    - generic [ref=f3e3647]: 选择分组
+                - cell "0" [ref=f3e3650]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3652]':
+                  - generic [ref=f3e3653]:
+                    - generic [ref=f3e3654]:
+                      - generic [ref=f3e3655]: "今日:"
+                      - generic [ref=f3e3656]: $0.0000
+                    - generic [ref=f3e3657]:
+                      - generic [ref=f3e3658]: "近30天:"
+                      - generic [ref=f3e3659]: $0.0000
+                - cell "永久有效" [ref=f3e3660]
+                - cell "活跃" [ref=f3e3661]
+                - cell "2026/08/27 11:00:38" [ref=f3e3663]
+                - cell [ref=f3e3664]:
+                  - generic [ref=f3e3665]:
+                    - button "使用密钥" [ref=f3e3666] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3670] [cursor=pointer]
+                    - button "禁用" [ref=f3e3674] [cursor=pointer]
+                    - button "编辑" [ref=f3e3678] [cursor=pointer]
+                    - button "删除" [ref=f3e3682] [cursor=pointer]
+              - row [ref=f3e3686]:
+                - cell [ref=f3e3687]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3688]
+                - cell "ZeroWall Science" [ref=f3e3689]
+                - cell [ref=f3e3692]:
+                  - generic [ref=f3e3693]:
+                    - code [ref=f3e3694]: sk-0b8...72fe
+                    - button "复制到剪贴板" [ref=f3e3695] [cursor=pointer]
+                - cell [ref=f3e3698]:
+                  - button "生图分组-gpt逆向 1x 选择分组" [ref=f3e3700] [cursor=pointer]:
+                    - generic [ref=f3e3701]:
+                      - generic [ref=f3e3704]: 生图分组-gpt逆向
+                      - generic [ref=f3e3705]: 1x
+                    - generic [ref=f3e3706]: 选择分组
+                - cell "0" [ref=f3e3709]
+                - 'cell "今日: $0.0000 近30天: $0.0800" [ref=f3e3711]':
+                  - generic [ref=f3e3712]:
+                    - generic [ref=f3e3713]:
+                      - generic [ref=f3e3714]: "今日:"
+                      - generic [ref=f3e3715]: $0.0000
+                    - generic [ref=f3e3716]:
+                      - generic [ref=f3e3717]: "近30天:"
+                      - generic [ref=f3e3718]: $0.0800
+                - cell "永久有效" [ref=f3e3719]
+                - cell "活跃" [ref=f3e3720]
+                - cell "2026/08/10 02:40:58" [ref=f3e3722]
+                - cell [ref=f3e3723]:
+                  - generic [ref=f3e3724]:
+                    - button "使用密钥" [ref=f3e3725] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3729] [cursor=pointer]
+                    - button "禁用" [ref=f3e3733] [cursor=pointer]
+                    - button "编辑" [ref=f3e3737] [cursor=pointer]
+                    - button "删除" [ref=f3e3741] [cursor=pointer]
+              - row [ref=f3e3745]:
+                - cell [ref=f3e3746]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3747]
+                - cell "ZeroWall Science" [ref=f3e3748]
+                - cell [ref=f3e3751]:
+                  - generic [ref=f3e3752]:
+                    - code [ref=f3e3753]: sk-d0d...bea7
+                    - button "复制到剪贴板" [ref=f3e3754] [cursor=pointer]
+                - cell [ref=f3e3757]:
+                  - button "claude-低价分组 0.5x 选择分组" [ref=f3e3759] [cursor=pointer]:
+                    - generic [ref=f3e3760]:
+                      - generic [ref=f3e3763]: claude-低价分组
+                      - generic [ref=f3e3764]: 0.5x
+                    - generic [ref=f3e3765]: 选择分组
+                - cell "0" [ref=f3e3768]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3770]':
+                  - generic [ref=f3e3771]:
+                    - generic [ref=f3e3772]:
+                      - generic [ref=f3e3773]: "今日:"
+                      - generic [ref=f3e3774]: $0.0000
+                    - generic [ref=f3e3775]:
+                      - generic [ref=f3e3776]: "近30天:"
+                      - generic [ref=f3e3777]: $0.0000
+                - cell "永久有效" [ref=f3e3778]
+                - cell "活跃" [ref=f3e3779]
+                - cell "2026/08/07 02:15:18" [ref=f3e3781]
+                - cell [ref=f3e3782]:
+                  - generic [ref=f3e3783]:
+                    - button "使用密钥" [ref=f3e3784] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3788] [cursor=pointer]
+                    - button "禁用" [ref=f3e3792] [cursor=pointer]
+                    - button "编辑" [ref=f3e3796] [cursor=pointer]
+                    - button "删除" [ref=f3e3800] [cursor=pointer]
+              - row [ref=f3e3804]:
+                - cell [ref=f3e3805]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3806]
+                - cell "ZeroWall Science" [ref=f3e3807]
+                - cell [ref=f3e3810]:
+                  - generic [ref=f3e3811]:
+                    - code [ref=f3e3812]: sk-d58...463f
+                    - button "复制到剪贴板" [ref=f3e3813] [cursor=pointer]
+                - cell [ref=f3e3816]:
+                  - button "codex-企业分组 0.3x 选择分组" [ref=f3e3818] [cursor=pointer]:
+                    - generic [ref=f3e3819]:
+                      - generic [ref=f3e3822]: codex-企业分组
+                      - generic [ref=f3e3823]: 0.3x
+                    - generic [ref=f3e3824]: 选择分组
+                - cell "0" [ref=f3e3827]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3829]':
+                  - generic [ref=f3e3830]:
+                    - generic [ref=f3e3831]:
+                      - generic [ref=f3e3832]: "今日:"
+                      - generic [ref=f3e3833]: $0.0000
+                    - generic [ref=f3e3834]:
+                      - generic [ref=f3e3835]: "近30天:"
+                      - generic [ref=f3e3836]: $0.0000
+                - cell "永久有效" [ref=f3e3837]
+                - cell "活跃" [ref=f3e3838]
+                - cell "2026/08/07 02:15:17" [ref=f3e3840]
+                - cell [ref=f3e3841]:
+                  - generic [ref=f3e3842]:
+                    - button "使用密钥" [ref=f3e3843] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3847] [cursor=pointer]
+                    - button "禁用" [ref=f3e3851] [cursor=pointer]
+                    - button "编辑" [ref=f3e3855] [cursor=pointer]
+                    - button "删除" [ref=f3e3859] [cursor=pointer]
+              - row [ref=f3e3863]:
+                - cell [ref=f3e3864]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3865]
+                - cell "ZeroWall Science" [ref=f3e3866]
+                - cell [ref=f3e3869]:
+                  - generic [ref=f3e3870]:
+                    - code [ref=f3e3871]: sk-70e...9445
+                    - button "复制到剪贴板" [ref=f3e3872] [cursor=pointer]
+                - cell [ref=f3e3875]:
+                  - button "codex-优惠分组 0.1x 选择分组" [ref=f3e3877] [cursor=pointer]:
+                    - generic [ref=f3e3878]:
+                      - generic [ref=f3e3881]: codex-优惠分组
+                      - generic [ref=f3e3882]: 0.1x
+                    - generic [ref=f3e3883]: 选择分组
+                - cell "0" [ref=f3e3886]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3888]':
+                  - generic [ref=f3e3889]:
+                    - generic [ref=f3e3890]:
+                      - generic [ref=f3e3891]: "今日:"
+                      - generic [ref=f3e3892]: $0.0000
+                    - generic [ref=f3e3893]:
+                      - generic [ref=f3e3894]: "近30天:"
+                      - generic [ref=f3e3895]: $0.0000
+                - cell "永久有效" [ref=f3e3896]
+                - cell "活跃" [ref=f3e3897]
+                - cell "2026/08/07 02:15:15" [ref=f3e3899]
+                - cell [ref=f3e3900]:
+                  - generic [ref=f3e3901]:
+                    - button "使用密钥" [ref=f3e3902] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3906] [cursor=pointer]
+                    - button "禁用" [ref=f3e3910] [cursor=pointer]
+                    - button "编辑" [ref=f3e3914] [cursor=pointer]
+                    - button "删除" [ref=f3e3918] [cursor=pointer]
+              - row [ref=f3e3922]:
+                - cell [ref=f3e3923]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3924]
+                - cell "ZeroWall Science" [ref=f3e3925]
+                - cell [ref=f3e3928]:
+                  - generic [ref=f3e3929]:
+                    - code [ref=f3e3930]: sk-365...daf7
+                    - button "复制到剪贴板" [ref=f3e3931] [cursor=pointer]
+                - cell [ref=f3e3934]:
+                  - button "无分组 选择分组" [ref=f3e3936] [cursor=pointer]:
+                    - generic [ref=f3e3937]: 无分组
+                    - generic [ref=f3e3938]: 选择分组
+                - cell "0" [ref=f3e3941]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3943]':
+                  - generic [ref=f3e3944]:
+                    - generic [ref=f3e3945]:
+                      - generic [ref=f3e3946]: "今日:"
+                      - generic [ref=f3e3947]: $0.0000
+                    - generic [ref=f3e3948]:
+                      - generic [ref=f3e3949]: "近30天:"
+                      - generic [ref=f3e3950]: $0.0000
+                - cell "永久有效" [ref=f3e3951]
+                - cell "活跃" [ref=f3e3952]
+                - cell "2026/08/06 22:47:00" [ref=f3e3954]
+                - cell [ref=f3e3955]:
+                  - generic [ref=f3e3956]:
+                    - button "使用密钥" [ref=f3e3957] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e3961] [cursor=pointer]
+                    - button "禁用" [ref=f3e3965] [cursor=pointer]
+                    - button "编辑" [ref=f3e3969] [cursor=pointer]
+                    - button "删除" [ref=f3e3973] [cursor=pointer]
+              - row [ref=f3e3977]:
+                - cell [ref=f3e3978]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e3979]
+                - cell "ZeroWall Science" [ref=f3e3980]
+                - cell [ref=f3e3983]:
+                  - generic [ref=f3e3984]:
+                    - code [ref=f3e3985]: sk-23e...d099
+                    - button "复制到剪贴板" [ref=f3e3986] [cursor=pointer]
+                - cell [ref=f3e3989]:
+                  - button "无分组 选择分组" [ref=f3e3991] [cursor=pointer]:
+                    - generic [ref=f3e3992]: 无分组
+                    - generic [ref=f3e3993]: 选择分组
+                - cell "0" [ref=f3e3996]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e3998]':
+                  - generic [ref=f3e3999]:
+                    - generic [ref=f3e4000]:
+                      - generic [ref=f3e4001]: "今日:"
+                      - generic [ref=f3e4002]: $0.0000
+                    - generic [ref=f3e4003]:
+                      - generic [ref=f3e4004]: "近30天:"
+                      - generic [ref=f3e4005]: $0.0000
+                - cell "永久有效" [ref=f3e4006]
+                - cell "活跃" [ref=f3e4007]
+                - cell "2026/08/06 22:46:58" [ref=f3e4009]
+                - cell [ref=f3e4010]:
+                  - generic [ref=f3e4011]:
+                    - button "使用密钥" [ref=f3e4012] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e4016] [cursor=pointer]
+                    - button "禁用" [ref=f3e4020] [cursor=pointer]
+                    - button "编辑" [ref=f3e4024] [cursor=pointer]
+                    - button "删除" [ref=f3e4028] [cursor=pointer]
+              - row [ref=f3e4032]:
+                - cell [ref=f3e4033]:
+                  - checkbox "选择密钥 cscience-cloud-739c4c3a-4af3-4c7e-a911-9c9bff1077a3" [ref=f3e4034]
+                - cell "cscience-cloud-739c4c3a-4af3-4c7e-a911-9c9bff1077a3" [ref=f3e4035]
+                - cell [ref=f3e4038]:
+                  - generic [ref=f3e4039]:
+                    - code [ref=f3e4040]: sk-f0d...9795
+                    - button "复制到剪贴板" [ref=f3e4041] [cursor=pointer]
+                - cell [ref=f3e4044]:
+                  - button "claude-ccmax分组 1.5x 选择分组" [ref=f3e4046] [cursor=pointer]:
+                    - generic [ref=f3e4047]:
+                      - generic [ref=f3e4050]: claude-ccmax分组
+                      - generic [ref=f3e4051]: 1.5x
+                    - generic [ref=f3e4052]: 选择分组
+                - cell "0" [ref=f3e4055]
+                - 'cell "今日: $0.0000 近30天: $0.0020" [ref=f3e4057]':
+                  - generic [ref=f3e4058]:
+                    - generic [ref=f3e4059]:
+                      - generic [ref=f3e4060]: "今日:"
+                      - generic [ref=f3e4061]: $0.0000
+                    - generic [ref=f3e4062]:
+                      - generic [ref=f3e4063]: "近30天:"
+                      - generic [ref=f3e4064]: $0.0020
+                - cell "永久有效" [ref=f3e4065]
+                - cell "活跃" [ref=f3e4066]
+                - cell "2026/07/31 22:34:43" [ref=f3e4068]
+                - cell [ref=f3e4069]:
+                  - generic [ref=f3e4070]:
+                    - button "使用密钥" [ref=f3e4071] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e4075] [cursor=pointer]
+                    - button "禁用" [ref=f3e4079] [cursor=pointer]
+                    - button "编辑" [ref=f3e4083] [cursor=pointer]
+                    - button "删除" [ref=f3e4087] [cursor=pointer]
+              - row [ref=f3e4091]:
+                - cell [ref=f3e4092]:
+                  - checkbox "选择密钥 ZeroWall Science" [ref=f3e4093]
+                - cell "ZeroWall Science" [ref=f3e4094]
+                - cell [ref=f3e4097]:
+                  - generic [ref=f3e4098]:
+                    - code [ref=f3e4099]: sk-8a0...1531
+                    - button "复制到剪贴板" [ref=f3e4100] [cursor=pointer]
+                - cell [ref=f3e4103]:
+                  - button "国产模型 0.8x 选择分组" [ref=f3e4105] [cursor=pointer]:
+                    - generic [ref=f3e4106]:
+                      - generic [ref=f3e4109]: 国产模型
+                      - generic [ref=f3e4110]: 0.8x
+                    - generic [ref=f3e4111]: 选择分组
+                - cell "0" [ref=f3e4114]
+                - 'cell "今日: $0.0000 近30天: $0.0000" [ref=f3e4116]':
+                  - generic [ref=f3e4117]:
+                    - generic [ref=f3e4118]:
+                      - generic [ref=f3e4119]: "今日:"
+                      - generic [ref=f3e4120]: $0.0000
+                    - generic [ref=f3e4121]:
+                      - generic [ref=f3e4122]: "近30天:"
+                      - generic [ref=f3e4123]: $0.0000
+                - cell "永久有效" [ref=f3e4124]
+                - cell "活跃" [ref=f3e4125]
+                - cell "2026/07/27 16:33:12" [ref=f3e4127]
+                - cell [ref=f3e4128]:
+                  - generic [ref=f3e4129]:
+                    - button "使用密钥" [ref=f3e4130] [cursor=pointer]
+                    - button "导入到 CCS" [ref=f3e4134] [cursor=pointer]
+                    - button "禁用" [ref=f3e4138] [cursor=pointer]
+                    - button "编辑" [ref=f3e4142] [cursor=pointer]
+                    - button "删除" [ref=f3e4146] [cursor=pointer]
+          - generic [ref=f3e1571]:
+            - generic [ref=f3e1572]:
+              - paragraph [ref=f3e1573]: 显示 1 至 20 共 24 条结果
+              - generic [ref=f3e1574]:
+                - generic [ref=f3e1575]: "每页:"
+                - button "Select option" [ref=f3e1578] [cursor=pointer]:
+                  - generic [ref=f3e1579]: "20"
+            - navigation "Pagination" [ref=f3e1583]:
+              - button "上一页" [disabled] [ref=f3e1584]
+              - button "跳转到第 1 页" [ref=f3e1587] [cursor=pointer]: "1"
+              - button "跳转到第 2 页" [ref=f3e1588] [cursor=pointer]: "2"
+              - button "下一页" [ref=f3e1589] [cursor=pointer]
+  - generic [ref=f3e4152]:
+    - paragraph [ref=f3e4157]: API 密钥删除成功
+    - button "Close notification" [ref=f3e4158] [cursor=pointer]

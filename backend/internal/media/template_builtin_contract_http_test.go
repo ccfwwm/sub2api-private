@@ -78,6 +78,11 @@ func TestBuiltinTemplateNativeHTTPContracts(t *testing.T) {
 		{id: "speech-binary", operation: "speech", mediaType: "audio", submit: "/v1/audio/speech", expected: map[string]any{"input": "汉😀é", "voice": "configured-voice", "response_format": "wav"}, output: wav, mime: "audio/wav", inline: true},
 		{id: "image-json-multipart", operation: "image", mediaType: "image", submit: "/v1/images/generations"},
 		{id: "image-json-multipart", operation: "image_edit", mediaType: "image", submit: "/v1/images/edits", encoding: "multipart", refs: map[string]any{"images": []any{imageURL, imageURL}, "mask": imageURL}},
+		{id: "video-sync-json", operation: "video", mediaType: "video", submit: "/v1/videos", expected: map[string]any{"seconds": float64(5)}},
+		{id: "sub2api-media-task", operation: "image", mediaType: "image", submit: "/v1/images/generations", query: "/v1/tasks/job/a"},
+		{id: "sub2api-media-task", operation: "audio", mediaType: "audio", submit: "/v1/audio/generations", query: "/v1/tasks/job/a"},
+		{id: "sub2api-media-task", operation: "video", mediaType: "video", submit: "/v1/videos", query: "/v1/tasks/job/a"},
+		{id: "sub2api-image-task", operation: "image", mediaType: "image", submit: "/v1/images/generations/async", query: "/v1/images/tasks/job/a", inline: true},
 	}
 	covered := map[string]bool{"custom-blank": true}
 	for _, tc := range cases {
@@ -161,6 +166,8 @@ func TestBuiltinTemplateNativeHTTPContracts(t *testing.T) {
 					if tc.id == "speech-binary" {
 						w.Header().Set("Content-Type", mime)
 						_, _ = w.Write(output)
+					} else if tc.id == "sub2api-image-task" {
+						writeJSON(map[string]any{"id": "job/a", "task_id": "job/a", "status": "processing"})
 					} else if tc.query != "" {
 						writeJSON(map[string]any{"id": "job/a", "status": "queued", "progress": 0})
 					} else if strings.HasPrefix(tc.id, "gemini-") {
@@ -178,10 +185,18 @@ func TestBuiltinTemplateNativeHTTPContracts(t *testing.T) {
 						writeJSON(map[string]any{"id": "job/a", "status": "succeeded", "progress": 100, "output": map[string]any{"video_url": "/generated/contract"}})
 					case "audio-async":
 						writeJSON(map[string]any{"id": "job/a", "status": "completed", "progress": 100, "data": map[string]any{"url": "/generated/contract"}})
+					case "sub2api-media-task":
+						writeJSON(map[string]any{"id": "job/a", "status": "completed", "progress": 100, "data": []Artifact{{ContentURL: "/generated/contract", MIME: mime, Available: true}}})
+					case "sub2api-image-task":
+						writeJSON(map[string]any{"id": "job/a", "status": "completed", "result": map[string]any{"data": []any{map[string]any{"b64_json": base64String(output)}}}})
 					default:
 						// No URL: exercise the shipped /content endpoint fallback.
 						writeJSON(map[string]any{"id": "job/a", "status": "completed", "progress": 100})
 					}
+				case r.Method == http.MethodGet && r.URL.Path == "/v1/media/tasks/recover" && tc.id == "sub2api-media-task":
+					assert.Equal(t, tc.operation, r.URL.Query().Get("operation"))
+					assert.Equal(t, "fixture-idempotency", r.URL.Query().Get("idempotency_key"))
+					writeJSON(map[string]any{"id": "job/a", "status": "in_progress"})
 				case r.Method == http.MethodGet && (r.URL.Path == "/generated/contract" || r.URL.Path == "/v1/videos/job/a/content"):
 					w.Header().Set("Content-Type", mime)
 					_, _ = w.Write(output)
@@ -222,8 +237,16 @@ func TestBuiltinTemplateNativeHTTPContracts(t *testing.T) {
 				require.Empty(t, result.Artifacts)
 				result, err = adapter.Poll(ctx, StoredTask{UpstreamID: result.ID, Snapshot: Snapshot{Capability: capability}}, account)
 				require.NoError(t, err)
-				require.Equal(t, []string{"100"}, result.Quantities["upstream_progress"])
+				if tc.id != "sub2api-image-task" {
+					require.Equal(t, []string{"100"}, result.Quantities["upstream_progress"])
+				}
 				expectedCalls = append(expectedCalls, "GET "+tc.query)
+			}
+			if tc.id == "sub2api-media-task" {
+				recovered, err := adapter.Recover(ctx, account, capability, tc.operation)
+				require.NoError(t, err)
+				require.Equal(t, "job/a", recovered.ID)
+				expectedCalls = append(expectedCalls, "GET /v1/media/tasks/recover")
 			}
 			require.Equal(t, "completed", result.Status)
 			require.True(t, result.Accepted)
@@ -253,7 +276,7 @@ func TestBuiltinTemplateNativeHTTPContracts(t *testing.T) {
 				sum := sha256.Sum256(output)
 				require.Equal(t, hex.EncodeToString(sum[:]), hash)
 				downloadPath := "/generated/contract"
-				if strings.HasPrefix(tc.id, "video-") || tc.id == "v6k-video-reference-string" || tc.id == "foxrouter-video-base64-image-strings" {
+				if tc.query != "" && (strings.HasPrefix(tc.id, "video-") || tc.id == "v6k-video-reference-string" || tc.id == "foxrouter-video-base64-image-strings") {
 					downloadPath = "/v1/videos/job/a/content"
 				}
 				expectedCalls = append(expectedCalls, "GET "+downloadPath)

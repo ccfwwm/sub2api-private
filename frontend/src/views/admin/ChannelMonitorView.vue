@@ -17,6 +17,13 @@
               : t('channelMonitorV2.admin.descriptionV2')
           }}
         </p>
+        <RouterLink
+          v-if="!isV1Mode"
+          :to="{ path: '/admin/settings', query: { tab: 'features' } }"
+          class="mt-2 inline-block text-sm font-medium text-primary-600 hover:underline dark:text-primary-400"
+        >
+          {{ t('channelMonitorV2.admin.openModeSettings') }}
+        </RouterLink>
         <div class="mt-4 border-t border-gray-100 pt-4 dark:border-dark-700">
           <div
             class="tabs inline-flex w-full max-w-xl flex-wrap sm:w-auto"
@@ -104,11 +111,12 @@
           <template #cell-actions="{ row }">
             <MonitorActionsCell
               :row="row"
-              :running="runningId === row.id"
+              :running="runningIds.has(row.id)"
+              :run-disabled-reason="runDisabledReason"
               :duplicating="duplicatingIds.has(row.id)"
               @run="handleRunNow"
               @duplicate="handleDuplicate"
-      @history="handleViewHistory"
+              @history="handleViewHistory"
               @edit="openEditDialog"
               @delete="handleDelete"
             />
@@ -153,6 +161,7 @@
 
     <MonitorRunResultDialog
       :show="showRunResult"
+      :monitor-name="runMonitor?.name"
       :results="runResults"
       :editable="runMonitor?.provider === 'imagevideo'"
       @edit="editRunMonitor"
@@ -176,7 +185,7 @@
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
-import { extractApiErrorMessage } from '@/utils/apiError'
+import { extractApiErrorCode, extractApiErrorMessage } from '@/utils/apiError'
 import { adminAPI } from '@/api/admin'
 import type {
   ChannelMonitor,
@@ -208,6 +217,7 @@ import { isChannelMonitorV1Mode } from '@/utils/featureFlags'
 const { t } = useI18n()
 const appStore = useAppStore()
 const isV1Mode = computed(() => isChannelMonitorV1Mode())
+const runDisabledReason = computed(() => isV1Mode.value ? '' : t('admin.channelMonitor.runRequiresV1'))
 const adminMonitorTab = ref<'v2' | 'legacy'>(isChannelMonitorV1Mode() ? 'legacy' : 'v2')
 const {
   providerLabel,
@@ -220,7 +230,7 @@ const {
 
 const monitors = ref<ChannelMonitor[]>([])
 const loading = ref(false)
-const runningId = ref<number | null>(null)
+const runningIds = reactive(new Set<number>())
 const searchQuery = ref('')
 const providerFilter = ref<Provider | ''>('')
 const enabledFilter = ref<'' | 'true' | 'false'>('')
@@ -244,6 +254,7 @@ const duplicatingIds = reactive(new Set<number>())
 
 let abortController: AbortController | null = null
 let searchTimeout: ReturnType<typeof setTimeout> | null = null
+let resultRequest = 0
 
 const columns = computed<Column[]>(() => [
   { key: 'name', label: t('admin.channelMonitor.columns.name'), sortable: false },
@@ -336,42 +347,35 @@ async function toggleEnabled(row: ChannelMonitor) {
 }
 
 async function handleRunNow(row: ChannelMonitor) {
-  if (!isV1Mode.value) {
-    appStore.showError(t('admin.channelMonitor.runFailed'))
-    return
-  }
-  if (runningId.value != null) return
-  runningId.value = row.id
+  if (runDisabledReason.value || runningIds.has(row.id)) return
+  runningIds.add(row.id)
+  const request = ++resultRequest
   try {
     const res = await adminAPI.channelMonitor.runNow(row.id)
-    runResults.value = res.results || []
-    runMonitor.value = row
-    showRunResult.value = true
-    appStore.showSuccess(t('admin.channelMonitor.runSuccess'))
-    // Refresh row to get latest status from backend
+    if (request === resultRequest) {
+      runResults.value = res.results || []
+      runMonitor.value = row
+      showRunResult.value = true
+    }
     void reload()
   } catch (err: unknown) {
-    try {
-      const history = await adminAPI.channelMonitor.listHistory(row.id, { limit: 20 })
-      if (history.items.length > 0) {
-        runResults.value = history.items
-        runMonitor.value = row
-        showRunResult.value = true
-        appStore.showSuccess(t('admin.channelMonitor.viewingSavedResults'))
-        return
-      }
-    } catch {
-      // Keep the original run error when history cannot be fetched.
+    appStore.showError(extractApiErrorMessage(err, t('admin.channelMonitor.runFailed'), {
+      CHANNEL_MONITOR_ACTIVE_PROBES_RETIRED: t('admin.channelMonitor.runRequiresV1'),
+      CHANNEL_MONITOR_DISABLED: t('admin.channelMonitor.runRequiresV1'),
+    }))
+    if (['CHANNEL_MONITOR_ACTIVE_PROBES_RETIRED', 'CHANNEL_MONITOR_DISABLED'].includes(extractApiErrorCode(err) ?? '')) {
+      void appStore.fetchPublicSettings(true)
     }
-    appStore.showError(extractApiErrorMessage(err, t('admin.channelMonitor.runFailed')))
   } finally {
-    runningId.value = null
+    runningIds.delete(row.id)
   }
 }
 
 async function handleViewHistory(row: ChannelMonitor) {
+  const request = ++resultRequest
   try {
     const history = await adminAPI.channelMonitor.listHistory(row.id, { limit: 50 })
+    if (request !== resultRequest) return
     runResults.value = history.items
     runMonitor.value = row
     showRunResult.value = true
@@ -423,6 +427,11 @@ watch(adminMonitorTab, (tab) => {
 })
 onMounted(() => {
   if (adminMonitorTab.value === 'legacy') void reload()
+  else {
+    void appStore.fetchPublicSettings(true).then(() => {
+      if (isV1Mode.value && adminMonitorTab.value === 'v2') adminMonitorTab.value = 'legacy'
+    })
+  }
 })
 onUnmounted(() => {
   if (searchTimeout) clearTimeout(searchTimeout)

@@ -304,7 +304,7 @@ const bodyModeHint = computed(() => {
 const bodyPlaceholder = computed(() => {
   if (props.provider === PROVIDER_OPENAI && props.apiMode === API_MODE_RESPONSES) {
     if (props.bodyOverrideMode === 'merge') {
-      return '{\n  "max_output_tokens": 20\n}'
+      return '{\n  "stream": true\n}'
     }
     return '{\n  "model": "gpt-4o-mini",\n  "instructions": "You are a health check endpoint. Reply briefly.",\n  "input": "Reply with exactly: ok",\n  "max_output_tokens": 20,\n  "stream": false\n}'
   }

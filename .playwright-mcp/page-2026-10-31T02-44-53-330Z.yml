@@ -1,0 +1,295 @@
+- generic [active] [ref=f8e1]:
+  - generic:
+    - generic:
+      - link "跳到主要内容" [ref=f8e2] [cursor=pointer]
+      - link "无障碍功能帮助" [ref=f8e3] [cursor=pointer]:
+        - /url: https://support.google.com/websearch/answer/181196?hl=zh-CN
+  - generic [ref=f8e8]:
+    - search [ref=f8e9]:
+      - generic [ref=f8e11]:
+        - link "Google 首页" [ref=f8e13] [cursor=pointer]:
+          - /url: https://www.google.com/webhp?hl=zh-CN&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8QPHoECAYQBA
+        - generic [ref=f8e22]:
+          - combobox "搜索" [ref=f8e24]: Gemini Omni Flash Foxrouter CreateInteractionStream invalid integer Gemini Omni Flash Foxrouter CreateInteractionStream invalid integer
+          - generic [ref=f8e25]:
+            - button "清除" [ref=f8e29] [cursor=pointer]
+            - generic [ref=f8e34]:
+              - button "按语音搜索" [ref=f8e37] [cursor=pointer]
+              - button "按图搜索" [ref=f8e42] [cursor=pointer]
+    - generic [ref=f8e45]:
+      - button "设置" [ref=f8e47] [cursor=pointer]
+      - button "分享" [ref=f8e52] [cursor=pointer]
+      - generic [ref=f8e58]:
+        - button "Google 应用" [ref=f8e60] [cursor=pointer]
+        - link "登录" [ref=f8e65] [cursor=pointer]:
+          - /url: https://accounts.google.com/ServiceLogin?hl=zh-CN&passive=true&continue=https://www.google.com/search%3Fq%3DGemini%2BOmni%2BFlash%2BFoxrouter%2BCreateInteractionStream%2Binvalid%2Binteger&ec=futura_srp_og_si_72236_p
+  - generic [ref=f8e67]:
+    - navigation [ref=f8e73]:
+      - generic [ref=f8e79]:
+        - list [ref=f8e80]:
+          - listitem [ref=f8e81]:
+            - link "AI 模式" [ref=f8e84] [cursor=pointer]:
+              - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&udm=50&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9VOCIxd0Q8mQoMj1ix_x_lg7fEzAv8Eq_QccRfzln_ch2Do_QpLTF794vUDEzyDc-STNEpIFcWBAvvz-S9AYeiRb9dJKJ_xqbHWQYvDSPsyCv1OsbewpIkj_5qUkPENuixMU_6oLTZSRTG-rM0-BE46FbDI-QTJFSYgOsYICT3iVthjFaw&vsint=&aep=1&ntc=1&cs=0&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q2J8OegQIEhAD
+          - listitem [ref=f8e88]:
+            - link "全部" [disabled] [ref=f8e89]
+          - listitem [ref=f8e92]:
+            - link "视频" [ref=f8e93] [cursor=pointer]:
+              - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&udm=vids&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9VOCIxd0Q8mQoMj1ix_x_lg7fEzAv8Eq_QccRfzln_ch2Do_QpLTF794vUDEzyDc-STNEpIFcWBAvvz-S9AYeiRb9dJKJ_xqbHWQYvDSPsyCv1OsbewpIkj_5qUkPENuixMU_6oLTZSRTG-rM0-BE46FbDI-QTJFSYgOsYICT3iVthjFaw&q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8QtKgLegQIGBAB
+          - listitem [ref=f8e96]:
+            - link "图片" [ref=f8e97] [cursor=pointer]:
+              - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&udm=2&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9VOCIxd0Q8mQoMj1ix_x_lg7fEzAv8Eq_QccRfzln_ch2Do_QpLTF794vUDEzyDc-STNEpIFcWBAvvz-S9AYeiRb9dJKJ_xqbHWQYvDSPsyCv1OsbewpIkj_5qUkPENuixMU_6oLTZSRTG-rM0-BE46FbDI-QTJFSYgOsYICT3iVthjFaw&q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8QtKgLegQIFBAB
+          - listitem [ref=f8e100]:
+            - link "购物" [ref=f8e101] [cursor=pointer]:
+              - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&udm=28&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9VOCIxd0Q8mQoMj1ix_x_lg7fEzAv8Eq_QccRfzln_ch2Do_QpLTF794vUDEzyDc-STNEpIFcWBAvvz-S9AYeiRb9dJKJ_xqbHWQYvDSPsyCv1OsbewpIkj_5qUkPENuixMU_6oLTZSRTG-rM0-BE46FbDI-QTJFSYgOsYICT3iVthjFaw&q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&ved=1t:220175&ictx=111
+          - listitem [ref=f8e104]:
+            - link "短视频" [ref=f8e105] [cursor=pointer]:
+              - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&udm=short_vids&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9VOCIxd0Q8mQoMj1ix_x_lg7fEzAv8Eq_QccRfzln_ch2Do_QpLTF794vUDEzyDc-STNEpIFcWBAvvz-S9AYeiRb9dJKJ_xqbHWQYvDSPsyCv1OsbewpIkj_5qUkPENuixMU_6oLTZSRTG-rM0-BE46FbDI-QTJFSYgOsYICT3iVthjFaw&q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Qs6gLegQIFhAB
+          - listitem [ref=f8e108]:
+            - link "新闻" [ref=f8e109] [cursor=pointer]:
+              - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&tbm=nws&source=lnms&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9VOCIxd0Q8mQoMj1ix_x_lg7fEzAv8Eq_QccRfzln_ch2Do_QpLTF794vUDEzyDc-STNEpIFcWBAvvz-S9AYeiRb9dJKJ_xqbHWQYvDSPsyCv1OsbewpIkj_5qUkPENuixMU_6oLTZSRTG-rM0-BE46FbDI-QTJFSYgOsYICT3iVthjFaw&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q0pQJegQIFxAB
+          - listitem [ref=f8e112]:
+            - button [ref=f8e113] [cursor=pointer]:
+              - generic "更多过滤条件" [ref=f8e114]: 更多
+        - button "工具" [ref=f8e121] [cursor=pointer]
+    - heading "搜索结果" [level=1] [ref=f8e128]
+    - generic [ref=f8e133]:
+      - generic [ref=f8e152]:
+        - heading "正在搜索 再多想一会儿" [level=2] [ref=f8e156]:
+          - generic [ref=f8e157]:
+            - generic [ref=f8e158]: 正在搜索
+            - generic [ref=f8e168]: 再多想一会儿
+        - progressbar "正在生成" [ref=f8e171]
+      - main [ref=f8e222]:
+        - generic [ref=f8e226]:
+          - generic [ref=f8e229]:
+            - heading "Web results" [level=2] [ref=f8e230]
+            - generic [ref=f8e231]:
+              - generic [ref=f8e234]:
+                - link "Omni Flash 400 errors with video - Google AI Developers Forum Google AI Developers Forum https://discuss.ai.google.dev › omni-flash-4..." [ref=f8e236] [cursor=pointer]:
+                  - /url: /goto?url=CAESggEB6zswFVc53NnWPVFSaE6oOmb_Ju91xlVZ4-SfXZV1TLVNf2T028Cscirk4FY8iBPQ01k7b8FkWsr48rkC7C9nGGDD-spDCtEmDth1bG0vtz0RtcqJzm2dDw1FskexNNEmFDWScAFaHrK6cBW2qU73F8f8N-ljo3efoFbXx9xAfm64
+                  - heading "Omni Flash 400 errors with video - Google AI Developers Forum" [level=3] [ref=f8e237]
+                  - generic [ref=f8e243]:
+                    - generic [ref=f8e244]: Google AI Developers Forum
+                    - generic [ref=f8e246]: https://discuss.ai.google.dev › omni-flash-4...
+                - generic [ref=f8e248]:
+                  - generic [ref=f8e249]: ·
+                  - link "翻译此页" [ref=f8e250] [cursor=pointer]:
+                    - /url: /goto?url=CAES0gEB6zswFTUtyCWfMWrajYX4ezuJZvY2EN4qAj_yc6k9GEOXO3NyTIUSWC9tuy1l1b7YKkpLYVSMrHg2ZsHryI45JAje3ZDCgNpIoGZaK0OnwI6Az9T7mK92_UnU6VNXlCGY1jXXIjwZZZV_NppP6SC6nHNYUl43s9ypLzH7mZrZAiQIk0ZqiwMtTMK-WD8Cj40PMnJLUc4pkC5guseOfygc0Bc1yGQVYJtozRCvxZniOCy6Iv99wf_CBZXBRlSWbIxmZlLQUsZ8vysQ7xx9ZrVcW0A
+                - button "关于这条结果的详细信息" [ref=f8e255] [cursor=pointer]
+              - generic [ref=f8e261]:
+                - generic [ref=f8e262]: 2026年7月28日 —
+                - generic [ref=f8e263]:
+                  - text: "Subject:"
+                  - emphasis [ref=f8e264]: gemini
+                  - text: "-"
+                  - emphasis [ref=f8e265]: omni
+                  - text: "-"
+                  - emphasis [ref=f8e266]: flash
+                  - text: "-preview — all video-input (edit) requests fail with generic 400 invalid_request since 2026-07-28; ..."
+          - generic [ref=f8e270]:
+            - generic [ref=f8e273]:
+              - link "Gemini Omni does not work Google Help https://support.google.com › gemini › thread" [ref=f8e275] [cursor=pointer]:
+                - /url: https://support.google.com/gemini/thread/435692494/gemini-omni-does-not-work?hl=en
+                - heading "Gemini Omni does not work" [level=3] [ref=f8e276]
+                - generic [ref=f8e282]:
+                  - generic [ref=f8e283]: Google Help
+                  - generic [ref=f8e285]: https://support.google.com › gemini › thread
+              - generic [ref=f8e287]:
+                - generic [ref=f8e288]: ·
+                - link "翻译此页" [ref=f8e289] [cursor=pointer]:
+                  - /url: /goto?url=CAES3wEB6zswFZ4ff7Kus4f-9Kleo8mEGAaoAfOMLuuvCUERtWJi2O0o6VrZ9NC7owihXc1nGE9s1knsr7KYwuDPjBNmaGAE1Bfu6DtqHEwctDWJODcO9FFNyVi_pD4PsWsAOEz3XuJ750ALD8cbJq7IMf2rC1tq6hmWYlshoBWWwrFJ-58jeFqBayMeJD91zc3EBMmj4MLe4doWO_FvDO-dLF3Kb2aB02Beg7AWC9KURSB6KGYPd0zMzICHndxkK8ddFcWDjQwgJ0HbrEAktBV0IXrp7HKLGyYB41GOh0jBlq5p
+              - button "关于这条结果的详细信息" [ref=f8e294] [cursor=pointer]
+            - generic [ref=f8e300]:
+              - generic [ref=f8e301]: 2026年5月21日 —
+              - text: I tried lots of different input videos as well as different promts but as a result every time I get message "I can't generate that video.".
+          - generic [ref=f8e305]:
+            - generic [ref=f8e308]:
+              - link "Google recently introduced Gemini Omni Flash, which is a ... X · PiunikaWeb 3 次赞 · 5个月前" [ref=f8e310] [cursor=pointer]:
+                - /url: /goto?url=CAESbgHrOzAVRY3uiKttgGd-vGJI0ZbbRRqoDLPWU52DxOnP56u5IaKFsaMlKix2ceVz3nklJJqvrwR4v-qt26omoY7xKKVZ-Z6sfrKHC9rZGEzYutAbT7X_cZ5CFihflvyjh-TQQV1akZys0dfr-hWH
+                - heading "Google recently introduced Gemini Omni Flash, which is a ..." [level=3] [ref=f8e311]
+                - generic [ref=f8e317]:
+                  - generic [ref=f8e318]: X · PiunikaWeb
+                  - generic [ref=f8e320]: 3 次赞 · 5个月前
+              - button "关于这条结果的详细信息" [ref=f8e326] [cursor=pointer]
+            - generic [ref=f8e333]:
+              - text: Users say almost all prompts “violate policy.”
+              - emphasis [ref=f8e334]: Gemini Omni Flash
+              - text: throws an error that says, “I can't generate that video. Try describing another ...
+          - generic [ref=f8e338]:
+            - generic [ref=f8e341]:
+              - link "Gemini Omni 1.1 Flash Preview Google Cloud Documentation https://docs.cloud.google.com › models › o..." [ref=f8e343] [cursor=pointer]:
+                - /url: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/omni-1-1-flash
+                - heading "Gemini Omni 1.1 Flash Preview" [level=3] [ref=f8e344]
+                - generic [ref=f8e350]:
+                  - generic [ref=f8e351]: Google Cloud Documentation
+                  - generic [ref=f8e353]: https://docs.cloud.google.com › models › o...
+              - generic [ref=f8e355]:
+                - generic [ref=f8e356]: ·
+                - link "翻译此页" [ref=f8e357] [cursor=pointer]:
+                  - /url: /goto?url=CAES5gEB6zswFRAPGuwoU5ilpJ7gWLos-lIfacgB0_2u9nckFs8oCGOvUzX0PJFfTUycfkfe8k6_Rfe8-cWUBD1iEHxa8heacTvHyXZey3Izdqzqi7UVcqW9bASZX4CRzSV9XsJqmaf_e08PwASUWE0C9ucQu2VSfLToSNmdTiX5W-RQX0DGE0xFoFykXQGYsraANG4vAbhkmazkwEhVGehMCkHpfCMehyhXjRJdnankpcUXX4-731My9_SJyNQXjTRUECwwnGLy0BDwDloXmUy5xqnLHqxu3LkXwpgtPBeq7s51PQ7dLwK3Zg
+              - button "关于这条结果的详细信息" [ref=f8e362] [cursor=pointer]
+            - generic [ref=f8e369]:
+              - text: Learn about
+              - emphasis [ref=f8e370]: Gemini Omni 1.1 Flash Preview
+              - text: ", which is optimized for video generation and multimodal tasks."
+          - generic [ref=f8e374]:
+            - generic [ref=f8e377]:
+              - link "Gemini Omni Flash 1.1 Guides Runware https://runware.ai › docs › models › guides" [ref=f8e379] [cursor=pointer]:
+                - /url: /goto?url=CAESfQHrOzAVG9Z8PTMsKm39UC87xxjuH5y9QvIoBSOtjcTZOjk6mm9k4nhlQhvHzBleZi0Br3u1ZClLU8AN9bOflN_AWHsyVJ4wvpg47lt5a7NgyGiFGcQErzxNiC1-CBXbcDJU4wtib3nQ6gD9WQ2y97P3Du6frfvccsHYTuRZ
+                - heading "Gemini Omni Flash 1.1 Guides" [level=3] [ref=f8e380]
+                - generic [ref=f8e386]:
+                  - generic [ref=f8e387]: Runware
+                  - generic [ref=f8e389]: https://runware.ai › docs › models › guides
+              - generic [ref=f8e391]:
+                - generic [ref=f8e392]: ·
+                - link "翻译此页" [ref=f8e393] [cursor=pointer]:
+                  - /url: /goto?url=CAESzQEB6zswFU8B1vLTbceUln5p8zZ4urnkjT1lJmbusE8K1yGwHPTMOUcww5V4vOjInbM8h4GcmA-uijGJwmOnDyFK2c3uFTt_5kO8JEnQuoEbaLRoTq3sCb3YBlqTqJysCyrpLsfq8QWSucQWvOOT55KrA9PciyTXzqUVf0-OLyKtMwAEhPwsBrGSuzt3qV8DotM56Q8we2I0CyLBJj7xTO_JrI8aWTl24WDmDcizQaPk4SifjEjeVzawTNAH403a3cE3Cr8GEtEfVvECKiQM
+              - button "关于这条结果的详细信息" [ref=f8e398] [cursor=pointer]
+            - generic [ref=f8e404]:
+              - generic [ref=f8e405]: 2026年8月27日 —
+              - generic [ref=f8e406]:
+                - text: Guides and tutorials for the
+                - emphasis [ref=f8e407]: Gemini Omni Flash 1.1 API
+                - text: .
+          - generic [ref=f8e414]:
+            - generic [ref=f8e417]:
+              - link "How to Fix Gemini Omni Flash Video Generation Not Working ... YouTube · Stratology Hub 960+ 次观看 · 5个月前" [ref=f8e419] [cursor=pointer]:
+                - /url: /goto?url=CAESZgHrOzAVh4OwgNfRBinw3R9FyOXsAqiaO26GbSqWeAZ--c7OluJ9Qs_R33Uv7sLZTfirS7h_V1HJec7Rcczu5rPiz_rMx9qCRQzvS6psaXnT_GcMPApqGR6_u1Bf5jZpUkxQssKHLg
+                - heading "How to Fix Gemini Omni Flash Video Generation Not Working ..." [level=3] [ref=f8e420]
+                - generic [ref=f8e426]:
+                  - generic [ref=f8e427]: YouTube · Stratology Hub
+                  - generic [ref=f8e429]: 960+ 次观看 · 5个月前
+              - button "关于这条结果的详细信息" [ref=f8e435] [cursor=pointer]
+            - generic [ref=f8e440]:
+              - button "How to Fix Gemini Omni Flash Video Generation Not Working ...，由Stratology Hub上传到YouTube上. 在 Google 上播放. 4:32" [ref=f8e441] [cursor=pointer]:
+                - generic [ref=f8e442]: 4:32
+              - generic [ref=f8e455]: Struggling with Gemini Omni Flash video generation? Explore our comprehensive guide to troubleshoot and resolve issues in the Gemini app for ...
+          - generic [ref=f8e460]:
+            - generic [ref=f8e463]:
+              - 'link "gemini-omni-flash-preview: previous_interaction_id not ... GitHub https://github.com › python-genai › issues" [ref=f8e465] [cursor=pointer]':
+                - /url: /goto?url=CAEScQHrOzAVnTJqr7y7PS1QROsd5NhZHcnowpTWU8ClhB3ilPnPqTAALLPbBRhcBCC4R249h20eoZveUSTp64_5i1mZAVFw1RuOaconVNXbGE-H651dkYAr3WqzDbrENJ3GKR9DmtBCi7UxHkbl7sHOHEsO
+                - 'heading "gemini-omni-flash-preview: previous_interaction_id not ..." [level=3] [ref=f8e466]'
+                - generic [ref=f8e472]:
+                  - generic [ref=f8e473]: GitHub
+                  - generic [ref=f8e475]: https://github.com › python-genai › issues
+              - generic [ref=f8e477]:
+                - generic [ref=f8e478]: ·
+                - link "翻译此页" [ref=f8e479] [cursor=pointer]:
+                  - /url: /goto?url=CAESwQEB6zswFZzfTR17aW1GmTCKRONRhf2vwTC5xPUuQ1ViH4wZ5lek1Latb-rR_StIJ3L6NVZqPoNwvF2VzyEJGFBuIjNAiX1oD2XDUWZjO9Aw_anKqRKEUyumPELINp8eVzw-E7wu4rVJWZvYs9HiFGnSvoj2siIYuUcoz0k20gDs-bOBs6CSbGdHSfsL2m5Fd_G3JKPuJldrQSQTBexK2il4BNRnxSjDkBCJ_MhIE31TIDDBlPjRNMB_65WJ6XTKO7Th
+              - button "关于这条结果的详细信息" [ref=f8e484] [cursor=pointer]
+            - generic [ref=f8e490]:
+              - generic [ref=f8e491]: 2026年7月7日 —
+              - generic [ref=f8e492]:
+                - text: "Environment: API: REST (curl) Model:"
+                - emphasis [ref=f8e493]: gemini
+                - text: "-"
+                - emphasis [ref=f8e494]: omni
+                - text: "-"
+                - emphasis [ref=f8e495]: flash
+                - text: "-preview Expected behavior: Both routes support previous_interaction_id for stateful ..."
+          - generic [ref=f8e499]:
+            - generic [ref=f8e502]:
+              - link "How to Use Gemini Omni Flash for Conversational Video ... MindStudio https://www.mindstudio.ai › blog › how-to-u..." [ref=f8e504] [cursor=pointer]:
+                - /url: /goto?url=CAESlwEB6zswFSC_2i7-F9lcdZQKr5LkgxfNt4OVXQeblT-i6zO4I9jDVz--bwlEOo6zgxbaL33sPRTO46Y-NYlb9shCdp8YmJs2JAXhSdtiqFtCp9Hedlc4YZerCmuLNCPFtv7iBRtMGLEKCBVXMR1U8JN-YFlr7xKyPKF5W_KgutwTZV1Hu9OcMZyNUafZ7cXeI98ODOtGpBlZ
+                - heading "How to Use Gemini Omni Flash for Conversational Video ..." [level=3] [ref=f8e505]
+                - generic [ref=f8e511]:
+                  - generic [ref=f8e512]: MindStudio
+                  - generic [ref=f8e514]: https://www.mindstudio.ai › blog › how-to-u...
+              - generic [ref=f8e516]:
+                - generic [ref=f8e517]: ·
+                - link "翻译此页" [ref=f8e518] [cursor=pointer]:
+                  - /url: /goto?url=CAES5wEB6zswFad1hBR9pw8Wfu6gchSw7ayk0Ik_1I17ynt9JZ0VAkZ9qjOdNp6iDEM_fAksy0j-Jdx2ZxYw-wcfuuevUFoXuphK63Xm1MCDptEi4hYLCmP4VcuA9BToOAH2uu_0bmue-EZ_D7dTRK-KGx8jMnhEmDZmo9Q8KpkBacY2adPbRY8AUme0uXrXFq2V_R2W8ptwhoSp80T43sb96xlmhV5spMkMIwCXoD74A4Rf0mcQDX6Uq5m7FhPBjWcqOD1Kitnr_BdQ57In6vgF60fUZo0wiTcxqgNb2JEiR1E7Y46np4Qbpzc
+              - button "关于这条结果的详细信息" [ref=f8e523] [cursor=pointer]
+            - generic [ref=f8e529]:
+              - generic [ref=f8e530]: 2026年7月3日 —
+              - generic [ref=f8e531]:
+                - emphasis [ref=f8e532]: Gemini Omni Flash
+                - text: lets you edit video through natural language in multi-turn sessions. This guide covers the Interactions API and key use ...
+          - generic [ref=f8e536]:
+            - generic [ref=f8e539]:
+              - link "Gemini Omni Flash Video Generator — Google Omni AI Video ... geminiomniflash.io https://geminiomniflash.io" [ref=f8e541] [cursor=pointer]:
+                - /url: /goto?url=CAESVgHrOzAVc0rz9RFbUEmvaaD6dtEIcTIpXAc2qco2pDSrts0L0pKroE2v1wwjBESETG2On31GAEFxtWN79mJdRZuLFm6f_hPgltv2PfGlvI_vxs2kxLRi
+                - heading "Gemini Omni Flash Video Generator — Google Omni AI Video ..." [level=3] [ref=f8e542]
+                - generic [ref=f8e548]:
+                  - generic [ref=f8e549]: geminiomniflash.io
+                  - generic [ref=f8e551]: https://geminiomniflash.io
+              - button "关于这条结果的详细信息" [ref=f8e557] [cursor=pointer]
+            - generic [ref=f8e564]:
+              - emphasis [ref=f8e565]: Gemini Omni Flash
+              - text: is Google's any-input AI video model. Generate, remix, and chat-edit videos from text, images, audio, video. API tracker, Flow access, ...
+        - generic [ref=f8e567]:
+          - generic [ref=f8e572]:
+            - heading "用户还搜索了" [level=2] [ref=f8e574]
+            - generic [ref=f8e576]:
+              - generic [ref=f8e577]:
+                - link "Gemini Omni Flash model" [ref=f8e581] [cursor=pointer]:
+                  - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&q=Gemini+Omni+Flash+model&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q1QJ6BAglEAE
+                - link "Gemini Omni 1.1 Flash API" [ref=f8e595] [cursor=pointer]:
+                  - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&q=Gemini+Omni+1.1+Flash+API&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q1QJ6BAgrEAE
+                - link "Gemini Omni Flash API" [ref=f8e609] [cursor=pointer]:
+                  - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&q=Gemini+Omni+Flash+API&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q1QJ6BAgvEAE
+                - link "Gemini Omni Flash AI" [ref=f8e623] [cursor=pointer]:
+                  - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&q=Gemini+Omni+Flash+AI&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q1QJ6BAgqEAE
+              - generic [ref=f8e634]:
+                - link "Gemini Omni Flash preview" [ref=f8e638] [cursor=pointer]:
+                  - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&q=Gemini+Omni+Flash+preview&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q1QJ6BAgpEAE
+                - link "Gemini Omni Flash video" [ref=f8e652] [cursor=pointer]:
+                  - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&q=Gemini+Omni+Flash+video&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q1QJ6BAgoEAE
+                - link "Gemini Omni Flash Flow" [ref=f8e666] [cursor=pointer]:
+                  - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&q=Gemini+Omni+Flash+Flow&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q1QJ6BAgnEAE
+                - link "Gemini Omni Flash app" [ref=f8e680] [cursor=pointer]:
+                  - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&q=Gemini+Omni+Flash+app&sa=X&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q1QJ6BAgmEAE
+          - navigation [ref=f8e691]:
+            - heading "网页导航" [level=1] [ref=f8e692]
+            - text: "1"
+            - link "Page 2" [ref=f8e695] [cursor=pointer]:
+              - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&ei=JFblasSKB4fIkPIP69Cl-QU&start=10&sa=N&sstk=AS6-VmINve47L4loFvvtpC8cZLpZw95Ui0LHgp2Jcs_rP5A4TQPc8aYevBISy71Oh4ogjoSmqF5gVwixbE11rZbLJlyq8gtVs5cSAg&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q8tMDegQIIxAE
+              - text: "2"
+            - link "Page 3" [ref=f8e697] [cursor=pointer]:
+              - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&ei=JFblasSKB4fIkPIP69Cl-QU&start=20&sa=N&sstk=AS6-VmINve47L4loFvvtpC8cZLpZw95Ui0LHgp2Jcs_rP5A4TQPc8aYevBISy71Oh4ogjoSmqF5gVwixbE11rZbLJlyq8gtVs5cSAg&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q8tMDegQIIxAG
+              - text: "3"
+            - link "Page 4" [ref=f8e699] [cursor=pointer]:
+              - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&ei=JFblasSKB4fIkPIP69Cl-QU&start=30&sa=N&sstk=AS6-VmINve47L4loFvvtpC8cZLpZw95Ui0LHgp2Jcs_rP5A4TQPc8aYevBISy71Oh4ogjoSmqF5gVwixbE11rZbLJlyq8gtVs5cSAg&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q8tMDegQIIxAI
+              - text: "4"
+            - link "Page 5" [ref=f8e701] [cursor=pointer]:
+              - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&ei=JFblasSKB4fIkPIP69Cl-QU&start=40&sa=N&sstk=AS6-VmINve47L4loFvvtpC8cZLpZw95Ui0LHgp2Jcs_rP5A4TQPc8aYevBISy71Oh4ogjoSmqF5gVwixbE11rZbLJlyq8gtVs5cSAg&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q8tMDegQIIxAK
+              - text: "5"
+            - link "Page 6" [ref=f8e703] [cursor=pointer]:
+              - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&ei=JFblasSKB4fIkPIP69Cl-QU&start=50&sa=N&sstk=AS6-VmINve47L4loFvvtpC8cZLpZw95Ui0LHgp2Jcs_rP5A4TQPc8aYevBISy71Oh4ogjoSmqF5gVwixbE11rZbLJlyq8gtVs5cSAg&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q8tMDegQIIxAM
+              - text: "6"
+            - link "Page 7" [ref=f8e705] [cursor=pointer]:
+              - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&ei=JFblasSKB4fIkPIP69Cl-QU&start=60&sa=N&sstk=AS6-VmINve47L4loFvvtpC8cZLpZw95Ui0LHgp2Jcs_rP5A4TQPc8aYevBISy71Oh4ogjoSmqF5gVwixbE11rZbLJlyq8gtVs5cSAg&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q8tMDegQIIxAO
+              - text: "7"
+            - link "Page 8" [ref=f8e707] [cursor=pointer]:
+              - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&ei=JFblasSKB4fIkPIP69Cl-QU&start=70&sa=N&sstk=AS6-VmINve47L4loFvvtpC8cZLpZw95Ui0LHgp2Jcs_rP5A4TQPc8aYevBISy71Oh4ogjoSmqF5gVwixbE11rZbLJlyq8gtVs5cSAg&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q8tMDegQIIxAQ
+              - text: "8"
+            - link "Page 9" [ref=f8e709] [cursor=pointer]:
+              - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&ei=JFblasSKB4fIkPIP69Cl-QU&start=80&sa=N&sstk=AS6-VmINve47L4loFvvtpC8cZLpZw95Ui0LHgp2Jcs_rP5A4TQPc8aYevBISy71Oh4ogjoSmqF5gVwixbE11rZbLJlyq8gtVs5cSAg&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q8tMDegQIIxAS
+              - text: "9"
+            - link "Page 10" [ref=f8e711] [cursor=pointer]:
+              - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&ei=JFblasSKB4fIkPIP69Cl-QU&start=90&sa=N&sstk=AS6-VmINve47L4loFvvtpC8cZLpZw95Ui0LHgp2Jcs_rP5A4TQPc8aYevBISy71Oh4ogjoSmqF5gVwixbE11rZbLJlyq8gtVs5cSAg&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q8tMDegQIIxAU
+              - text: "10"
+            - heading [level=2] [ref=f8e713]:
+              - link "下一页" [ref=f8e714] [cursor=pointer]:
+                - /url: /search?q=Gemini+Omni+Flash+Foxrouter+CreateInteractionStream+invalid+integer&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiwcO8Cnu-J63g89swVfrA2oEdpbw:1793414692122&ei=JFblasSKB4fIkPIP69Cl-QU&start=10&sa=N&sstk=AS6-VmINve47L4loFvvtpC8cZLpZw95Ui0LHgp2Jcs_rP5A4TQPc8aYevBISy71Oh4ogjoSmqF5gVwixbE11rZbLJlyq8gtVs5cSAg&ved=2ahUKEwjErKKtnuOXAxUHJEQIHWtoKV8Q8NMDegQIIxAW
+        - navigation
+    - contentinfo [ref=f8e717]:
+      - heading "页脚链接" [level=1] [ref=f8e718]
+      - generic [ref=f8e722]:
+        - generic [ref=f8e726]:
+          - button "洛杉矶 加利福尼亚 - 是根据您的 IP 地址推断出来的" [ref=f8e728] [cursor=pointer]:
+            - generic [ref=f8e729]: 洛杉矶 加利福尼亚
+            - generic [ref=f8e731]:
+              - text: "-"
+              - generic [ref=f8e732]: 是根据您的 IP 地址推断出来的
+          - text: "-"
+          - button "更新位置信息" [ref=f8e734] [cursor=pointer]
+        - generic [ref=f8e737]:
+          - link "帮助" [ref=f8e738] [cursor=pointer]:
+            - /url: https://support.google.com/websearch/?p=ws_results_help&hl=zh-CN&fg=1
+          - link "发送反馈" [ref=f8e739] [cursor=pointer]:
+            - /url: "#"
+          - link "隐私权" [ref=f8e740] [cursor=pointer]:
+            - /url: https://policies.google.com/privacy?hl=zh-CN&fg=1
+          - link "条款" [ref=f8e741] [cursor=pointer]:
+            - /url: https://policies.google.com/terms?hl=zh-CN&fg=1

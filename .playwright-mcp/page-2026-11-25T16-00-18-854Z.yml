@@ -1,0 +1,229 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - link "KL apikl.ai · API 快连首页" [ref=e4] [cursor=pointer]:
+        - /url: https://apikl.ai
+        - generic [ref=e5]: apikl.ai
+      - generic [ref=e6]:
+        - button "ZH 切换语言（当前：中文）" [ref=e7] [cursor=pointer]:
+          - generic [ref=e8]: 🇨🇳
+          - generic [ref=e9]: ZH
+        - button "切换暗色 / 亮色" [ref=e10] [cursor=pointer]
+        - link "登入" [ref=e14] [cursor=pointer]:
+          - /url: https://apikl.ai/login
+        - link "模型" [ref=e16] [cursor=pointer]:
+          - /url: https://apikl.ai/model-plaza
+        - link "聊天" [ref=e18] [cursor=pointer]:
+          - /url: https://chat.apikl.ai/
+        - link "生图" [ref=e20] [cursor=pointer]:
+          - /url: https://apikl.ai/custom/e0b33403771ea12d
+  - main [ref=e22]:
+    - generic [ref=e23]:
+      - generic [ref=e24]:
+        - heading "API快连 www.apikl.ai" [level=1] [ref=e25]:
+          - generic [ref=e26]: API快连
+          - generic [ref=e27]: www.apikl.ai
+        - paragraph [ref=e28]:
+          - text: 致力于为企业提供高效、便捷的 AI 算力接入方案，
+          - generic [ref=e29]: 打造兼具稳定性与易用性的企业级网关
+      - generic [ref=e30]:
+        - link "获取 API Key" [ref=e31] [cursor=pointer]:
+          - /url: https://apikl.ai/keys
+        - link "接入文档" [ref=e35] [cursor=pointer]:
+          - /url: https://docs.apikl.ai
+    - region "模型与客户端连接示意" [ref=e39]:
+      - generic [ref=e40]:
+        - generic [ref=e41]: 官方模型
+        - generic [ref=e43]: AI 编程工具
+        - generic [ref=e45]:
+          - generic "Claude" [ref=e46]
+          - generic "GPT" [ref=e50]
+          - generic "Gemini" [ref=e54]
+        - generic [ref=e58]:
+          - img "KL" [ref=e60]
+          - generic [ref=e61]: 智能调度
+        - generic [ref=e63]:
+          - generic [ref=e64]: Claude Code
+          - generic [ref=e69]: Codex
+          - generic [ref=e73]: CC Switch
+          - generic [ref=e78]: Gemini CLI
+    - region "核心指标" [ref=e82]:
+      - generic [ref=e83]:
+        - generic [ref=e84]: 99.9%
+        - generic [ref=e85]: SLA 最高可用率
+      - generic [ref=e86]:
+        - generic [ref=e87]: 85%+
+        - generic [ref=e88]: 成本节省
+      - generic [ref=e89]:
+        - generic [ref=e90]: <5min
+        - generic [ref=e91]: 接入时间
+      - generic [ref=e92]:
+        - generic [ref=e93]: 90+
+        - generic [ref=e94]: 顶尖模型
+    - region "模型供应商" [ref=e95]:
+      - generic [ref=e96]:
+        - img "Anthropic" [ref=e97] [cursor=pointer]
+        - img "OpenAI" [ref=e99] [cursor=pointer]
+        - img "Google Gemini" [ref=e101] [cursor=pointer]
+        - img "xAI Grok" [ref=e103] [cursor=pointer]
+        - img "DeepSeek" [ref=e105] [cursor=pointer]
+        - img "Moonshot Kimi" [ref=e107] [cursor=pointer]
+        - img "智谱 GLM" [ref=e109] [cursor=pointer]
+        - img "MiniMax" [ref=e111] [cursor=pointer]
+        - img "腾讯混元" [ref=e113] [cursor=pointer]
+        - img "Xiaomi MiMo" [ref=e115] [cursor=pointer]
+        - img "阶跃星辰 StepFun" [ref=e117] [cursor=pointer]
+      - paragraph [ref=e119]: 支持众多顶尖模型供应商
+    - region "统一工作流，简化 AI 接入" [ref=e120]:
+      - generic [ref=e121]:
+        - heading "统一工作流，简化 AI 接入" [level=2] [ref=e122]
+        - paragraph [ref=e123]: 从开发到部署，一个网关搞定一切
+      - generic [ref=e124]:
+        - generic [ref=e125]:
+          - generic [ref=e126]:
+            - generic [ref=e127]: DEVELOP
+            - generic [ref=e128]: "01"
+          - generic [ref=e129]: 接入模型
+          - paragraph [ref=e130]: 创建 API 密钥，选择模型与分组，一行配置完成接入。
+        - generic [ref=e131]:
+          - generic [ref=e132]:
+            - generic [ref=e133]: PREVIEW
+            - generic [ref=e134]: "02"
+          - generic [ref=e135]: 测试切换
+          - paragraph [ref=e136]: 在 Claude、GPT、Gemini、Grok、DeepSeek 等模型间自由切换测试，找到最优性价比方案。
+        - generic [ref=e137]:
+          - generic [ref=e138]:
+            - generic [ref=e139]: SHIP
+            - generic [ref=e140]: "03"
+          - generic [ref=e141]: 稳定上线
+          - paragraph [ref=e142]: 号池负载均衡与自动故障转移，SLA 最高 99.9%，放心投入生产。
+    - region "为开发者而生" [ref=e143]:
+      - generic [ref=e144]:
+        - heading "为开发者而生" [level=2] [ref=e145]
+        - paragraph [ref=e146]: 每一个功能都精心设计，让 AI 接入变得更简单
+      - generic [ref=e147]:
+        - generic [ref=e148]:
+          - generic [ref=e152]: 自动负载均衡
+          - paragraph [ref=e153]: 多账号号池智能调度，单账号故障秒级切换备用，保障线上稳定运行。
+        - generic [ref=e154]:
+          - generic [ref=e159]: 官方满血 · 不降智
+          - paragraph [ref=e160]: 正价号池直连官方满血模型，Opus / GPT-6 全量能力，支持 Prompt Caching 进一步降本。
+        - generic [ref=e161]:
+          - generic [ref=e165]: 实时用量监控
+          - paragraph [ref=e166]: 控制台按模型、按密钥、按时间多维度统计请求量与费用，精细化管控成本。
+    - region "接入 90+ 顶尖模型" [ref=e167]:
+      - generic [ref=e168]:
+        - generic [ref=e169]:
+          - heading "接入 90+ 顶尖模型" [level=2] [ref=e170]
+          - paragraph [ref=e171]: 统一 API，一次接入，随时切换最优方案
+        - link "查看模型广场 →" [ref=e172] [cursor=pointer]:
+          - /url: https://apikl.ai/model-plaza
+      - generic [ref=e173]:
+        - button "gpt-6.1-sol" [ref=e174] [cursor=pointer]
+        - button "gpt-6.1-terra" [ref=e177] [cursor=pointer]
+        - button "gpt-6-sol" [ref=e180] [cursor=pointer]
+        - button "gpt-6-astra" [ref=e183] [cursor=pointer]
+        - button "claude-fable-5-1" [ref=e186] [cursor=pointer]
+        - button "claude-opus-5-5" [ref=e189] [cursor=pointer]
+        - button "claude-sonnet-5-5" [ref=e192] [cursor=pointer]
+        - button "claude-haiku-5-5" [ref=e195] [cursor=pointer]
+        - button "gemini-4-argon" [ref=e198] [cursor=pointer]
+        - button "gemini-3.8-flash" [ref=e201] [cursor=pointer]
+        - button "gemini-3.1-pro" [ref=e204] [cursor=pointer]
+        - button "gemini-3.1-flash-lite" [ref=e207] [cursor=pointer]
+        - button "grok-4.7" [ref=e210] [cursor=pointer]
+        - button "grok-4.7-build-fast" [ref=e213] [cursor=pointer]
+        - button "deepseek-v4-pro" [ref=e216] [cursor=pointer]
+        - button "deepseek-v4.1-flash" [ref=e219] [cursor=pointer]
+        - button "kimi-k3.1-pro" [ref=e222] [cursor=pointer]
+        - button "kimi-k3" [ref=e225] [cursor=pointer]
+        - button "glm-5.3" [ref=e228] [cursor=pointer]
+        - button "MiniMax-M3" [ref=e231] [cursor=pointer]
+        - button "minimax-m3.1-flash" [ref=e234] [cursor=pointer]
+        - button "hy4-preview" [ref=e237] [cursor=pointer]
+        - button "mimo-v2.6-pro" [ref=e240] [cursor=pointer]
+        - button "step-5-preview" [ref=e243] [cursor=pointer]
+    - region "三步开始使用" [ref=e246]:
+      - generic [ref=e247]:
+        - heading "三步开始使用" [level=2] [ref=e248]
+        - paragraph [ref=e249]: 最快五分钟，零改动接入现有项目
+      - generic [ref=e250]:
+        - generic [ref=e251]:
+          - generic [ref=e252]: "01"
+          - generic [ref=e253]:
+            - generic [ref=e254]: 注册并获取 API Key
+            - paragraph [ref=e255]: 前往控制台创建账号，一分钟内获得可用密钥。
+            - generic [ref=e256]: 控制台 → API 密钥 → 新建密钥
+        - generic [ref=e257]:
+          - generic [ref=e258]: "02"
+          - generic [ref=e259]:
+            - generic [ref=e260]: 替换 base_url，零改动接入
+            - paragraph [ref=e261]: 无需修改任何业务代码，只需替换一行 base_url 即可切换到统一网关。
+            - generic [ref=e262]: base_url = "https://apikl.ai/v1"
+        - generic [ref=e263]:
+          - generic [ref=e264]: "03"
+          - generic [ref=e265]:
+            - generic [ref=e266]: 按量计费，弹性扩容
+            - paragraph [ref=e267]: 无固定月费，按实际 token 用量付费，余额永不过期。
+            - generic [ref=e268]: 控制台 → 充值/订阅 → 我的订单
+    - region "热门接入教程" [ref=e269]:
+      - generic [ref=e270]:
+        - generic [ref=e271]:
+          - heading "热门接入教程" [level=2] [ref=e272]
+          - paragraph [ref=e273]: 跟着教程配置主流 AI 编程工具，几分钟接通
+        - link "全部文档 →" [ref=e274] [cursor=pointer]:
+          - /url: https://docs.apikl.ai/
+      - generic [ref=e275]:
+        - link "Claude Code 配置教程 → Base URL 填根地址（不带 /v1），设置 API Key 与默认模型，附报错排查。" [ref=e276] [cursor=pointer]:
+          - /url: https://docs.apikl.ai/claude-code
+          - generic [ref=e277]: Claude Code 配置教程 →
+          - paragraph [ref=e278]: Base URL 填根地址（不带 /v1），设置 API Key 与默认模型，附报错排查。
+        - link "Codex 配置教程 → Base URL 带 /v1，附完整 config.toml 示例，覆盖 CLI、桌面版与 VS Code。" [ref=e279] [cursor=pointer]:
+          - /url: https://docs.apikl.ai/codex
+          - generic [ref=e280]: Codex 配置教程 →
+          - paragraph [ref=e281]: Base URL 带 /v1，附完整 config.toml 示例，覆盖 CLI、桌面版与 VS Code。
+        - link "CC Switch 配置教程 → 图形界面一键导入 Claude Code、Codex、Gemini CLI 配置，不用手改文件。" [ref=e282] [cursor=pointer]:
+          - /url: https://docs.apikl.ai/cc-switch
+          - generic [ref=e283]: CC Switch 配置教程 →
+          - paragraph [ref=e284]: 图形界面一键导入 Claude Code、Codex、Gemini CLI 配置，不用手改文件。
+        - link "OpenAI 兼容接入指南 → Base URL 怎么填，附 curl / Python / Node.js 示例，适配各类 OpenAI 兼容客户端。" [ref=e285] [cursor=pointer]:
+          - /url: https://docs.apikl.ai/base-url-guide
+          - generic [ref=e286]: OpenAI 兼容接入指南 →
+          - paragraph [ref=e287]: Base URL 怎么填，附 curl / Python / Node.js 示例，适配各类 OpenAI 兼容客户端。
+        - link "Gemini API / CLI 接入 → Gemini CLI、原生接口与 OpenAI 兼容三种调用方式，一篇讲清。" [ref=e288] [cursor=pointer]:
+          - /url: https://docs.apikl.ai/gemini-cli
+          - generic [ref=e289]: Gemini API / CLI 接入 →
+          - paragraph [ref=e290]: Gemini CLI、原生接口与 OpenAI 兼容三种调用方式，一篇讲清。
+        - link "API 报错大全 → 按 401、403、404、429、5xx 等状态码查原因和解决办法。" [ref=e291] [cursor=pointer]:
+          - /url: https://docs.apikl.ai/errors-faq
+          - generic [ref=e292]: API 报错大全 →
+          - paragraph [ref=e293]: 按 401、403、404、429、5xx 等状态码查原因和解决办法。
+    - region "让世界顶级大模型，触手可及" [ref=e294]:
+      - heading "让世界顶级大模型，触手可及" [level=2] [ref=e295]
+      - paragraph [ref=e296]: 立即接入，五分钟完成配置，开始探索 AI 的无限可能
+      - generic [ref=e297]:
+        - link "获取 API Key" [ref=e298] [cursor=pointer]:
+          - /url: https://apikl.ai/keys
+        - link "接入文档" [ref=e302] [cursor=pointer]:
+          - /url: https://docs.apikl.ai
+    - generic "网站信息" [ref=e306]:
+      - navigation "页脚链接" [ref=e307]:
+        - link "隐私政策" [ref=e308] [cursor=pointer]:
+          - /url: https://apikl.ai/legal/privacy
+        - link "服务条款" [ref=e309] [cursor=pointer]:
+          - /url: https://apikl.ai/legal/terms
+        - link "风险提示" [ref=e310] [cursor=pointer]:
+          - /url: https://apikl.ai/legal/minors-and-risk
+        - link "模型广场" [ref=e311] [cursor=pointer]:
+          - /url: https://apikl.ai/model-plaza
+        - link "接入文档" [ref=e312] [cursor=pointer]:
+          - /url: https://docs.apikl.ai/
+        - link "关于我们" [ref=e313] [cursor=pointer]:
+          - /url: https://docs.apikl.ai/about
+        - button "联系我们" [ref=e314] [cursor=pointer]
+      - paragraph [ref=e315]:
+        - generic [ref=e316]: © 2026 APIKL.AI. All rights reserved.
+    - link [ref=e318] [cursor=pointer]:
+      - /url: https://folkbench.com/services/apikl-ai?utm_source=badge&utm_medium=merchant&utm_campaign=apikl-ai
+      - img "Folkbench 中转站检测" [ref=e319]
+  - button "联系客服" [ref=e321] [cursor=pointer]

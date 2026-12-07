@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"io"
 	"net/http"
 	"net/url"
@@ -14,7 +15,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/servertiming"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -104,6 +104,10 @@ func runCheckForModel(ctx context.Context, provider, endpoint, apiKey, model str
 
 	if err != nil {
 		res.Status = MonitorStatusError
+		if errors.Is(err, context.DeadlineExceeded) {
+			res.Message = fmt.Sprintf("probe timed out after %s while waiting for the model response", policy.RequestTimeout)
+			return res
+		}
 		res.Message = truncateMessage(sanitizeErrorMessage(err.Error()))
 		return res
 	}
@@ -370,39 +374,26 @@ func callProvider(ctx context.Context, provider, endpoint, apiKey, model, prompt
 	if err != nil {
 		return "", "", 0, err
 	}
-	headers := mergeHeaders(adapter.buildHeaders(apiKey), opts)
-	path := monitorRequestPath(provider, endpoint, adapter, model)
-	var requestMode string
-	if opts != nil {
-		requestMode = opts.ProbeConfig.RequestMode
+	isResponses := provider == MonitorProviderOpenAI && apiMode == MonitorAPIModeResponses
+	streamResponses := isResponses && gjson.GetBytes(body, "stream").Type == gjson.True
+	defaultHeaders := adapter.buildHeaders(apiKey)
+	if streamResponses {
+		defaultHeaders["Accept"] = "text/event-stream, application/json"
 	}
-	stream := requestMode == MonitorRequestModeStream
-	if provider == MonitorProviderGemini {
-		if stream {
-			path = strings.TrimSuffix(path, ":generateContent") + ":streamGenerateContent?alt=sse"
-		}
-		if requestMode != "" {
-			body, err = sjson.DeleteBytes(body, "stream")
-		}
-	} else if requestMode != "" {
-		body, err = sjson.SetBytes(body, "stream", stream)
-	}
-	if err != nil {
-		return "", "", 0, fmt.Errorf("set probe request mode: %w", err)
-	}
-	full := joinURL(endpoint, path)
-	if stream {
-		headers["Accept"] = "text/event-stream"
-		return doMonitorStreamRequest(ctx, full, body, headers, provider, apiMode)
-	}
-	if requestMode == MonitorRequestModeSync {
-		headers["Accept"] = "application/json"
-	}
+	headers := mergeHeaders(defaultHeaders, opts)
+	full := joinURL(endpoint, monitorRequestPath(provider, endpoint, adapter, model))
 	respBytes, status, err := doMonitorRequest(ctx, http.MethodPost, full, body, headers)
 	if err != nil {
 		return "", "", status, err
 	}
-	if provider == MonitorProviderOpenAI && apiMode == MonitorAPIModeResponses {
+	if streamResponses && status >= 200 && status < 300 {
+		response, streamErr := monitorResponsesFinalBody(respBytes)
+		if streamErr != nil {
+			return "", string(respBytes), status, streamErr
+		}
+		return extractOpenAIResponsesText(response), string(respBytes), status, nil
+	}
+	if isResponses {
 		return extractOpenAIResponsesText(respBytes), string(respBytes), status, nil
 	}
 	return extractMonitorResponseText(adapter, respBytes), string(respBytes), status, nil
@@ -611,6 +602,39 @@ func extractAnthropicMonitorText(respBytes []byte) string {
 	return strings.Join(parts, "\n")
 }
 
+// monitorResponsesFinalBody returns the final response from a streaming probe.
+func monitorResponsesFinalBody(body []byte) ([]byte, error) {
+	if !gjson.ValidBytes(body) {
+		stream := string(body)
+		event, payload, ok := extractOpenAISSETerminalEvent(stream)
+		if !ok {
+			return nil, errors.New("responses probe: stream ended before a terminal event")
+		}
+		if event != "response.completed" && event != "response.done" {
+			if message := extractOpenAISSEErrorMessage(payload); message != "" {
+				return nil, fmt.Errorf("responses probe: %s: %s", event, message)
+			}
+			return nil, fmt.Errorf("responses probe: %s", event)
+		}
+		response := gjson.GetBytes(payload, "response")
+		if !response.IsObject() {
+			return nil, errors.New("responses probe: terminal event missing response object")
+		}
+		body = []byte(response.Raw)
+		if len(response.Get("output").Array()) == 0 && strings.TrimSpace(response.Get("output_text").String()) == "" {
+			if output, ok := reconstructResponseOutputFromSSE(stream); ok {
+				if patched, err := sjson.SetRawBytes(body, "output", output); err == nil {
+					body = patched
+				}
+			}
+		}
+	}
+	if status := gjson.GetBytes(body, "status").String(); status != "" && status != "completed" {
+		return nil, fmt.Errorf("responses probe: response status %q", status)
+	}
+	return body, nil
+}
+
 // extractOpenAIResponsesText 聚合 Responses API 的最终 assistant 文本。
 // Responses 的 output 数组顺序由模型决定：reasoning / tool-call item 可能排在 message 前面，
 // 因此不能假设文本永远在 output.0.content.0.text。
@@ -730,7 +754,7 @@ func buildRequestBody(adapter providerAdapter, provider, apiMode, model, prompt 
 //nolint:gochecknoglobals // 静态查表，初始化后不变。
 var bodyMergeKeyDenyList = map[string]map[string]bool{
 	MonitorProviderOpenAI + ":" + MonitorAPIModeChatCompletions: {"model": true, "messages": true, "stream": true},
-	MonitorProviderOpenAI + ":" + MonitorAPIModeResponses:       {"model": true, "instructions": true, "input": true, "stream": true},
+	MonitorProviderOpenAI + ":" + MonitorAPIModeResponses:       {"model": true, "instructions": true, "input": true},
 	MonitorProviderGrok:      {"model": true, "messages": true, "stream": true},
 	MonitorProviderAnthropic: {"model": true, "messages": true},
 	MonitorProviderGemini:    {"contents": true},
@@ -813,16 +837,6 @@ func doMonitorRequest(ctx context.Context, method, fullURL string, payload []byt
 type monitorTimeoutKey struct{}
 
 func doMonitorRequestWithClient(ctx context.Context, client *http.Client, method, fullURL string, payload []byte, headers map[string]string, maxBytes int64) ([]byte, int, error) {
-	resp, err := openMonitorResponse(ctx, client, method, fullURL, payload, headers)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := readMonitorResponse(resp.Body, maxBytes)
-	return body, resp.StatusCode, err
-}
-
-func openMonitorResponse(ctx context.Context, client *http.Client, method, fullURL string, payload []byte, headers map[string]string) (*http.Response, error) {
 	if timeout, ok := ctx.Value(monitorTimeoutKey{}).(time.Duration); ok {
 		clone := *client
 		clone.Timeout = timeout
@@ -830,7 +844,7 @@ func openMonitorResponse(ctx context.Context, client *http.Client, method, fullU
 	}
 	req, err := http.NewRequestWithContext(ctx, method, fullURL, bytes.NewReader(payload))
 	if err != nil {
-		return nil, fmt.Errorf("build request: %w", err)
+		return nil, 0, fmt.Errorf("build request: %w", err)
 	}
 	if len(payload) > 0 {
 		req.Header.Set("Content-Type", "application/json")
@@ -842,20 +856,18 @@ func openMonitorResponse(ctx context.Context, client *http.Client, method, fullU
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("do request: %w", err)
+		return nil, 0, fmt.Errorf("do request: %w", err)
 	}
-	return resp, nil
-}
+	defer func() { _ = resp.Body.Close() }()
 
-func readMonitorResponse(body io.Reader, maxBytes int64) ([]byte, error) {
-	respBody, err := io.ReadAll(io.LimitReader(body, maxBytes+1))
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("read body: %w", err)
+		return nil, resp.StatusCode, fmt.Errorf("read body: %w", err)
 	}
 	if int64(len(respBody)) > maxBytes {
-		return nil, fmt.Errorf("probe response exceeds size limit")
+		return nil, resp.StatusCode, fmt.Errorf("probe response exceeds size limit")
 	}
-	return respBody, nil
+	return respBody, resp.StatusCode, nil
 }
 
 // monitorRequestPath 返回探测请求路径。智谱按 endpoint 区分：

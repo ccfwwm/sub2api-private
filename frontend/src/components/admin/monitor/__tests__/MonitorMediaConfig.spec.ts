@@ -9,19 +9,20 @@ vi.mock('@/api/media-protocols', () => ({ mediaProtocolsAPI: templateAPI }))
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: ref('zh') }) }))
 
-function dialog(models = ['omni-flash', 'veo-3.1-lite'], initial: Record<string, unknown> | null = null) {
+function dialog(models = ['omni-flash', 'veo-3.1-lite'], initial: Record<string, unknown> | null = null, gatewayPlatform?: string) {
   return mount(defineComponent({
     components: { MonitorMediaConfig },
-    setup: () => ({ config: ref(initial), models: ref(models) }),
-    template: '<MonitorMediaConfig v-model="config" :models="models" />',
+    setup: () => ({ config: ref(initial), models: ref(models), gatewayPlatform }),
+    template: '<MonitorMediaConfig v-model="config" :models="models" :gateway-platform="gatewayPlatform" />',
   }))
 }
 
 describe('media monitor configuration', () => {
   beforeEach(() => {
     templateAPI.list.mockReset().mockResolvedValue([
-      { id: 'video-template', version: 4, published_version: 2, status: 'draft', config: { name: 'Unsaved draft', status: 'draft', media_types: ['image'], operations: ['image'] }, published_config: { name: 'Published video', status: 'enabled', media_types: ['video'], operations: ['video'] } },
-      { id: 'mixed-template', version: 1, published_version: 1, status: 'enabled', config: { name: 'Mixed', status: 'enabled', media_types: ['image', 'audio'], operations: ['image', 'audio'] } },
+      { id: 'video-template', version: 4, published_version: 2, status: 'draft', config: { name: 'Unsaved draft', status: 'draft', media_types: ['image'], operations: ['image'] }, published_config: { name: 'Published video', status: 'enabled', mode: 'async', media_types: ['video'], operations: ['video'] } },
+      { id: 'mixed-template', version: 1, published_version: 1, status: 'enabled', config: { name: 'Mixed', status: 'enabled', mode: 'sync_json', media_types: ['image', 'audio'], operations: ['image', 'audio'] } },
+      { id: 'sub2api-media-task', published_version: 1, config: { name: 'Gateway async', status: 'enabled', mode: 'async', media_types: ['image', 'audio', 'video'], operations: ['image', 'audio', 'video'] } },
       { id: 'draft-only', version: 1, published_version: null, status: 'draft', config: { name: 'Draft only' } },
     ])
   })
@@ -125,7 +126,24 @@ describe('media monitor configuration', () => {
     expect(templateAPI).not.toHaveProperty('history')
     expect(read(wrapper)).toEqual(initial.media_monitor)
     expect(wrapper.find('[data-testid="media-monitor-generation-blocked"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="media-monitor-type"]').text()).toContain('video')
+    expect(wrapper.get('[data-testid="media-monitor-type"] option[value="video"]').text()).toBe('视频')
+  })
+
+  it('filters templates by both detection choices and configures the local task protocol for each model', async () => {
+    const wrapper = dialog(['alias-video', 'alias-audio'], null, 'imagevideo')
+    await flushPromises()
+    await wrapper.get('[data-testid="media-monitor-mode"]').setValue('generation')
+    await wrapper.get('[data-testid="media-monitor-type"]').setValue('video')
+    await wrapper.get('[data-testid="media-monitor-execution"]').setValue('sync')
+    expect(wrapper.get('[data-testid="media-monitor-template"]').text()).not.toContain('Gateway async')
+    expect(wrapper.find('[data-testid="media-monitor-generation-blocked"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="media-monitor-execution"]').setValue('async')
+    expect(read(wrapper).models['alias-video']).toMatchObject({ operation: 'video', parameters: { seconds: 5 }, capability: { upstream_model: 'alias-video', template_ref: { id: 'sub2api-media-task', version: 1 } } })
+    await wrapper.findAll('select')[1].setValue('alias-audio')
+    await wrapper.get('[data-testid="media-monitor-type"]').setValue('audio')
+    await wrapper.get('[data-testid="media-monitor-execution"]').setValue('async')
+    expect(read(wrapper).models['alias-audio']).toMatchObject({ operation: 'audio', capability: { upstream_model: 'alias-audio', media_type: 'audio' } })
+    expect(wrapper.findComponent(MonitorMediaConfig).emitted('validity')?.at(-1)).toEqual([true])
   })
 
   it('does not overwrite saved configuration when the administrator catalogue fails', async () => {

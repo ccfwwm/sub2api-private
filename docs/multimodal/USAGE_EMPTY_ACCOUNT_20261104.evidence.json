@@ -1,0 +1,167 @@
+{
+  "checked_at": "2026-11-04T17:48:51.823370+08:00",
+  "mode": "read_only",
+  "production": "rakserver / sub2api-postgres / sub2api-redis",
+  "account": {
+    "id": 2196,
+    "name": "A-【abaiapi.xyz】-Pro不降智",
+    "platform": "openai",
+    "type": "apikey",
+    "status": "active",
+    "schedulable": true,
+    "created_at": "2026-11-04T10:19:42.795722+08:00",
+    "deleted_at": "2026-11-04T17:38:42.210488+08:00",
+    "last_used_at": "2026-11-04T17:38:18.257137+08:00"
+  },
+  "delete_audit": {
+    "id": 610359,
+    "created_at": "2026-11-04T17:38:42.214816+08:00",
+    "actor_user_id": 1,
+    "action": "admin.accounts.delete",
+    "http": 200,
+    "target_account_id": "2196"
+  },
+  "screenshot_rows": [
+    {
+      "id": 3319235,
+      "account_id": 2196,
+      "created_at": "2026-11-04T17:37:49.180948+08:00",
+      "input_tokens": 22079,
+      "output_tokens": 385,
+      "actual_cost": 0.01813548
+    },
+    {
+      "id": 3319236,
+      "account_id": 2196,
+      "created_at": "2026-11-04T17:37:52.723868+08:00",
+      "input_tokens": 3046,
+      "output_tokens": 886,
+      "actual_cost": 0.00768048
+    },
+    {
+      "id": 3319241,
+      "account_id": 2196,
+      "created_at": "2026-11-04T17:38:16.158512+08:00",
+      "input_tokens": 2271,
+      "output_tokens": 380,
+      "actual_cost": 0.00580884
+    },
+    {
+      "id": 3319242,
+      "account_id": 2196,
+      "created_at": "2026-11-04T17:38:18.251695+08:00",
+      "input_tokens": 21878,
+      "output_tokens": 324,
+      "actual_cost": 0.01785372
+    }
+  ],
+  "last_rows": [
+    {
+      "id": 3319249,
+      "account_id": 2196,
+      "created_at": "2026-11-04T17:38:50.039804+08:00",
+      "duration_ms": 88803,
+      "estimated_start": "2026-11-04T17:37:21.236804+08:00"
+    },
+    {
+      "id": 3319247,
+      "account_id": 2196,
+      "created_at": "2026-11-04T17:38:45.002754+08:00",
+      "duration_ms": 9423,
+      "estimated_start": "2026-11-04T17:38:35.579754+08:00"
+    },
+    {
+      "id": 3319242,
+      "account_id": 2196,
+      "created_at": "2026-11-04T17:38:18.251695+08:00",
+      "duration_ms": 15556,
+      "estimated_start": "2026-11-04T17:38:02.695695+08:00"
+    }
+  ],
+  "usage_summary": {
+    "requests": 865,
+    "last_usage_at": "2026-11-04T17:38:50.039804+08:00",
+    "after_deletion": 2
+  },
+  "database_counts": {
+    "live_accounts": 120,
+    "deleted_accounts": 2079,
+    "live_empty_names": 0
+  },
+  "cache": {
+    "watermark": "1786767",
+    "deleted_meta_caches": [
+      {
+        "account_id": 2181,
+        "ttl_seconds": -1
+      },
+      {
+        "account_id": 2114,
+        "ttl_seconds": -1
+      },
+      {
+        "account_id": 2178,
+        "ttl_seconds": -1
+      }
+    ],
+    "deleted_full_caches": [
+      {
+        "account_id": 2181,
+        "ttl_seconds": -1
+      },
+      {
+        "account_id": 2178,
+        "ttl_seconds": -1
+      },
+      {
+        "account_id": 2114,
+        "ttl_seconds": -1
+      }
+    ],
+    "deleted_pool_memberships": [],
+    "current_pools_checked": 512,
+    "sticky_2196": {
+      "count": 280,
+      "min_ttl_seconds": 3,
+      "max_ttl_seconds": 2995
+    }
+  },
+  "orphan_accounts": [
+    {
+      "id": 2178,
+      "name": "C-【img.yunfei.best-生图】-香蕉分组3",
+      "platform": "gemini",
+      "deleted_at": "2026-11-04T14:55:49.383654+08:00"
+    },
+    {
+      "id": 2114,
+      "name": "X-【img.yunfei.best-生图】-default",
+      "platform": "imagevideo",
+      "deleted_at": "2026-11-02T01:48:49.499815+08:00"
+    },
+    {
+      "id": 2181,
+      "name": "A-【vapi.chuangxiangai.asia】-1x",
+      "platform": "openai",
+      "deleted_at": "2026-11-02T03:03:36.151343+08:00"
+    }
+  ],
+  "old_media_tasks": {
+    "rows": 14,
+    "all_tasks_created_before_account_deleted": true,
+    "earliest_task_created": "2026-10-29T09:52:58.476701+08:00",
+    "latest_task_created": "2026-10-30T23:13:22.27109+08:00",
+    "latest_settled": "2026-11-04T15:23:53.75984+08:00",
+    "all_failed_and_released": true,
+    "total_user_charge": 0.0
+  },
+  "source_pointers": {
+    "usage_hydration": "backend/internal/repository/usage_log_repo_query.go:401",
+    "ui_fallback": "frontend/src/components/admin/usage/UsageTable.vue:52",
+    "soft_delete": "backend/ent/schema/mixins/soft_delete.go:108",
+    "account_delete": "backend/internal/repository/account_repo.go:991",
+    "sticky_db_recheck": "backend/internal/service/openai_gateway_scheduling.go:1632",
+    "cache_without_ttl": "backend/internal/repository/scheduler_cache.go:1041"
+  },
+  "source_matches_production_for_relevant_files": true
+}

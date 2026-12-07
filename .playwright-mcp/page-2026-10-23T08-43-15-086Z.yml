@@ -1,0 +1,72 @@
+- generic [ref=f2e3]:
+  - complementary [ref=f2e4]:
+    - generic [ref=f2e5]:
+      - link [ref=f2e6] [cursor=pointer]:
+        - /url: /dashboard
+        - img "Logo" [ref=f2e7]
+      - link "词元互联" [ref=f2e9] [cursor=pointer]:
+        - /url: /dashboard
+    - navigation [ref=f2e10]:
+      - generic [ref=f2e11]:
+        - link "仪表盘" [ref=f2e12] [cursor=pointer]:
+          - /url: /dashboard
+        - link "API 密钥" [ref=f2e16] [cursor=pointer]:
+          - /url: /keys
+        - link "模型广场" [ref=f2e20] [cursor=pointer]:
+          - /url: /model-plaza?embedded=1
+        - link "多媒体模型能力" [ref=f2e24] [cursor=pointer]:
+          - /url: /media-capabilities
+        - link "多媒体接口文档" [ref=f2e29] [cursor=pointer]:
+          - /url: /media-docs
+        - link "使用记录" [ref=f2e34] [cursor=pointer]:
+          - /url: /usage
+        - link "媒体任务" [ref=f2e38] [cursor=pointer]:
+          - /url: /media-tasks
+        - link "可用渠道" [ref=f2e43] [cursor=pointer]:
+          - /url: /available-channels
+        - link "渠道状态" [ref=f2e47] [cursor=pointer]:
+          - /url: /monitor
+        - link "我的订阅" [ref=f2e51] [cursor=pointer]:
+          - /url: /subscriptions
+        - link "充值/订阅" [ref=f2e55] [cursor=pointer]:
+          - /url: /purchase
+        - link "我的订单" [ref=f2e63] [cursor=pointer]:
+          - /url: /orders
+        - link "兑换" [ref=f2e67] [cursor=pointer]:
+          - /url: /redeem
+        - link "个人资料" [ref=f2e71] [cursor=pointer]:
+          - /url: /profile
+        - link "图万物" [ref=f2e75] [cursor=pointer]:
+          - /url: /custom/37fd8ee5e6ce9a4a
+        - link "科研无界" [ref=f2e81] [cursor=pointer]:
+          - /url: /custom/4ce4001b3895d5c2
+    - generic [ref=f2e86]:
+      - button "深色模式" [ref=f2e87] [cursor=pointer]
+      - button "收起" [ref=f2e91] [cursor=pointer]
+  - generic [ref=f2e95]:
+    - banner [ref=f2e96]:
+      - generic [ref=f2e97]:
+        - heading "多媒体模型能力" [level=1] [ref=f2e100]
+        - generic [ref=f2e101]:
+          - button "公告" [ref=f2e103] [cursor=pointer]
+          - link "模型广场" [ref=f2e106] [cursor=pointer]:
+            - /url: /model-plaza?embedded=1
+          - button "🇨🇳 ZH" [ref=f2e111] [cursor=pointer]:
+            - generic [ref=f2e112]: 🇨🇳
+            - generic [ref=f2e113]: ZH
+          - generic [ref=f2e116]:
+            - generic [ref=f2e119]: $8.34
+            - generic [ref=f2e120]: 冻结金额 $1.50
+          - button "用户菜单" [ref=f2e122] [cursor=pointer]:
+            - generic [ref=f2e123]: "40"
+            - generic [ref=f2e125]:
+              - generic [ref=f2e126]: "404922381"
+              - generic [ref=f2e127]: 用户
+    - main [ref=f2e130]:
+      - generic [ref=f2e131]:
+        - generic [ref=f2e132]:
+          - searchbox "搜索模型" [ref=f2e133]
+          - combobox "选择分组" [ref=f2e134]:
+            - option "全部分组" [selected]
+          - button "刷新" [disabled] [ref=f2e135]
+        - status [ref=f2e136]: 正在加载模型能力…

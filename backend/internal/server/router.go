@@ -39,14 +39,10 @@ func SetupRouter(
 ) *gin.Engine {
 	middleware2.SetIngressRejectRecorder(opsService)
 	imageStudio := routes.LoadImageStudioConfig()
-	creativeStudio := routes.LoadCreativeStudioConfig()
 	// 缓存 iframe 页面的 origin 列表，用于动态注入 CSP frame-src
 	var cachedFrameOrigins atomic.Pointer[[]string]
-	studioOrigins := []string{}
-	if creativeStudio.Origin != "" {
-		studioOrigins = append(studioOrigins, creativeStudio.Origin)
-	}
-	cachedFrameOrigins.Store(&studioOrigins)
+	emptyOrigins := []string{}
+	cachedFrameOrigins.Store(&emptyOrigins)
 
 	refreshFrameOrigins := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), frameSrcRefreshTimeout)
@@ -56,7 +52,6 @@ func SetupRouter(
 			// 获取失败时保留已有缓存，避免 frame-src 被意外清空
 			return
 		}
-		origins = append(origins, studioOrigins...)
 		cachedFrameOrigins.Store(&origins)
 	}
 	refreshFrameOrigins() // 启动时初始化
@@ -73,7 +68,7 @@ func SetupRouter(
 			return *p
 		}
 		return nil
-	}, imageStudio.Origin, creativeStudio.Origin))
+	}, imageStudio.Origin))
 	r.Use(middleware2.ServerTiming(cfg.Server.EnableServerTiming))
 
 	// Serve embedded frontend with settings injection if available
@@ -98,7 +93,6 @@ func SetupRouter(
 	// 注册路由
 	registerRoutes(r, handlers, jwtAuth, optionalJWTAuth, adminAuth, apiKeyAuth, auditLog, stepUpAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg, redisClient)
 	routes.RegisterImageStudioRoutes(r.Group("/api/v1"), imageStudio, jwtAuth, settingService, redisClient)
-	routes.RegisterCreativeStudioRoutes(r.Group("/api/v1"), creativeStudio, cfg, handlers, jwtAuth, settingService, apiKeyService, redisClient)
 
 	return r
 }

@@ -37,6 +37,26 @@ func NewChannelMonitorHandler(monitorService *service.ChannelMonitorService) *Ch
 	return &ChannelMonitorHandler{monitorService: monitorService}
 }
 
+// DiscoverModels lists models without running a generation or returning the key.
+func (h *ChannelMonitorHandler) DiscoverModels(c *gin.Context) {
+	var req struct {
+		Provider  string `json:"provider" binding:"required"`
+		Endpoint  string `json:"endpoint" binding:"required,max=500"`
+		APIKey    string `json:"api_key" binding:"max=2000"`
+		MonitorID int64  `json:"monitor_id" binding:"min=0"`
+	}
+	if c.ShouldBindJSON(&req) != nil {
+		response.BadRequest(c, "Invalid model discovery settings")
+		return
+	}
+	models, err := h.monitorService.DiscoverModels(c.Request.Context(), req.Provider, req.Endpoint, req.APIKey, req.MonitorID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"models": models})
+}
+
 // --- Request / Response ---
 
 type channelMonitorCreateRequest struct {

@@ -5,6 +5,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -339,6 +340,57 @@ func TestRunCheckForModel_OpenAIResponses_SkipsLeadingReasoningItem(t *testing.T
 	}
 	if h.lastPath != providerOpenAIResponsesPath {
 		t.Fatalf("expected responses path %q, got %q", providerOpenAIResponsesPath, h.lastPath)
+	}
+}
+
+func TestRunCheckForModel_OpenAIResponses_Stream(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		terminal    string
+		wantStatus  string
+		wantMessage string
+	}{
+		{"completed", "response.completed", MonitorStatusOperational, ""},
+		{"completed with separate output event", "split-output", MonitorStatusOperational, ""},
+		{"failed", "response.failed", MonitorStatusError, "upstream refused the request"},
+		{"truncated", "", MonitorStatusError, "stream ended before a terminal event"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			swapMonitorHTTPClient(t)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body map[string]any
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Errorf("decode request: %v", err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				if r.URL.Path != providerOpenAIResponsesPath || body["stream"] != true ||
+					body["model"] != "gpt-test" || !strings.Contains(r.Header.Get("Accept"), "text/event-stream") {
+					t.Errorf("unexpected stream request: path=%s accept=%q body=%v", r.URL.Path, r.Header.Get("Accept"), body)
+				}
+				answer := answerFromOpenAIRequest(body)
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = fmt.Fprintf(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":%q}\n\n", answer)
+				switch tc.terminal {
+				case "response.completed":
+					_, _ = fmt.Fprintf(w, "event: response.completed\r\ndata: {\"response\":{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":%q}]}]}}\r\n\r\n", answer)
+				case "split-output":
+					_, _ = fmt.Fprintf(w, "data: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":%q}]}}\n\n", answer)
+					_, _ = fmt.Fprint(w, "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[]}}\n\n")
+				case "response.failed":
+					_, _ = fmt.Fprint(w, "data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"message\":\"upstream refused the request\"}}}\n\n")
+				}
+			}))
+			t.Cleanup(server.Close)
+			result := runCheckForModel(context.Background(), MonitorProviderOpenAI, server.URL, "sk-openai", "gpt-test", &CheckOptions{
+				APIMode:          MonitorAPIModeResponses,
+				BodyOverrideMode: MonitorBodyOverrideModeMerge,
+				BodyOverride:     map[string]any{"stream": true, "model": "ignored", "input": "ignored"},
+			})
+			if result.Status != tc.wantStatus || !strings.Contains(result.Message, tc.wantMessage) {
+				t.Fatalf("got status=%s message=%q, want status=%s message containing %q", result.Status, result.Message, tc.wantStatus, tc.wantMessage)
+			}
+		})
 	}
 }
 

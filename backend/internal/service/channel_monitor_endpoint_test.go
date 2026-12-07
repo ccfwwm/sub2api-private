@@ -57,6 +57,33 @@ func TestNormalizeMonitorEndpoint_PreservesBasePath(t *testing.T) {
 		normalizeEndpoint("https://relay.example/tenant%2Fone/anthropic/v1/"))
 }
 
+func TestMonitorModelDiscoveryParsesGatewayAndGeminiCatalogues(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, http.MethodGet, r.Method)
+		require.Equal(t, "Bearer test-key", r.Header.Get("Authorization"))
+		switch r.URL.Path {
+		case "/v1/models":
+			_, _ = w.Write([]byte(`{"data":[{"id":"exact-alias"},{"id":"exact-alias"},{"id":"other-model"}]}`))
+		case "/v1beta/models":
+			_, _ = w.Write([]byte(`{"models":[{"name":"models/gemini-image"}]}`))
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"error":"Bearer test-key"}`))
+		}
+	}))
+	defer server.Close()
+	headers := map[string]string{"Authorization": "Bearer test-key"}
+	models, err := readMonitorModelList(context.Background(), server.Client(), server.URL+"/v1/models", headers)
+	require.NoError(t, err)
+	require.Equal(t, []string{"exact-alias", "other-model"}, models)
+	models, err = readMonitorModelList(context.Background(), server.Client(), server.URL+"/v1beta/models", headers)
+	require.NoError(t, err)
+	require.Equal(t, []string{"gemini-image"}, models)
+	_, err = readMonitorModelList(context.Background(), server.Client(), server.URL+"/unavailable", headers)
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "test-key")
+}
+
 func TestCallProvider_BasePath(t *testing.T) {
 	swapMonitorHTTPClient(t)
 	requests := make(chan string, 1)

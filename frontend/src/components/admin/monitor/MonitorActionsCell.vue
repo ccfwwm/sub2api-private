@@ -1,12 +1,15 @@
 <template>
   <div class="flex items-center gap-1">
     <button
+      type="button"
+      data-testid="monitor-run-now"
       @click="$emit('run', row)"
-      :disabled="running"
-      class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+      :disabled="running || Boolean(runDisabledReason)"
+      :title="runDisabledReason || t(running ? 'admin.channelMonitor.runInProgress' : 'admin.channelMonitor.runNow')"
+      class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-700 dark:hover:text-primary-400"
     >
       <Icon name="refresh" size="sm" :class="running ? 'animate-spin' : ''" />
-      <span class="text-xs">{{ t('admin.channelMonitor.runNow') }}</span>
+      <span class="text-xs">{{ t(running ? 'admin.channelMonitor.runInProgress' : 'admin.channelMonitor.runNow') }}</span>
     </button>
     <button
       data-testid="monitor-duplicate"
@@ -55,6 +58,7 @@ import Icon from '@/components/icons/Icon.vue'
 const props = defineProps<{
   row: ChannelMonitor
   running: boolean
+  runDisabledReason?: string
   duplicating: boolean
 }>()
 

@@ -31,46 +31,20 @@ type ImageStudioConfig struct {
 }
 
 func LoadImageStudioConfig() ImageStudioConfig {
-	origin := strings.TrimSpace(os.Getenv("IMAGE_STUDIO_ORIGIN"))
+	origin := strings.TrimRight(strings.TrimSpace(os.Getenv("IMAGE_STUDIO_ORIGIN")), "/")
 	secret := strings.TrimSpace(os.Getenv("IMAGE_STUDIO_SECRET"))
-	if origin == "" && secret == "" {
-		dataDir := strings.TrimSpace(os.Getenv("DATA_DIR"))
-		if dataDir == "" {
-			dataDir = "/app/data"
-		}
-		var settings struct {
-			Origin string `json:"origin"`
-			Secret string `json:"secret"`
-		}
-		root, err := os.OpenRoot(dataDir)
-		if err != nil {
-			return ImageStudioConfig{}
-		}
-		defer func() { _ = root.Close() }()
-		data, err := root.ReadFile(".image-studio.json")
-		if err != nil || json.Unmarshal(data, &settings) != nil {
-			return ImageStudioConfig{}
-		}
-		origin = strings.TrimSpace(settings.Origin)
-		secret = strings.TrimSpace(settings.Secret)
-	}
-	origin = strings.TrimRight(origin, "/")
-	if !validImageStudioOrigin(origin, secret) {
-		return ImageStudioConfig{}
-	}
-	return ImageStudioConfig{Origin: origin, secret: secret}
-}
-
-func validImageStudioOrigin(origin, secret string) bool {
 	u, err := url.Parse(origin)
 	if len(secret) < 32 || err != nil || u.Hostname() == "" || u.User != nil ||
 		u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
 		strings.ContainsAny(origin, " ;\\\t\r\n") {
-		return false
+		return ImageStudioConfig{}
 	}
 	host := u.Hostname()
 	loopback := host == "localhost" || host == "127.0.0.1" || host == "::1"
-	return u.Scheme == "https" || (u.Scheme == "http" && loopback)
+	if u.Scheme != "https" && !(u.Scheme == "http" && loopback) {
+		return ImageStudioConfig{}
+	}
+	return ImageStudioConfig{Origin: origin, secret: secret}
 }
 
 type imageStudioIdentity struct {

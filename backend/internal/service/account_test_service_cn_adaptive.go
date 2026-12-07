@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"strings"
@@ -110,6 +111,9 @@ func (s *AccountTestService) testCNProviderAdaptiveAnthropicConnection(c *gin.Co
 		return s.sendErrorAndEnd(c, errMsg)
 	}
 
+	if contentType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); contentType == "text/html" {
+		return s.sendErrorAndEnd(c, "Adaptive Anthropic endpoint /v1/messages returned an HTML page (HTTP 200). Check the account's Anthropic base URL.")
+	}
 	if err := s.processCNProviderAdaptiveAnthropicStream(c, resp.Body); err != nil {
 		return err
 	}

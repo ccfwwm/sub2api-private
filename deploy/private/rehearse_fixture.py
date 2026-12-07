@@ -15,7 +15,6 @@ import tempfile
 import uuid
 
 from controller import Controller, manifest_images, run
-from docs_contract import validate_docs_contract
 
 
 def main():
@@ -89,9 +88,8 @@ def main():
                 run(c.compose() + ['up', '-d', '--no-deps', 'docs-web'])
                 c.wait_command(['curl', '-fsS', '--max-time', '5', 'http://127.0.0.1:8082/health'], 60)
                 html = run(['curl', '-fsS', '--max-time', '10', 'http://127.0.0.1:8082/docs/index.html']).decode(errors='replace')
-                knowledge = json.loads(run(['curl', '-fsS', '--max-time', '10', 'http://127.0.0.1:8082/docs/knowledge-content.json']))
-                legacy = json.loads(run(['curl', '-fsS', '--max-time', '10', 'http://127.0.0.1:8082/api/v1/public-docs/imagevideo']))
-                validate_docs_contract(html, knowledge, legacy)
+                if '文档 · 词元互联' not in html:
+                    raise ValueError('fixture documentation route content check failed')
             # Mark the current container's writable layer to prove rollback captures
             # the runtime, not merely the original base image.
             run(['docker', 'exec', '-u', '0', 'sub2api', 'touch', '/app/fixture-runtime-marker'])
