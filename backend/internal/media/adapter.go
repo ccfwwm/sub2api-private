@@ -753,7 +753,7 @@ func (a *Adapter) Recover(ctx context.Context, account Account, cap Capability, 
 	if cap.Template == nil || cap.Template.Recover == nil {
 		return UpstreamResult{Status: "unknown", Diagnostic: "No read-only recovery endpoint configured; do not resubmit"}, nil
 	}
-	path, err := expandTemplateEndpoint(*cap.Template.Recover, map[string]string{"model": cap.UpstreamModel, "idempotency_key": account.IdempotencyKey})
+	path, err := expandTemplateEndpoint(*cap.Template.Recover, map[string]string{"model": cap.UpstreamModel, "idempotency_key": account.IdempotencyKey, "operation": operation})
 	if err != nil {
 		return UpstreamResult{}, err
 	}

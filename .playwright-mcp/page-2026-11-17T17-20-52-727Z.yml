@@ -1,0 +1,42 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - progressbar "Loading" [ref=f1e62]
+    - generic [ref=f1e5]:
+      - generic [ref=f1e6]:
+        - img "Logo" [ref=f1e8]
+        - heading "词元互联" [level=1] [ref=f1e9]
+        - paragraph [ref=f1e10]: 词元互联未来，coding生图无惧
+      - generic [ref=f1e12]:
+        - generic [ref=f1e13]:
+          - heading "欢迎回来" [level=2] [ref=f1e14]
+          - paragraph [ref=f1e15]: 登录您的账户以继续
+        - generic [ref=f1e16]:
+          - generic [ref=f1e17]:
+            - generic [ref=f1e18]: 邮箱
+            - textbox "邮箱" [disabled] [ref=f1e20]:
+              - /placeholder: 请输入邮箱
+              - text: 404922381@qq.com
+          - generic [ref=f1e21]:
+            - generic [ref=f1e22]: 密码
+            - generic [ref=f1e23]:
+              - textbox "密码" [disabled] [ref=f1e24]:
+                - /placeholder: 请输入密码
+                - text: Qaz123456..
+              - button [disabled] [ref=f1e25]
+            - link "忘记密码？" [ref=f1e29] [cursor=pointer]:
+              - /url: /forgot-password
+          - button "登录中..." [disabled] [ref=f1e64]
+          - generic [ref=f1e33]:
+            - generic [ref=f1e34]: 或使用其他继续
+            - generic [ref=f1e39]:
+              - button "GitHub" [disabled] [ref=f1e40]
+              - button "Google" [disabled] [ref=f1e44]
+            - button "使用 Linux.do 登录" [disabled] [ref=f1e52]
+      - paragraph [ref=f1e59]:
+        - text: 还没有账户？
+        - link "注册" [ref=f1e60] [cursor=pointer]:
+          - /url: /register
+      - generic [ref=f1e61]: © 2026 词元互联. All rights reserved.
+  - generic [ref=f1e70]:
+    - paragraph [ref=f1e75]: 登录成功！欢迎回来。
+    - button "Close notification" [ref=f1e76] [cursor=pointer]

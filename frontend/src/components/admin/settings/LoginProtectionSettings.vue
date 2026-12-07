@@ -1,0 +1,267 @@
+<template>
+  <section class="card space-y-5 p-6">
+    <h2 class="text-lg font-semibold">{{ t('admin.settings.loginProtection.title') }}</h2>
+    <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
+    <p v-if="notice" role="status" class="text-sm text-green-600">{{ notice }}</p>
+    <p v-if="!settings && loading" role="status">{{ t('common.loading') }}</p>
+    <fieldset v-if="settings" :disabled="busy" class="space-y-4">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <p id="login-cooldown-enabled" class="font-medium">{{ t('admin.settings.loginProtection.cooldown') }}</p>
+          <p class="text-sm text-gray-500">{{ t('admin.settings.loginProtection.cooldownHint') }}</p>
+        </div>
+        <Toggle v-model="settings.cooldown_enabled" aria-labelledby="login-cooldown-enabled" />
+      </div>
+      <div v-if="settings.cooldown_enabled" class="space-y-3">
+        <div class="grid gap-3 sm:grid-cols-3">
+          <label class="text-sm">
+            {{ t('admin.settings.loginProtection.threshold') }}
+            <input v-model.number="settings.failure_threshold" type="number" min="1" max="20" class="input mt-1" />
+          </label>
+          <label class="text-sm">
+            {{ t('admin.settings.loginProtection.retention') }}
+            <input v-model.number="settings.failure_retention_minutes" type="number" min="1" :max="maxMinutes" class="input mt-1" />
+          </label>
+          <label class="text-sm">
+            {{ t('admin.settings.loginProtection.resetIdle') }}
+            <input v-model.number="settings.reset_idle_minutes" type="number" min="1" :max="maxMinutes" class="input mt-1" />
+          </label>
+        </div>
+        <p class="text-sm text-gray-500">{{ t('admin.settings.loginProtection.tiersHint') }}</p>
+        <div v-for="(_, index) in settings.cooldown_minutes" :key="index" class="flex flex-wrap items-end gap-2">
+          <label class="min-w-36 text-sm">
+            {{ t('admin.settings.loginProtection.tier', { index: index + 1 }) }}
+            <input v-model.number="settings.cooldown_minutes[index]" type="number" min="1" :max="maxMinutes" class="input mt-1" />
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="index === 0" @click="moveTier(index, -1)">
+            {{ t('admin.settings.loginProtection.moveUp') }}
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="index + 1 === settings.cooldown_minutes.length" @click="moveTier(index, 1)">
+            {{ t('admin.settings.loginProtection.moveDown') }}
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="settings.cooldown_minutes.length === 1" @click="settings.cooldown_minutes.splice(index, 1)">
+            {{ t('common.remove') }}
+          </button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="settings.cooldown_minutes.length >= 10" @click="addTier">
+          {{ t('admin.settings.loginProtection.addTier') }}
+        </button>
+      </div>
+      <div class="flex items-center justify-between gap-4 border-t pt-4 dark:border-dark-700">
+        <div>
+          <p id="login-auto-ban-enabled" class="font-medium">{{ t('admin.settings.loginProtection.autoBan') }}</p>
+          <p class="text-sm text-gray-500">{{ t('admin.settings.loginProtection.autoBanHint') }}</p>
+        </div>
+        <Toggle v-model="settings.auto_ban_enabled" aria-labelledby="login-auto-ban-enabled" />
+      </div>
+      <button type="button" class="btn btn-primary" :disabled="!valid" @click="save">{{ t('common.save') }}</button>
+      <p v-if="!valid" class="text-sm text-red-600">{{ t('admin.settings.loginProtection.invalid') }}</p>
+    </fieldset>
+    <div class="space-y-3 border-t pt-4 dark:border-dark-700">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-semibold">{{ t('admin.settings.loginProtection.bans') }}</h3>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="busy || bansLoading" @click="reload">{{ t('common.refresh') }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="retry">{{ t('admin.settings.loginProtection.retry') }}</button>
+        </div>
+      </div>
+      <p v-if="bansLoading" role="status">{{ t('common.loading') }}</p>
+      <p v-else-if="bansLoaded && bans.length === 0" class="text-sm text-gray-500">{{ t('admin.settings.loginProtection.empty') }}</p>
+      <div v-else-if="bans.length" class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b dark:border-dark-700">
+              <th scope="col" class="p-2">IP</th>
+              <th scope="col" class="p-2">{{ t('admin.settings.loginProtection.bannedAt') }}</th>
+              <th scope="col" class="p-2">{{ t('admin.settings.loginProtection.reason') }}</th>
+              <th scope="col" class="p-2">{{ t('admin.settings.loginProtection.firewall') }}</th>
+              <th scope="col" class="p-2">Nginx</th>
+              <th scope="col" class="p-2">{{ t('common.actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="ban in bans" :key="ban.ip" class="border-b dark:border-dark-700">
+              <td class="p-2"><code>{{ ban.ip }}</code></td>
+              <td class="whitespace-nowrap p-2">{{ new Date(ban.banned_at).toLocaleString(locale) }}</td>
+              <td class="p-2">
+                {{ ban.reason === 'reserved_email_prefix' ? t('admin.settings.loginProtection.reservedPrefix') : ban.reason }}
+                <span v-if="!ban.active" class="block text-xs text-gray-500">{{ t('admin.settings.loginProtection.unbanRequested') }}</span>
+              </td>
+              <td class="p-2">{{ status(ban.firewall_status) }}</td>
+              <td class="p-2">{{ status(ban.nginx_status) }}</td>
+              <td class="p-2">
+                <div class="flex gap-2 whitespace-nowrap">
+                  <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="sync(ban.ip)">{{ t('admin.settings.loginProtection.sync') }}</button>
+                  <button v-if="ban.active" type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="unbanIP = ban.ip">{{ t('admin.settings.loginProtection.unban') }}</button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <Pagination v-if="total > 0" :page="page" :page-size="pageSize" :total="total" @update:page="changePage" @update:page-size="changePageSize" />
+    </div>
+    <ConfirmDialog
+      :show="!!unbanIP"
+      :title="t('admin.settings.loginProtection.unban')"
+      :message="t('admin.settings.loginProtection.unbanConfirm', { ip: unbanIP })"
+      @cancel="unbanIP = ''"
+      @confirm="unban"
+    />
+    <TotpStepUpDialog :controller="stepUp" />
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import * as api from '@/api/admin/loginProtection'
+import type { LoginIPBan, LoginProtectionSettings } from '@/api/admin/loginProtection'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import Pagination from '@/components/common/Pagination.vue'
+import Toggle from '@/components/common/Toggle.vue'
+import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
+import { isStepUpCancelled, useStepUp } from '@/composables/useStepUp'
+import { extractApiErrorMessage } from '@/utils/apiError'
+
+const { t, locale } = useI18n()
+const stepUp = useStepUp()
+const settings = ref<LoginProtectionSettings | null>(null)
+const bans = ref<LoginIPBan[]>([])
+const busy = ref(false)
+const loading = ref(false)
+const bansLoading = ref(false)
+const bansLoaded = ref(false)
+const total = ref(0)
+const page = ref(1)
+const pageSize = ref(20)
+const unbanIP = ref('')
+const error = ref('')
+const notice = ref('')
+const maxMinutes = 90 * 24 * 60
+let listRequest = 0
+
+const valid = computed(() => {
+  const policy = settings.value
+  if (!policy) return false
+  const inRange = (value: number, max: number) => Number.isInteger(value) && value >= 1 && value <= max
+  return inRange(policy.failure_threshold, 20) &&
+    inRange(policy.failure_retention_minutes, maxMinutes) &&
+    inRange(policy.reset_idle_minutes, maxMinutes) &&
+    policy.cooldown_minutes.every((minutes, i, tiers) =>
+      inRange(minutes, maxMinutes) && (i === 0 || minutes > tiers[i - 1]))
+})
+
+function status(value: LoginIPBan['firewall_status']) {
+  switch (value) {
+    case 'applied': return t('admin.settings.loginProtection.applied')
+    case 'failed': return t('admin.settings.loginProtection.failed')
+    default: return t('admin.settings.loginProtection.pending')
+  }
+}
+
+function moveTier(index: number, offset: number) {
+  const tiers = settings.value?.cooldown_minutes
+  if (!tiers) return
+  const [value] = tiers.splice(index, 1)
+  tiers.splice(index + offset, 0, value)
+}
+
+function addTier() {
+  const tiers = settings.value?.cooldown_minutes
+  if (tiers) tiers.push(Math.min(maxMinutes, (tiers[tiers.length - 1] || 1) * 2))
+}
+
+async function loadSettings() {
+  loading.value = true
+  try {
+    settings.value = await api.getSettings()
+  } catch (cause) {
+    error.value = extractApiErrorMessage(cause, t('admin.settings.loginProtection.loadFailed'))
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadBans() {
+  const request = ++listRequest
+  bansLoading.value = true
+  try {
+    const result = await api.listBans(page.value, pageSize.value)
+    if (request === listRequest) {
+      bans.value = result.items
+      total.value = result.total
+      bansLoaded.value = true
+    }
+  } catch (cause) {
+    if (request === listRequest) error.value = extractApiErrorMessage(cause, t('admin.settings.loginProtection.loadFailed'))
+  } finally {
+    if (request === listRequest) bansLoading.value = false
+  }
+}
+
+async function reload() {
+  error.value = ''
+  await Promise.all([settings.value ? Promise.resolve() : loadSettings(), loadBans()])
+}
+
+async function changePage(value: number) {
+  page.value = value
+  await loadBans()
+}
+
+async function changePageSize(value: number) {
+  pageSize.value = value
+  await changePage(1)
+}
+
+async function submit(action: () => Promise<string>, refreshBans: boolean) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    notice.value = await stepUp.run(action)
+    if (refreshBans) await loadBans()
+  } catch (cause) {
+    if (!isStepUpCancelled(cause)) error.value = extractApiErrorMessage(cause, t('admin.settings.loginProtection.saveFailed'))
+  } finally {
+    busy.value = false
+  }
+}
+
+function save() {
+  const policy = settings.value
+  if (!policy || !valid.value) return
+  return submit(async () => {
+    settings.value = await api.saveSettings(policy)
+    return t('admin.settings.loginProtection.saved')
+  }, false)
+}
+
+function sync(ip: string) {
+  return submit(async () => {
+    await api.syncIP(ip)
+    return t('admin.settings.loginProtection.queued')
+  }, true)
+}
+
+function unban() {
+  const ip = unbanIP.value
+  unbanIP.value = ''
+  if (!ip) return
+  return submit(async () => {
+    await api.unban(ip)
+    return t('admin.settings.loginProtection.queued')
+  }, true)
+}
+
+function retry() {
+  return submit(async () => {
+    const count = await api.retryOutstanding()
+    return t('admin.settings.loginProtection.retried', { count })
+  }, true)
+}
+
+onMounted(reload)
+</script>

@@ -2,8 +2,8 @@
   {
     "id": "start",
     "group": "开始使用",
-    "navTitle": "认证与快速调用",
-    "title": "快速开始",
+    "navTitle": "多媒体鉴权与调用",
+    "title": "多媒体鉴权与调用",
     "subtitle": "一个 API Key，连接图片、视频与音乐创作。",
     "blocks": [
       {
@@ -141,16 +141,8 @@
         ],
         "rows": [
           [
-            "国内入口",
-            "https://code.aicodeme.cn"
-          ],
-          [
-            "直连入口",
+            "接口地址",
             "https://code.aicodeme.xyz"
-          ],
-          [
-            "香港入口",
-            "https://hkcode.aicodeme.xyz"
           ]
         ]
       },

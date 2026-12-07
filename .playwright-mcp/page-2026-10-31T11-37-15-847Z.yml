@@ -1,0 +1,146 @@
+- generic [ref=f3e3]:
+  - complementary [ref=f3e4]:
+    - generic [ref=f3e5]:
+      - link [ref=f3e6] [cursor=pointer]:
+        - /url: /dashboard
+        - img "Logo" [ref=f3e7]
+      - link "词元互联" [ref=f3e9] [cursor=pointer]:
+        - /url: /dashboard
+    - navigation [ref=f3e10]:
+      - generic [ref=f3e11]:
+        - link "仪表盘" [ref=f3e12] [cursor=pointer]:
+          - /url: /dashboard
+        - link "API 密钥" [ref=f3e16] [cursor=pointer]:
+          - /url: /keys
+        - link "模型广场" [ref=f3e20] [cursor=pointer]:
+          - /url: /model-plaza?embedded=1
+        - link "多媒体模型能力" [ref=f3e24] [cursor=pointer]:
+          - /url: /media-capabilities
+        - link "多媒体接口文档" [ref=f3e29] [cursor=pointer]:
+          - /url: /media-docs
+        - link "使用记录" [ref=f3e34] [cursor=pointer]:
+          - /url: /usage
+        - link "媒体任务" [ref=f3e38] [cursor=pointer]:
+          - /url: /media-tasks
+        - link "可用渠道" [ref=f3e43] [cursor=pointer]:
+          - /url: /available-channels
+        - link "渠道状态" [ref=f3e47] [cursor=pointer]:
+          - /url: /monitor
+        - link "我的订阅" [ref=f3e51] [cursor=pointer]:
+          - /url: /subscriptions
+        - link "充值/订阅" [ref=f3e55] [cursor=pointer]:
+          - /url: /purchase
+        - link "我的订单" [ref=f3e63] [cursor=pointer]:
+          - /url: /orders
+        - link "兑换" [ref=f3e67] [cursor=pointer]:
+          - /url: /redeem
+        - link "个人资料" [ref=f3e71] [cursor=pointer]:
+          - /url: /profile
+        - link "zerowall" [ref=f3e75] [cursor=pointer]:
+          - /url: /custom/4ce4001b3895d5c2
+    - generic [ref=f3e77]:
+      - button "深色模式" [ref=f3e78] [cursor=pointer]
+      - button "收起" [ref=f3e82] [cursor=pointer]
+  - generic [ref=f3e86]:
+    - banner [ref=f3e87]:
+      - generic [ref=f3e88]:
+        - generic [ref=f3e90]:
+          - heading "API 密钥" [level=1] [ref=f3e91]
+          - paragraph [ref=f3e92]: 管理您的 API 密钥和访问令牌
+        - generic [ref=f3e93]:
+          - button "公告" [ref=f3e95] [cursor=pointer]
+          - link "模型广场" [ref=f3e98] [cursor=pointer]:
+            - /url: /model-plaza?embedded=1
+          - button "🇨🇳 ZH" [ref=f3e103] [cursor=pointer]:
+            - generic [ref=f3e104]: 🇨🇳
+            - generic [ref=f3e105]: ZH
+          - generic [ref=f3e108]:
+            - generic [ref=f3e111]: $107.53
+            - generic [ref=f3e112]: 冻结金额 $1.50
+          - button "用户菜单" [ref=f3e114] [cursor=pointer]:
+            - generic [ref=f3e115]: "40"
+            - generic [ref=f3e117]:
+              - generic [ref=f3e118]: "404922381"
+              - generic [ref=f3e119]: 用户
+    - main [ref=f3e122]:
+      - generic [ref=f3e123]:
+        - generic [ref=f3e125]:
+          - button "刷新" [disabled] [ref=f3e126]
+          - button "列设置" [ref=f3e130] [cursor=pointer]
+          - button "创建密钥" [ref=f3e134] [cursor=pointer]
+        - generic [ref=f3e139]:
+          - textbox "搜索名称或Key..." [ref=f3e141]
+          - button "Select option" [ref=f3e143] [cursor=pointer]:
+            - generic [ref=f3e144]: 全部分组
+          - button "Select option" [ref=f3e149] [cursor=pointer]:
+            - generic [ref=f3e150]: 全部状态
+        - table [ref=f3e157]:
+          - rowgroup [ref=f3e158]:
+            - row [ref=f3e159]:
+              - columnheader [ref=f3e160]:
+                - checkbox "全选" [ref=f3e161]
+              - columnheader "名称" [ref=f3e162] [cursor=pointer]
+              - columnheader "API 密钥" [ref=f3e170]
+              - columnheader "分组" [ref=f3e173] [cursor=pointer]
+              - columnheader "当前并发" [ref=f3e181] [cursor=pointer]
+              - columnheader "用量" [ref=f3e189]
+              - columnheader "过期时间" [ref=f3e192] [cursor=pointer]
+              - columnheader "状态" [ref=f3e200] [cursor=pointer]
+              - columnheader "创建时间" [ref=f3e208] [cursor=pointer]
+              - columnheader "操作" [ref=f3e216]
+          - rowgroup [ref=f3e219]:
+            - row [ref=f3e220]:
+              - cell [ref=f3e221]
+              - cell [ref=f3e223]
+              - cell [ref=f3e226]
+              - cell [ref=f3e229]
+              - cell [ref=f3e232]
+              - cell [ref=f3e235]
+              - cell [ref=f3e238]
+              - cell [ref=f3e241]
+              - cell [ref=f3e244]
+              - cell [ref=f3e247]
+            - row [ref=f3e250]:
+              - cell [ref=f3e251]
+              - cell [ref=f3e253]
+              - cell [ref=f3e256]
+              - cell [ref=f3e259]
+              - cell [ref=f3e262]
+              - cell [ref=f3e265]
+              - cell [ref=f3e268]
+              - cell [ref=f3e271]
+              - cell [ref=f3e274]
+              - cell [ref=f3e277]
+            - row [ref=f3e280]:
+              - cell [ref=f3e281]
+              - cell [ref=f3e283]
+              - cell [ref=f3e286]
+              - cell [ref=f3e289]
+              - cell [ref=f3e292]
+              - cell [ref=f3e295]
+              - cell [ref=f3e298]
+              - cell [ref=f3e301]
+              - cell [ref=f3e304]
+              - cell [ref=f3e307]
+            - row [ref=f3e310]:
+              - cell [ref=f3e311]
+              - cell [ref=f3e313]
+              - cell [ref=f3e316]
+              - cell [ref=f3e319]
+              - cell [ref=f3e322]
+              - cell [ref=f3e325]
+              - cell [ref=f3e328]
+              - cell [ref=f3e331]
+              - cell [ref=f3e334]
+              - cell [ref=f3e337]
+            - row [ref=f3e340]:
+              - cell [ref=f3e341]
+              - cell [ref=f3e343]
+              - cell [ref=f3e346]
+              - cell [ref=f3e349]
+              - cell [ref=f3e352]
+              - cell [ref=f3e355]
+              - cell [ref=f3e358]
+              - cell [ref=f3e361]
+              - cell [ref=f3e364]
+              - cell [ref=f3e367]

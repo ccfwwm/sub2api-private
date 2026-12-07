@@ -1,0 +1,579 @@
+- generic [ref=e2]:
+  - generic [ref=e6]:
+    - banner:
+      - navigation [ref=e8]:
+        - link "logo New API" [ref=e10] [cursor=pointer]:
+          - /url: /
+          - img "logo" [ref=e12]
+          - generic "New API" [ref=e13]
+        - generic [ref=e14]:
+          - link "主页" [ref=e15] [cursor=pointer]:
+            - /url: /
+          - link "控制台" [ref=e16] [cursor=pointer]:
+            - /url: /dashboard
+          - link "创作工作台" [ref=e17] [cursor=pointer]:
+            - /url: /workspace
+          - link "剧本创作" [ref=e18] [cursor=pointer]:
+            - /url: /script
+          - link "导演台" [ref=e19] [cursor=pointer]:
+            - /url: /director
+          - link "模型广场" [ref=e20] [cursor=pointer]:
+            - /url: /pricing
+          - link "文档" [ref=e21] [cursor=pointer]:
+            - /url: /docs
+          - button "更改语言" [ref=e23] [cursor=pointer]
+          - button "切换主题" [ref=e25] [cursor=pointer]
+          - button "通知" [ref=e27] [cursor=pointer]
+          - button "登录" [ref=e29] [cursor=pointer]
+    - main [ref=e30]:
+      - generic [ref=e31]:
+        - generic [ref=e32]:
+          - heading "API 对接文档" [level=1] [ref=e33]
+          - paragraph [ref=e34]: 统一使用本站地址和本站签发的 API 密钥，根据所需操作选择对应接口。
+          - generic [ref=e36]:
+            - textbox "text" [ref=e38]:
+              - textbox [ref=e41]:
+                - generic [ref=e42]: POST https://www.v6k.top/v1/videos
+            - button "复制代码" [ref=e44] [cursor=pointer]
+          - paragraph [ref=e45]: 所有视频适配器共用同一套提交、查询和下载接口。填写本站公开模型 ID，上游协议由网关处理。
+          - navigation "文档目录" [ref=e46]:
+            - link "身份验证" [ref=e47] [cursor=pointer]:
+              - /url: "#authentication"
+            - link "视频生成" [ref=e48] [cursor=pointer]:
+              - /url: "#video"
+            - link "错误处理" [ref=e49] [cursor=pointer]:
+              - /url: "#errors"
+            - link "完整代码示例" [ref=e50] [cursor=pointer]:
+              - /url: "#sdk"
+            - link "下载 OpenAPI 接口文件" [ref=e51] [cursor=pointer]:
+              - /url: /docs/openapi.json
+        - generic [ref=e52]:
+          - generic [ref=e53]: 鉴权与模型选择
+          - generic [ref=e55]:
+            - table [ref=e58]:
+              - rowgroup [ref=e59]:
+                - row [ref=e60]:
+                  - columnheader "配置" [ref=e61]
+                  - columnheader "值" [ref=e62]
+              - rowgroup [ref=e63]:
+                - row [ref=e64]:
+                  - cell "站点域名" [ref=e65]
+                  - cell "https://www.v6k.top" [ref=e69]
+                - row [ref=e73]:
+                  - cell "客户端自动追加 /videos 时填写的 API Base URL" [ref=e74]
+                  - cell "https://www.v6k.top/v1" [ref=e78]
+                - row [ref=e82]:
+                  - cell "视频提交完整地址" [ref=e83]
+                  - cell "https://www.v6k.top/v1/videos" [ref=e87]
+            - paragraph [ref=e91]: 接口表中的路径从站点域名开始拼接，/v1 只添加一次。如果客户端要求填写完整提交地址，使用上方完整地址。不要填写文档页面地址或上游供应商地址。
+            - paragraph [ref=e92]: "在“令牌”页面创建你的下游 API Key，并通过 Authorization: Bearer YOUR_DOWNSTREAM_KEY 请求头发送。"
+            - paragraph [ref=e93]: 请将密钥保存在自己的服务端。运行示例前，请替换示例密钥和参考图片地址。
+            - paragraph [ref=e94]: 从 GET /v1/models 复制精确的本站模型 ID。公开模型名由本站配置，可能与上游不同。出现在列表中表示有访问权限，不等于已通过实际生成测试。
+            - paragraph [ref=e95]:
+              - text: 可用模型与价格取决于您的账户分组、已启用渠道及当前模型定价。
+              - link "打开模型广场" [ref=e96] [cursor=pointer]:
+                - /url: /pricing
+            - table [ref=e99]:
+              - rowgroup [ref=e100]:
+                - row [ref=e101]:
+                  - columnheader "请求方法" [ref=e102]
+                  - columnheader "端点" [ref=e103]
+                  - columnheader "用途" [ref=e104]
+              - rowgroup [ref=e105]:
+                - row [ref=e106]:
+                  - cell "GET" [ref=e107]
+                  - cell "/v1/models" [ref=e111]
+                  - cell "查询当前令牌可用模型" [ref=e115]
+                - row [ref=e119]:
+                  - cell "POST" [ref=e120]
+                  - cell "/v1/videos" [ref=e124]
+                  - cell "创建异步视频任务" [ref=e128]
+                - row [ref=e132]:
+                  - cell "GET" [ref=e133]
+                  - 'cell "/v1/videos/{id}" [ref=e137]'
+                  - cell "查询当前账户的视频任务" [ref=e141]
+                - row [ref=e145]:
+                  - cell "GET / HEAD" [ref=e146]
+                  - 'cell "/v1/videos/{id}/content" [ref=e150]'
+                  - cell "下载已完成视频或读取响应头" [ref=e154]
+            - generic [ref=e158]:
+              - heading "查询可用模型" [level=3] [ref=e159]
+              - generic [ref=e161]:
+                - textbox "bash" [ref=e163]:
+                  - textbox [ref=e166]:
+                    - generic [ref=e167]: curl 'https://www.v6k.top/v1/models' \
+                    - generic [ref=e168]: "-H 'Authorization: Bearer YOUR_DOWNSTREAM_KEY'"
+                - button "复制代码" [ref=e170] [cursor=pointer]
+        - generic [ref=e171]:
+          - generic [ref=e172]: 视频生成
+          - generic [ref=e174]:
+            - table [ref=e177]:
+              - rowgroup [ref=e178]:
+                - row [ref=e179]:
+                  - columnheader "模型" [ref=e180]
+                  - columnheader "视频时长" [ref=e181]
+                  - columnheader "参考素材" [ref=e182]
+              - rowgroup [ref=e183]:
+                - row [ref=e184]:
+                  - cell "00sd2.0" [ref=e185]
+                  - cell "5、10、15 秒；默认 5 秒" [ref=e189]
+                  - cell "images：公网 URL 对象数组，最多 10 张" [ref=e193]
+                - row [ref=e197]:
+                  - cell "00sd2.5" [ref=e198]
+                  - cell "固定 30 秒；默认 30 秒" [ref=e202]
+                  - cell "images：公网 URL 对象数组，最多 10 张" [ref=e206]
+                - row [ref=e210]:
+                  - cell "XXsedanco2.0 / XXsedanco2.0mini / XXsedanco2.0S / XXsedanco2.5S / wan3.0" [ref=e211]
+                  - cell "seconds 必填；具体可选时长按模型选择" [ref=e215]
+                  - cell "images / videos / audios：公网 URL 字符串或对象；素材类型与上限按模型选择" [ref=e219]
+                - row [ref=e223]:
+                  - cell "seedance-mini / seadanco-oplu-480 / seadanco-oplu-720 / sedanco-2.5-AM / dola2.5" [ref=e224]
+                  - cell "seconds 必填；具体可选时长按模型选择" [ref=e228]
+                  - cell "images / videos / audios：公网 URL 字符串或对象；分辨率需与模型匹配" [ref=e232]
+                - row [ref=e236]:
+                  - cell "video-QY" [ref=e237]
+                  - cell "视频编辑：需要提供参考视频" [ref=e241]
+                  - cell "videos：公网 URL；按视频编辑模型选择参数" [ref=e245]
+                - row [ref=e249]:
+                  - cell "doubao-seedance-2-0-65Z / doubao-seedance-2-0-fast-65Z / doubao-seedance-2-0-mini-65Z / doubao-seedance-2-5/65Z" [ref=e250]
+                  - cell "seconds、ratio、resolution 转换后提交到该模型" [ref=e254]
+                  - cell "images / videos / audios：公网 URL 字符串或对象；metadata.content 可传原生素材结构" [ref=e258]
+                - row [ref=e262]:
+                  - cell "JSadanco2.0" [ref=e263]
+                  - cell "seconds 可选；具体可选时长按模型选择" [ref=e267]
+                  - cell "images：公网 URL、URL 对象或图片 Data URL，最多 9 张" [ref=e271]
+                - row [ref=e275]:
+                  - cell "LLseadanco2.5" [ref=e276]
+                  - cell "固定 30 秒；分辨率 720p" [ref=e280]
+                  - cell "images：公网 URL、URL 对象、Base64 或图片 Data URL，最多30张；也支持 multipart 图片上传" [ref=e284]
+                - row [ref=e288]:
+                  - cell "F720seadanco2.5 / F480seadanco2.5 / FF720wan3.0 / FF1080wan3.0" [ref=e289]
+                  - cell "时长、分辨率按模型选择；仅调用 /v1/models 返回的 ID" [ref=e293]
+                  - cell "images / videos / audios：公网 URL 字符串或对象；兼容 reference_*_urls 字段；仅接受 JSON" [ref=e297]
+                - row [ref=e301]:
+                  - cell "MinimaxH3-2K" [ref=e302]
+                  - cell "4–15 秒，默认 15 秒；分辨率 2K 或 768p" [ref=e306]
+                  - cell "images 最多 9 张、videos 最多 3 条、audios 最多 3 条；公网 URL 字符串或对象；支持 JSON 和 multipart" [ref=e310]
+            - paragraph [ref=e314]: 所有视频模型共用相同的提交、查询和下载接口，使用本站发放的 API Key。先从 /v1/models 选择模型 ID，再按模型表填写支持的时长、分辨率和参考素材。
+            - table [ref=e317]:
+              - rowgroup [ref=e318]:
+                - row [ref=e319]:
+                  - columnheader "参数" [ref=e320]
+                  - columnheader "类型" [ref=e321]
+                  - columnheader "必需" [ref=e322]
+                  - columnheader "说明信息" [ref=e323]
+              - rowgroup [ref=e324]:
+                - row [ref=e325]:
+                  - cell "model" [ref=e326]
+                  - cell "string" [ref=e330]
+                  - cell "是" [ref=e334]
+                  - cell "GET /v1/models 返回的精确公开模型 ID" [ref=e338]
+                - row [ref=e342]:
+                  - cell "prompt" [ref=e343]
+                  - cell "string" [ref=e347]
+                  - cell "是" [ref=e351]
+                  - cell "非空视频提示词。素材引用标记按模型选择，只使用该模型支持的标记和素材。" [ref=e355]
+                - row [ref=e359]:
+                  - cell "seconds" [ref=e360]
+                  - cell "integer / string" [ref=e364]
+                  - cell "按模型要求" [ref=e368]
+                  - cell "整数秒数，也接受数字字符串；必须选择模型支持的时长。正整数并不代表该模型一定支持。" [ref=e372]
+                - row [ref=e376]:
+                  - cell "ratio" [ref=e377]
+                  - cell "string" [ref=e381]
+                  - cell "否" [ref=e385]
+                  - cell "画面比例，如 16:9 或 9:16；可选比例与默认值按模型选择。" [ref=e389]
+                - row [ref=e393]:
+                  - cell "images" [ref=e394]
+                  - cell "array" [ref=e398]
+                  - cell "否" [ref=e402]
+                  - cell "参考图片数组。老李特价模型也支持公网 URL 对象，由网关自动转换图片。数量限制按模型选择。" [ref=e406]
+                - row [ref=e410]:
+                  - cell "resolution" [ref=e411]
+                  - cell "string" [ref=e415]
+                  - cell "按模型要求" [ref=e419]
+                  - cell "输出分辨率，如 720p；使用模型支持的档位。00sd2.0 和 00sd2.5 请省略。" [ref=e423]
+                - row [ref=e427]:
+                  - cell "videos / audios" [ref=e428]
+                  - cell "array" [ref=e432]
+                  - cell "否" [ref=e436]
+                  - cell "公网 URL 字符串或对象数组，仅在模型支持时使用；老李特价模型不接受视频或音频参考。" [ref=e440]
+            - paragraph [ref=e444]: 通过 model 选择模式，无需额外传 mode，也无需自行配置模型映射。每次请求创建一个视频任务。
+            - generic [ref=e445]:
+              - heading "创建视频" [level=3] [ref=e446]
+              - generic [ref=e448]:
+                - textbox "bash" [ref=e450]:
+                  - textbox [ref=e453]:
+                    - generic [ref=e454]: curl 'https://www.v6k.top/v1/videos' \
+                    - generic [ref=e455]: "-H 'Authorization: Bearer YOUR_DOWNSTREAM_KEY' \\"
+                    - generic [ref=e456]: "-H 'Content-Type: application/json' \\"
+                    - generic [ref=e457]: "-d '{"
+                    - generic [ref=e458]: "\"model\": \"00sd2.0\","
+                    - generic [ref=e459]: "\"prompt\": \"A cat running through a garden\","
+                    - generic [ref=e460]: "\"ratio\": \"16:9\","
+                    - generic [ref=e461]: "\"seconds\": 5,"
+                    - generic [ref=e462]: "\"images\": []"
+                    - generic [ref=e463]: "}'"
+                - button "复制代码" [ref=e465] [cursor=pointer]
+            - generic [ref=e466]:
+              - heading "使用参考图创建视频" [level=3] [ref=e467]
+              - generic [ref=e469]:
+                - textbox "bash" [ref=e471]:
+                  - textbox [ref=e474]:
+                    - generic [ref=e475]: curl 'https://www.v6k.top/v1/videos' \
+                    - generic [ref=e476]: "-H 'Authorization: Bearer YOUR_DOWNSTREAM_KEY' \\"
+                    - generic [ref=e477]: "-H 'Content-Type: application/json' \\"
+                    - generic [ref=e478]: "-d '{"
+                    - generic [ref=e479]: "\"model\": \"00sd2.5\","
+                    - generic [ref=e480]: "\"prompt\": \"The person in @图1 walks towards the camera\","
+                    - generic [ref=e481]: "\"ratio\": \"9:16\","
+                    - generic [ref=e482]: "\"seconds\": 30,"
+                    - generic [ref=e483]: "\"images\": [{\"url\": \"https://example.com/your-reference.jpg\"}]"
+                    - generic [ref=e484]: "}'"
+                - button "复制代码" [ref=e486] [cursor=pointer]
+            - generic [ref=e487]:
+              - heading "老李特价模型参考图片示例" [level=3] [ref=e488]
+              - generic [ref=e490]:
+                - textbox "bash" [ref=e492]:
+                  - textbox [ref=e495]:
+                    - generic [ref=e496]: curl 'https://www.v6k.top/v1/videos' \
+                    - generic [ref=e497]: "-H 'Authorization: Bearer YOUR_DOWNSTREAM_KEY' \\"
+                    - generic [ref=e498]: "-H 'Content-Type: application/json' \\"
+                    - generic [ref=e499]: "-d '{\"model\":\"LLseadanco2.5\",\"prompt\":\"参考图片中的主体缓慢转身\",\"seconds\":30,\"ratio\":\"16:9\",\"resolution\":\"720p\",\"images\":[{\"url\":\"https://example.com/reference.png\"}]}'"
+                - button "复制代码" [ref=e501] [cursor=pointer]
+            - paragraph [ref=e502]: 将示例 URL 替换为可公开读取的 PNG、JPEG 或 WebP 图片，单张不超过30 MiB。也支持 Base64 和图片 Data URL。multipart 上传使用 image、images 或 input_reference 字段，Content-Type 与 boundary 由 HTTP 客户端生成。
+            - paragraph [ref=e503]: 提交成功会返回任务对象，表示任务已受理；请等待 completed 后下载。下面的响应仅用于展示格式，不是真实生成结果。
+            - generic [ref=e504]:
+              - heading "创建任务响应示例" [level=3] [ref=e505]
+              - generic [ref=e507]:
+                - textbox "json" [ref=e509]:
+                  - textbox [ref=e512]:
+                    - generic [ref=e513]: "{"
+                    - generic [ref=e514]: "\"id\": \"task_example\","
+                    - generic [ref=e515]: "\"object\": \"video\","
+                    - generic [ref=e516]: "\"model\": \"00sd2.0\","
+                    - generic [ref=e517]: "\"status\": \"queued\","
+                    - generic [ref=e518]: "\"progress\": 0,"
+                    - generic [ref=e519]: "\"created_at\": 1790467200"
+                    - generic [ref=e520]: "}"
+                - button "复制代码" [ref=e522] [cursor=pointer]
+            - generic [ref=e523]:
+              - heading "查询视频任务" [level=3] [ref=e524]
+              - generic [ref=e526]:
+                - textbox "bash" [ref=e528]:
+                  - textbox [ref=e531]:
+                    - generic [ref=e532]: curl 'https://www.v6k.top/v1/videos/VIDEO_ID' \
+                    - generic [ref=e533]: "-H 'Authorization: Bearer YOUR_DOWNSTREAM_KEY'"
+                - button "复制代码" [ref=e535] [cursor=pointer]
+            - table [ref=e538]:
+              - rowgroup [ref=e539]:
+                - row [ref=e540]:
+                  - columnheader "状态" [ref=e541]
+                  - columnheader "含义" [ref=e542]
+                  - columnheader "下一步" [ref=e543]
+              - rowgroup [ref=e544]:
+                - row [ref=e545]:
+                  - cell "queued" [ref=e546]
+                  - cell "排队等待处理" [ref=e550]
+                  - cell "等待后再次查询" [ref=e554]
+                - row [ref=e558]:
+                  - cell "in_progress" [ref=e559]
+                  - cell "正在生成" [ref=e563]
+                  - cell "等待后再次查询" [ref=e567]
+                - row [ref=e571]:
+                  - cell "completed" [ref=e572]
+                  - cell "生成成功" [ref=e576]
+                  - cell "停止轮询并下载视频" [ref=e580]
+                - row [ref=e584]:
+                  - cell "failed" [ref=e585]
+                  - cell "生成失败、超时或被上游取消" [ref=e589]
+                  - cell "停止轮询，查看 error 信息" [ref=e593]
+            - paragraph [ref=e597]: 先保存非空字符串 id，再开始轮询。建议每 20 秒查询一次；遇到 429 或暂时服务错误则延长间隔。completed 或 failed 时停止。本地超时不会取消任务，也不应因此重新创建。
+            - generic [ref=e598]:
+              - heading "完成响应示例" [level=3] [ref=e599]
+              - generic [ref=e601]:
+                - textbox "json" [ref=e603]:
+                  - textbox [ref=e606]:
+                    - generic [ref=e607]: "{"
+                    - generic [ref=e608]: "\"id\": \"task_example\","
+                    - generic [ref=e609]: "\"object\": \"video\","
+                    - generic [ref=e610]: "\"model\": \"00sd2.0\","
+                    - generic [ref=e611]: "\"status\": \"completed\","
+                    - generic [ref=e612]: "\"progress\": 100,"
+                    - generic [ref=e613]: "\"created_at\": 1790467200,"
+                    - generic [ref=e614]: "\"completed_at\": 1790467800"
+                    - generic [ref=e615]: "}"
+                - button "复制代码" [ref=e617] [cursor=pointer]
+            - generic [ref=e618]:
+              - heading "失败任务响应示例" [level=3] [ref=e619]
+              - generic [ref=e621]:
+                - textbox "json" [ref=e623]:
+                  - textbox [ref=e626]:
+                    - generic [ref=e627]: "{"
+                    - generic [ref=e628]: "\"id\": \"task_example\","
+                    - generic [ref=e629]: "\"object\": \"video\","
+                    - generic [ref=e630]: "\"model\": \"00sd2.0\","
+                    - generic [ref=e631]: "\"status\": \"failed\","
+                    - generic [ref=e632]: "\"progress\": 100,"
+                    - generic [ref=e633]: "\"created_at\": 1790467200,"
+                    - generic [ref=e634]: "\"error\": {"
+                    - generic [ref=e635]: "\"code\": \"video_generation_failed\","
+                    - generic [ref=e636]: "\"message\": \"Video generation failed\""
+                    - generic [ref=e637]: "}"
+                    - generic [ref=e638]: "}"
+                - button "复制代码" [ref=e640] [cursor=pointer]
+            - paragraph [ref=e641]: 任务查询成功时，即使任务已失败也可能返回 HTTP 200。请同时检查 HTTP 状态码和任务的 status。
+            - table [ref=e644]:
+              - rowgroup [ref=e645]:
+                - row [ref=e646]:
+                  - columnheader "响应字段" [ref=e647]
+                  - columnheader "类型" [ref=e648]
+                  - columnheader "说明信息" [ref=e649]
+              - rowgroup [ref=e650]:
+                - row [ref=e651]:
+                  - cell "id" [ref=e652]
+                  - cell "string" [ref=e656]
+                  - cell "本站任务 ID，后续查询和下载均使用此值" [ref=e660]
+                - row [ref=e664]:
+                  - cell "object" [ref=e665]
+                  - cell "string" [ref=e669]
+                  - cell "video" [ref=e673]
+                - row [ref=e677]:
+                  - cell "model" [ref=e678]
+                  - cell "string" [ref=e682]
+                  - cell "本次使用的本站公开模型 ID" [ref=e686]
+                - row [ref=e690]:
+                  - cell "status" [ref=e691]
+                  - cell "string" [ref=e695]
+                  - cell "queued / in_progress / completed / failed" [ref=e699]
+                - row [ref=e703]:
+                  - cell "progress" [ref=e704]
+                  - cell "number" [ref=e708]
+                  - cell "0–100 的进度标记，不代表准确的剩余时间" [ref=e712]
+                - row [ref=e716]:
+                  - cell "created_at" [ref=e717]
+                  - cell "integer" [ref=e721]
+                  - cell "创建时间，Unix 秒级时间戳" [ref=e725]
+                - row [ref=e729]:
+                  - cell "completed_at" [ref=e730]
+                  - cell "integer" [ref=e734]
+                  - cell "完成时间，Unix 秒级时间戳；成功时返回" [ref=e738]
+                - row [ref=e742]:
+                  - cell "error" [ref=e743]
+                  - cell "object" [ref=e747]
+                  - cell "失败详情，包含 code 和 message" [ref=e751]
+            - generic [ref=e755]:
+              - heading "下载视频" [level=3] [ref=e756]
+              - generic [ref=e758]:
+                - textbox "bash" [ref=e760]:
+                  - textbox [ref=e763]:
+                    - generic [ref=e764]: curl 'https://www.v6k.top/v1/videos/VIDEO_ID/content' \
+                    - generic [ref=e765]: "-H 'Authorization: Bearer YOUR_DOWNSTREAM_KEY' \\"
+                    - generic [ref=e766]: "--fail-with-body -o video.mp4"
+                - button "复制代码" [ref=e768] [cursor=pointer]
+            - paragraph [ref=e769]: 成品接口返回视频二进制。completed 后使用本站 Key 下载。HEAD 和 Range 支持情况取决于上游，以实际 HTTP 响应为准。
+            - paragraph [ref=e770]: 下载时网关会获取可用的视频地址。早期任务若无法刷新地址，可能无法再次下载；建议完成后及时保存到自己的存储。
+        - generic [ref=e771]:
+          - generic [ref=e772]: 聊天与图片接口
+          - generic [ref=e774]:
+            - paragraph [ref=e775]: 模型与接口类型必须匹配。视频模型不能用于聊天或图片接口。通过 /v1/models 和模型广场确认访问权限、类型和价格。
+            - table [ref=e778]:
+              - rowgroup [ref=e779]:
+                - row [ref=e780]:
+                  - columnheader "请求方法" [ref=e781]
+                  - columnheader "端点" [ref=e782]
+                  - columnheader "用途" [ref=e783]
+              - rowgroup [ref=e784]:
+                - row [ref=e785]:
+                  - cell "POST" [ref=e786]
+                  - cell "/v1/chat/completions" [ref=e790]
+                  - cell "聊天：填写 model 和非空 messages 数组；首次对接建议 stream=false" [ref=e794]
+                - row [ref=e798]:
+                  - cell "POST" [ref=e799]
+                  - cell "/v1/images/generations" [ref=e803]
+                  - cell "图片：填写 model、prompt 和 n；当前 j8 模型的 n 支持 1–4" [ref=e807]
+                - row [ref=e811]:
+                  - cell "POST" [ref=e812]
+                  - cell "/v1/images/edits" [ref=e816]
+                  - cell "图片编辑：支持的模型接受 multipart 图片上传，boundary 由客户端自动生成" [ref=e820]
+            - generic [ref=e824]:
+              - heading "聊天请求示例" [level=3] [ref=e825]
+              - generic [ref=e827]:
+                - textbox "bash" [ref=e829]:
+                  - textbox [ref=e832]:
+                    - generic [ref=e833]: curl 'https://www.v6k.top/v1/chat/completions' \
+                    - generic [ref=e834]: "-H 'Authorization: Bearer YOUR_DOWNSTREAM_KEY' \\"
+                    - generic [ref=e835]: "-H 'Content-Type: application/json' \\"
+                    - generic [ref=e836]: "-d '{\"model\":\"GPT-6-luna\",\"messages\":[{\"role\":\"user\",\"content\":\"回复 OK\"}],\"stream\":false,\"max_tokens\":16}'"
+                - button "复制代码" [ref=e838] [cursor=pointer]
+            - generic [ref=e839]:
+              - heading "图片请求示例" [level=3] [ref=e840]
+              - generic [ref=e842]:
+                - textbox "bash" [ref=e844]:
+                  - textbox [ref=e847]:
+                    - generic [ref=e848]: curl 'https://www.v6k.top/v1/images/generations' \
+                    - generic [ref=e849]: "-H 'Authorization: Bearer YOUR_DOWNSTREAM_KEY' \\"
+                    - generic [ref=e850]: "-H 'Content-Type: application/json' \\"
+                    - generic [ref=e851]: "-d '{\"model\":\"gpt-image-2\",\"prompt\":\"A simple blue circle on white background\",\"n\":1}'"
+                - button "复制代码" [ref=e853] [cursor=pointer]
+            - paragraph [ref=e854]: 聊天和图片生成在当前 HTTP 响应中返回结果，无需套用视频的任务 ID 与轮询流程。必须检查 HTTP 状态和该接口的结果字段。
+        - generic [ref=e855]:
+          - generic [ref=e856]: 错误处理
+          - generic [ref=e858]:
+            - paragraph [ref=e859]: 即使 HTTP 为 200，HTML 网页也不是视频提交结果。请检查完整请求地址和代理转发路径，记录为提交结果待确认；没有任务 ID 时停止查询，不要自动重新提交。
+            - table [ref=e862]:
+              - rowgroup [ref=e863]:
+                - row [ref=e864]:
+                  - columnheader "HTTP" [ref=e865]
+                  - columnheader "可能原因" [ref=e866]
+                  - columnheader "操作" [ref=e867]
+              - rowgroup [ref=e868]:
+                - row [ref=e869]:
+                  - cell "400" [ref=e870]
+                  - cell "参数不正确、模型配置问题、额度不足或视频尚未完成" [ref=e874]
+                  - cell "阅读错误信息并修正请求或账户配置" [ref=e878]
+                - row [ref=e882]:
+                  - cell "401 / 403" [ref=e883]
+                  - cell "Key 无效、权限不足，或上游账户拒绝（包括上游余额不足）" [ref=e887]
+                  - cell "检查本站令牌、账户和分组" [ref=e891]
+                - row [ref=e895]:
+                  - cell "404" [ref=e896]
+                  - cell "任务或接口不存在，或当前账户无权查看" [ref=e900]
+                  - cell "检查完整任务 ID，并使用创建任务的账户" [ref=e904]
+                - row [ref=e908]:
+                  - cell "410" [ref=e909]
+                  - cell "视频下载地址已不可用" [ref=e913]
+                  - cell "保留已下载文件，携带任务 ID 联系支持" [ref=e917]
+                - row [ref=e921]:
+                  - cell "429 / 503" [ref=e922]
+                  - cell "触发限流或上游繁忙" [ref=e926]
+                  - cell "延长重试间隔；如有 Retry-After，按其提示等待" [ref=e930]
+                - row [ref=e934]:
+                  - cell "502 / 504" [ref=e935]
+                  - cell "上游异常或请求超时" [ref=e939]
+                  - cell "保留已有任务 ID，稍后继续查询" [ref=e943]
+            - table [ref=e949]:
+              - rowgroup [ref=e950]:
+                - row [ref=e951]:
+                  - columnheader "情况" [ref=e952]
+                  - columnheader "下游处理方式" [ref=e953]
+              - rowgroup [ref=e954]:
+                - row [ref=e955]:
+                  - cell "提交明确被 HTTP 4xx 拒绝" [ref=e956]
+                  - cell "将自己的记录更新为提交失败并保存错误。不能继续显示生成中，也不能在没有有效 ID 时轮询。" [ref=e960]
+                - row [ref=e964]:
+                  - cell "提交返回任务对象和有效 ID" [ref=e965]
+                  - cell "保存 ID，立即检查 status；queued 或 in_progress 时再轮询。" [ref=e969]
+                - row [ref=e973]:
+                  - cell "HTTP 200，但 status=failed" [ref=e974]
+                  - cell "将自己的记录更新为生成失败，停止轮询。" [ref=e978]
+                - row [ref=e982]:
+                  - cell "提交超时、断网或无法确认受理结果的 HTTP 5xx" [ref=e983]
+                  - cell "标记为提交结果待确认，核对本站日志；不要自动重提。" [ref=e987]
+                - row [ref=e991]:
+                  - cell "已保存 ID，但查询暂时失败" [ref=e992]
+                  - cell "保留 ID。查询错误本身不等于生成失败；暂时错误可以退避重查，权限错误需要先解决。" [ref=e996]
+            - generic [ref=e1000]:
+              - heading "HTTP 错误响应示例" [level=3] [ref=e1001]
+              - generic [ref=e1003]:
+                - textbox "json" [ref=e1005]:
+                  - textbox [ref=e1008]:
+                    - generic [ref=e1009]: "{"
+                    - generic [ref=e1010]: "\"error\": {"
+                    - generic [ref=e1011]: "\"code\": \"bad_response_status_code\","
+                    - generic [ref=e1012]: "\"type\": \"new_api_error\","
+                    - generic [ref=e1013]: "\"message\": \"Upstream rejected submission\""
+                    - generic [ref=e1014]: "},"
+                    - generic [ref=e1015]: "\"code\": \"bad_response_status_code\","
+                    - generic [ref=e1016]: "\"message\": \"Upstream rejected submission\","
+                    - generic [ref=e1017]: "\"data\": null"
+                    - generic [ref=e1018]: "}"
+                - button "复制代码" [ref=e1020] [cursor=pointer]
+            - paragraph [ref=e1021]: 先检查 HTTP 状态，再读取任务。错误优先读取 error.message，并兼容顶层 message；保留请求 ID。不能只靠是否存在 error 对象判断失败。
+            - paragraph [ref=e1022]: 创建请求遇到网络超时时，不要自动重复提交：第一次请求可能已经创建了计费任务。查询和下载不会新建生成任务。
+            - paragraph [ref=e1023]: 任务按本站定价计费。进入失败终态的任务按网关流程退款；最终扣费请查看使用日志。
+        - generic [ref=e1024]:
+          - generic [ref=e1025]: 完整代码示例
+          - generic [ref=e1027]:
+            - paragraph [ref=e1028]: 以下服务端示例演示单次提交、保存任务 ID、查询结果并下载视频。生产环境还应对临时错误增加退避处理。
+            - generic [ref=e1029]:
+              - heading "JavaScript / Node.js" [level=3] [ref=e1030]
+              - generic [ref=e1032]:
+                - textbox "javascript" [ref=e1034]:
+                  - textbox [ref=e1037]:
+                    - generic [ref=e1038]: "// Node.js: set SITE_API_KEY, MODEL_ID and VIDEO_SECONDS from the model table."
+                    - generic [ref=e1039]: "import { writeFile } from 'node:fs/promises';"
+                    - generic [ref=e1040]: const base = 'https://www.v6k.top';
+                    - generic [ref=e1041]: const model = process.env.MODEL_ID;
+                    - generic [ref=e1042]: const seconds = Number(process.env.VIDEO_SECONDS);
+                    - generic [ref=e1043]: if (!process.env.SITE_API_KEY || !model || !Number.isSafeInteger(seconds) || seconds <= 0) throw new Error('Set SITE_API_KEY, MODEL_ID and a supported VIDEO_SECONDS');
+                    - generic [ref=e1044]: "const headers = { Authorization: 'Bearer ' + process.env.SITE_API_KEY, 'Content-Type': 'application/json' };"
+                    - generic [ref=e1045]: let taskId;
+                    - generic [ref=e1046]: let stage = 'submit';
+                    - generic [ref=e1047]: "async function saveState(status, extra = {}) {"
+                    - generic [ref=e1048]: // Update your own database record here, including failed states.
+                    - generic [ref=e1049]: "await writeFile('video-task.json', JSON.stringify({ model, id: taskId, status, ...extra }, null, 2));"
+                    - generic [ref=e1050]: "}"
+                    - generic [ref=e1051]: "async function json(path, options = {}) {"
+                    - generic [ref=e1052]: "const response = await fetch(base + path, { ...options, headers, redirect: 'error' });"
+                    - generic [ref=e1053]: const text = await response.text();
+                    - generic [ref=e1054]: let body;
+                    - generic [ref=e1055]: "try { body = JSON.parse(text); } catch {"
+                    - generic [ref=e1056]: const error = new Error('Expected JSON from ' + path + '; check the API base URL and proxy routing (HTTP ' + response.status + ')');
+                    - generic [ref=e1057]: error.httpStatus = response.status;
+                    - generic [ref=e1058]: throw error;
+                    - generic [ref=e1059]: "}"
+                    - generic [ref=e1060]: "if (!body || typeof body !== 'object' || Array.isArray(body)) {"
+                    - generic [ref=e1061]: const error = new Error('Invalid API response object from ' + path);
+                    - generic [ref=e1062]: error.httpStatus = response.status;
+                    - generic [ref=e1063]: throw error;
+                    - generic [ref=e1064]: "}"
+                    - generic [ref=e1065]: "if (!response.ok) {"
+                    - generic [ref=e1066]: const error = new Error(body?.error?.message || body?.message || 'HTTP ' + response.status);
+                    - generic [ref=e1067]: error.httpStatus = response.status;
+                    - generic [ref=e1068]: throw error;
+                    - generic [ref=e1069]: "}"
+                    - generic [ref=e1070]: return body;
+                    - generic [ref=e1071]: "}"
+                    - generic [ref=e1072]: "try {"
+                    - generic [ref=e1073]: "const created = await json('/v1/videos', { method: 'POST', body: JSON.stringify({ model, prompt: 'A cat in a garden', seconds, ratio: '16:9' }) });"
+                - button "复制代码" [ref=e1076] [cursor=pointer]
+            - generic [ref=e1077]:
+              - heading "Python" [level=3] [ref=e1078]
+              - generic [ref=e1080]:
+                - textbox "python" [ref=e1082]:
+                  - textbox [ref=e1085]:
+                    - generic [ref=e1086]: "# pip install requests"
+                    - generic [ref=e1087]: "# Set SITE_API_KEY, MODEL_ID and a supported VIDEO_SECONDS on your server."
+                    - generic [ref=e1088]: import json
+                    - generic [ref=e1089]: import os
+                    - generic [ref=e1090]: import time
+                    - generic [ref=e1091]: import requests
+                    - generic [ref=e1092]: from urllib.parse import quote
+                    - generic [ref=e1094]: base = "https://www.v6k.top"
+                    - generic [ref=e1095]: "headers = {\"Authorization\": \"Bearer \" + os.environ[\"SITE_API_KEY\"]}"
+                    - generic [ref=e1096]: task_id = None
+                    - generic [ref=e1098]: "def save_state(status, **extra):"
+                    - generic [ref=e1099]: "# Replace with an update to your own database record."
+                    - generic [ref=e1100]: "with open(\"video-task.json\", \"w\", encoding=\"utf-8\") as f:"
+                    - generic [ref=e1101]: "json.dump({\"id\": task_id, \"status\": status, **extra}, f, ensure_ascii=False)"
+                    - generic [ref=e1103]: "def api_json(method, path, **kwargs):"
+                    - generic [ref=e1104]: response = requests.request(method, base + path, headers=headers,
+                    - generic [ref=e1105]: timeout=120, allow_redirects=False, **kwargs)
+                    - generic [ref=e1106]: "if not 200 <= response.status_code < 300:"
+                    - generic [ref=e1107]: "raise requests.HTTPError(\"API HTTP \" + str(response.status_code) + \": \" + response.text[:1000], response=response)"
+                    - generic [ref=e1108]: "try:"
+                    - generic [ref=e1109]: body = response.json()
+                    - generic [ref=e1110]: "except ValueError as error:"
+                    - generic [ref=e1111]: raise ValueError("Expected JSON; check the API base URL and proxy routing") from error
+                    - generic [ref=e1112]: "if not isinstance(body, dict):"
+                    - generic [ref=e1113]: raise ValueError("Invalid API response object")
+                    - generic [ref=e1114]: return body
+                    - generic [ref=e1116]: "try:"
+                    - generic [ref=e1117]: "task = api_json(\"POST\", \"/v1/videos\", json={"
+                    - generic [ref=e1118]: "\"model\": os.environ[\"MODEL_ID\"],"
+                    - generic [ref=e1119]: "\"prompt\": \"A cat running through a garden\","
+                    - generic [ref=e1120]: "\"ratio\": \"16:9\","
+                    - generic [ref=e1121]: "\"seconds\": int(os.environ[\"VIDEO_SECONDS\"])"
+                - button "复制代码" [ref=e1124] [cursor=pointer]
+  - region "Notifications alt+T"

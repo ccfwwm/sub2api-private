@@ -3,8 +3,8 @@
     <label class="input-label">
       {{ t('probeConfig.type') }}
       <select class="input" data-testid="probe-type" :value="modelValue.probe_type" @change="set('probe_type', ($event.target as HTMLSelectElement).value)">
-        <option value="text">{{ t('probeConfig.text') }}</option>
-        <option v-if="supportsImages" value="image">{{ t('probeConfig.image') }}</option>
+        <option value="text">{{ t(labeledExecution ? 'admin.channelMonitor.form.textSync' : 'probeConfig.text') }}</option>
+        <option v-if="supportsImages" value="image">{{ t(labeledExecution ? 'admin.channelMonitor.form.imageSync' : 'probeConfig.image') }}</option>
         <option value="custom">{{ t('probeConfig.custom') }}</option>
       </select>
     </label>
@@ -47,7 +47,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { MonitorProbeSettings, Provider } from '@/api/admin/channelMonitor'
 
-const props = defineProps<{ modelValue: MonitorProbeSettings; provider: Provider }>()
+const props = defineProps<{ modelValue: MonitorProbeSettings; provider: Provider; labeledExecution?: boolean }>()
 const emit = defineEmits<{
   'update:modelValue': [value: MonitorProbeSettings]
   validity: [valid: boolean]

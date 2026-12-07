@@ -1,0 +1,250 @@
+[
+  {
+    "id": "guide",
+    "title": "注册、登录、创建 API Key 与首次调用",
+    "lead": [
+      "从注册账号到验证第一条请求。已有账号和余额，可以直接创建 API Key。"
+    ],
+    "blocks": [
+      {
+        "kind": "heading",
+        "text": "注册并登录"
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          "打开",
+          [
+            "a",
+            "https://code.aicodeme.xyz/register",
+            "注册页"
+          ],
+          "，填写邮箱和密码，按页面提示完成邮件验证。已注册的用户可直接",
+          [
+            "a",
+            "https://code.aicodeme.xyz/login",
+            "登录控制台"
+          ],
+          "。"
+        ]
+      },
+      {
+        "kind": "heading",
+        "text": "充值并确认到账"
+      },
+      {
+        "kind": "list",
+        "content": [
+          "ol",
+          [
+            "li",
+            "登录后打开",
+            [
+              "a",
+              "https://code.aicodeme.xyz/purchase",
+              "充值"
+            ],
+            "，选择金额和页面提供的支付方式。核对实际支付金额和预计到账余额，再创建订单并完成支付。"
+          ],
+          [
+            "li",
+            "支付后核对账户余额。若余额暂未更新，先到",
+            [
+              "a",
+              "https://code.aicodeme.xyz/orders",
+              "我的订单"
+            ],
+            "查看支付状态，避免重复付款。"
+          ]
+        ]
+      },
+      {
+        "kind": "heading",
+        "text": "创建 API Key"
+      },
+      {
+        "kind": "list",
+        "content": [
+          "ol",
+          [
+            "li",
+            "进入",
+            [
+              "a",
+              "https://code.aicodeme.xyz/keys",
+              "API 密钥"
+            ],
+            "，点击「创建密钥」，填写便于辨认的名称，例如「首次测试」。"
+          ],
+          [
+            "li",
+            "选择能调用文本模型的可用分组，保存并复制新建的完整 Key。分组决定这把 Key 可以调用哪些模型。"
+          ]
+        ]
+      },
+      {
+        "kind": "callout",
+        "content": [
+          "API Key 用于请求鉴权。请妥善保存，避免粘贴到公开代码库、聊天记录或截图中。"
+        ]
+      },
+      {
+        "kind": "heading",
+        "text": "在线测试第一条请求"
+      },
+      {
+        "kind": "list",
+        "content": [
+          "ol",
+          [
+            "li",
+            "打开",
+            [
+              "a",
+              "#try-api",
+              "文本在线调试"
+            ],
+            "，粘贴刚创建的 API Key，点击「加载可用模型」。"
+          ],
+          [
+            "li",
+            "选择加载成功的文本模型及对应接口，响应方式选择「同步 JSON」，提示词填入",
+            [
+              "code",
+              "Reply with OK."
+            ],
+            "。勾选费用确认后点击「发送请求」。"
+          ],
+          [
+            "li",
+            "响应中出现模型回复即表示调用成功。到",
+            [
+              "a",
+              "https://code.aicodeme.xyz/usage",
+              "使用记录"
+            ],
+            "查看本次调用的模型、用量和费用。"
+          ]
+        ]
+      },
+      {
+        "kind": "heading",
+        "text": "在代码或客户端中调用"
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          "OpenAI 兼容客户端的 Base URL 填",
+          [
+            "code",
+            "https://code.aicodeme.xyz/v1"
+          ],
+          "，API Key 填上一步生成的值。直接发送 HTTP 请求时使用下面的完整地址。"
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          "以下示例使用 Chat Completions。先在终端设置环境变量",
+          [
+            "code",
+            "AICODEME_API_KEY"
+          ],
+          "，再把",
+          [
+            "code",
+            "YOUR_MODEL"
+          ],
+          "换成在线调试中支持该协议的模型 ID。"
+        ]
+      },
+      {
+        "kind": "code",
+        "language": "bash",
+        "label": "macOS / Linux",
+        "text": "export AICODEME_API_KEY=\"在此填入你的 API Key\"\ncurl https://code.aicodeme.xyz/v1/chat/completions \\\n  -H \"Authorization: Bearer $AICODEME_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  --data '{\"model\":\"YOUR_MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with OK.\"}],\"stream\":false}'"
+      },
+      {
+        "kind": "code",
+        "language": "powershell",
+        "label": "Windows PowerShell",
+        "text": "$env:AICODEME_API_KEY = \"在此填入你的 API Key\"\n$request = @{\n  Uri = 'https://code.aicodeme.xyz/v1/chat/completions'\n  Method = 'Post'\n  Headers = @{ Authorization = \"Bearer $env:AICODEME_API_KEY\" }\n  ContentType = 'application/json'\n  Body = '{\"model\":\"YOUR_MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with OK.\"}],\"stream\":false}'\n}\n(Invoke-RestMethod @request).choices[0].message.content"
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          "收到 HTTP 200 后，可从",
+          [
+            "code",
+            "choices[0].message.content"
+          ],
+          "读取文本。使用 Codex、Claude Code 或其他客户端时，查看左侧对应配置教程。"
+        ]
+      },
+      {
+        "kind": "heading",
+        "text": "首次调用失败时"
+      },
+      {
+        "kind": "table",
+        "headers": [
+          "现象",
+          "先检查"
+        ],
+        "rows": [
+          [
+            "401 或提示密钥无效",
+            "复制完整 Key，确认密钥启用且没有多余空格。"
+          ],
+          [
+            "余额不足",
+            "确认充值到账，并查看 Key 本身是否设置了额度上限。"
+          ],
+          [
+            "提示模型不存在或不可用",
+            "用同一把 Key 重新加载在线调试选项，确认模型 ID 和接口协议匹配。"
+          ],
+          [
+            "404 或收到 HTML",
+            "核对 API 地址，OpenAI 兼容 Base URL 只带一层 /v1。"
+          ]
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          "更多排查方法见",
+          [
+            "a",
+            "#api-errors",
+            "常见 API 报错"
+          ],
+          "。"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "text-api",
+    "title": "文本与对话接口",
+    "subtitle": "按 API Key 的渠道协议选择兼容接口。模型列表由 GET /v1/models 返回。",
+    "blocks": [
+      { "kind": "heading", "text": "OpenAI Chat Completions" },
+      { "kind": "endpoint", "method": "POST", "path": "/v1/chat/completions" },
+      { "kind": "code", "language": "json", "label": "同步请求", "text": "{\n  \"model\": \"YOUR_MODEL\",\n  \"messages\": [{\"role\": \"user\", \"content\": \"你好\"}],\n  \"stream\": false\n}" },
+      { "kind": "heading", "text": "OpenAI Responses" },
+      { "kind": "endpoint", "method": "POST", "path": "/v1/responses" },
+      { "kind": "code", "language": "json", "label": "同步请求", "text": "{\n  \"model\": \"YOUR_MODEL\",\n  \"input\": \"你好\",\n  \"stream\": false\n}" },
+      { "kind": "heading", "text": "Anthropic Messages" },
+      { "kind": "endpoint", "method": "POST", "path": "/v1/messages" },
+      { "kind": "code", "language": "json", "label": "同步请求", "text": "{\n  \"model\": \"YOUR_MODEL\",\n  \"max_tokens\": 1024,\n  \"messages\": [{\"role\": \"user\", \"content\": \"你好\"}],\n  \"stream\": false\n}" },
+      { "kind": "heading", "text": "Gemini generateContent" },
+      { "kind": "endpoint", "method": "POST", "path": "/v1beta/models/{model}:generateContent" },
+      { "kind": "code", "language": "json", "label": "同步请求", "text": "{\n  \"contents\": [{\"role\": \"user\", \"parts\": [{\"text\": \"你好\"}]}]\n}" },
+      { "kind": "heading", "text": "TypeSafe System One" },
+      { "kind": "endpoint", "method": "POST", "path": "/v1/systemone" },
+      { "kind": "code", "language": "json", "label": "同步请求", "text": "{\n  \"model\": \"jev-latest\",\n  \"state\": {},\n  \"questions\": {\"answer\": {\"type\": \"noul\", \"instructions\": \"回答问题\"}},\n  \"stream\": false\n}" },
+      { "kind": "text", "text": "流式请求在支持的接口中设置 stream=true。TypeSafe System One 不支持流式模式。所有路径、参数和请求格式按网关现有接口执行，模型与功能是否开放由当前 API Key 的分组权限决定。" }
+    ]
+  }
+]

@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import MonitorFormDialog from '@/components/admin/monitor/MonitorFormDialog.vue'
+import Select from '@/components/common/Select.vue'
 import {
   DEFAULT_GROK_ENDPOINT,
   DEFAULT_GROK_MODEL,
@@ -48,7 +49,7 @@ vi.mock('@/api/keys', () => ({
 }))
 
 vi.mock('@/api/groups', () => ({
-  userGroupsAPI: { getUserGroupRates: vi.fn() },
+  userGroupsAPI: { getAvailable: vi.fn().mockResolvedValue([]) },
 }))
 
 vi.mock('@/stores/app', () => ({
@@ -80,8 +81,6 @@ function mountDialog() {
         BaseDialog: BaseDialogStub,
         Toggle: true,
         Select: true,
-        ModelTagInput: true,
-        MonitorKeyPickerDialog: true,
         MonitorAdvancedRequestConfig: true,
       },
     },
@@ -112,20 +111,20 @@ describe('channel monitor Grok provider', () => {
     expect(grokButton.classes().join(' ')).toContain('zinc')
 
     const endpoint = wrapper.get('[data-testid="monitor-endpoint"]')
-    const model = wrapper.get('[data-testid="monitor-primary-model"]')
+    const model = wrapper.findAllComponents(Select).find(select => select.attributes('data-testid') === 'monitor-primary-model')!
     expect((endpoint.element as HTMLInputElement).value).toBe(DEFAULT_GROK_ENDPOINT)
-    expect((model.element as HTMLInputElement).value).toBe(DEFAULT_GROK_MODEL)
+    expect(model.props('modelValue')).toBe(DEFAULT_GROK_MODEL)
 
     await wrapper.get('[data-testid="monitor-provider-anthropic"]').trigger('click')
     expect((endpoint.element as HTMLInputElement).value).toBe('')
-    expect((model.element as HTMLInputElement).value).toBe('')
+    expect(model.props('modelValue')).toBe('')
 
     await grokButton.trigger('click')
     await endpoint.setValue('https://gateway.example.com')
-    await model.setValue('grok-custom')
+    model.vm.$emit('update:modelValue', 'grok-custom')
     await wrapper.get('[data-testid="monitor-provider-openai"]').trigger('click')
     expect((endpoint.element as HTMLInputElement).value).toBe('https://gateway.example.com')
-    expect((model.element as HTMLInputElement).value).toBe('grok-custom')
+    expect(model.props('modelValue')).toBe('grok-custom')
   })
 
   it('prefills only empty Grok fields and preserves existing provider values', async () => {
@@ -133,23 +132,23 @@ describe('channel monitor Grok provider', () => {
     await flushPromises()
 
     const endpoint = wrapper.get('[data-testid="monitor-endpoint"]')
-    const model = wrapper.get('[data-testid="monitor-primary-model"]')
+    const model = wrapper.findAllComponents(Select).find(select => select.attributes('data-testid') === 'monitor-primary-model')!
     const grokButton = wrapper.get('[data-testid="monitor-provider-grok"]')
     const anthropicButton = wrapper.get('[data-testid="monitor-provider-anthropic"]')
 
     await endpoint.setValue('https://gateway.example.com')
     await grokButton.trigger('click')
     expect((endpoint.element as HTMLInputElement).value).toBe('https://gateway.example.com')
-    expect((model.element as HTMLInputElement).value).toBe(DEFAULT_GROK_MODEL)
+    expect(model.props('modelValue')).toBe(DEFAULT_GROK_MODEL)
 
     await anthropicButton.trigger('click')
     expect((endpoint.element as HTMLInputElement).value).toBe('https://gateway.example.com')
-    expect((model.element as HTMLInputElement).value).toBe('')
+    expect(model.props('modelValue')).toBe('')
 
     await endpoint.setValue('')
-    await model.setValue('grok-custom')
+    model.vm.$emit('update:modelValue', 'grok-custom')
     await grokButton.trigger('click')
     expect((endpoint.element as HTMLInputElement).value).toBe(DEFAULT_GROK_ENDPOINT)
-    expect((model.element as HTMLInputElement).value).toBe('grok-custom')
+    expect(model.props('modelValue')).toBe('grok-custom')
   })
 })

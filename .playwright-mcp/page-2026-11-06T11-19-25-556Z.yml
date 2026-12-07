@@ -1,0 +1,193 @@
+- generic [ref=e2]:
+  - generic [ref=e3]:
+    - link "Skip to content" [ref=e4] [cursor=pointer]:
+      - /url: "#start-of-content"
+    - banner [ref=e9]:
+      - heading "Navigation Menu" [level=2] [ref=e10]
+      - generic [ref=e11]:
+        - link "Homepage" [ref=e14] [cursor=pointer]:
+          - /url: /
+        - generic [ref=e17]:
+          - navigation "Global" [ref=e18]:
+            - list [ref=e19]:
+              - listitem [ref=e20]:
+                - button "Products" [ref=e22] [cursor=pointer]
+              - listitem [ref=e25]:
+                - button "Developers" [ref=e27] [cursor=pointer]
+              - listitem [ref=e30]:
+                - button "Businesses" [ref=e32] [cursor=pointer]
+              - listitem [ref=e35]:
+                - button "Resources" [ref=e37] [cursor=pointer]
+              - listitem [ref=e40]:
+                - link "Pricing" [ref=e41] [cursor=pointer]:
+                  - /url: https://github.com/pricing
+          - generic [ref=e42]:
+            - button "Search or jump to, type / to search" [ref=e44] [cursor=pointer]
+            - generic [ref=e50]:
+              - link "Sign in" [ref=e52] [cursor=pointer]:
+                - /url: /login?return_to=https%3A%2F%2Fgithub.com%2Fccfwwm%2Fsub2api-private%2Factions%2Fruns%2F42205837346%2Fjob%2F127852208671
+              - link "Sign up" [ref=e55] [cursor=pointer]:
+                - /url: /signup?ref_cta=Sign+up&ref_loc=header+logged+out&ref_page=%2F%3Cuser-name%3E%2F%3Crepo-name%3E%2Factions%2Fjob%2Findex&source=header-repo&source_repo=ccfwwm%2Fsub2api-private
+              - button "Appearance settings" [ref=e58] [cursor=pointer]
+  - main [ref=e65]:
+    - generic [ref=e66]:
+      - generic "Global navigation menu" [ref=e69]:
+        - navigation "Breadcrumbs" [ref=e72]:
+          - list [ref=e73]:
+            - listitem [ref=e74]:
+              - link "ccfwwm" [ref=e75] [cursor=pointer]:
+                - /url: /ccfwwm
+            - listitem [ref=e77]:
+              - link "sub2api-private" [ref=e78] [cursor=pointer]:
+                - /url: /ccfwwm/sub2api-private
+        - heading "Repository navigation" [level=2] [ref=e81]
+        - navigation "Repository" [ref=e82]:
+          - list [ref=e83]:
+            - listitem [ref=e84]:
+              - link "Code" [ref=e85] [cursor=pointer]:
+                - /url: /ccfwwm/sub2api-private
+            - listitem [ref=e90]:
+              - link "Issues" [ref=e91] [cursor=pointer]:
+                - /url: /ccfwwm/sub2api-private/issues
+            - listitem [ref=e97]:
+              - link "Pull requests (3)" [ref=e98] [cursor=pointer]:
+                - /url: /ccfwwm/sub2api-private/pulls
+                - generic [ref=e102]: Pull requests
+                - generic [ref=e103]:
+                  - generic [aria-hidden] [ref=e104]: "3"
+                  - generic [ref=e105]: (3)
+            - listitem [ref=e106]:
+              - link "Actions" [ref=e107] [cursor=pointer]:
+                - /url: /ccfwwm/sub2api-private/actions
+            - listitem [ref=e112]:
+              - link "Projects" [ref=e113] [cursor=pointer]:
+                - /url: /ccfwwm/sub2api-private/projects
+            - listitem [ref=e118]:
+              - link "Security and quality" [ref=e119] [cursor=pointer]:
+                - /url: /ccfwwm/sub2api-private/security
+            - listitem [ref=e124]:
+              - link "Insights" [ref=e125] [cursor=pointer]:
+                - /url: /ccfwwm/sub2api-private/pulse
+      - generic [ref=e134]:
+        - generic [ref=e137]:
+          - link "Sub2API Release" [ref=e140] [cursor=pointer]:
+            - /url: /ccfwwm/sub2api-private/actions/workflows/release.yml
+          - generic [ref=e144]:
+            - generic [ref=e145]:
+              - img "currently running:" [ref=e150]
+              - 'heading "Merge pull request #10 from ccfwwm/codex/channel-monitor-repair #81" [level=1] [ref=e154]'
+            - link "Sign in to view logs" [ref=e158] [cursor=pointer]:
+              - /url: /login?return_to=https%3A%2F%2Fgithub.com%2Fccfwwm%2Fsub2api-private%2Factions%2Fruns%2F42205837346%2Fjob%2F127852208671
+        - generic [ref=e159]:
+          - navigation "Workflow run" [ref=e178]:
+            - list [ref=e179]:
+              - listitem [ref=e180]:
+                - link "Summary" [ref=e181] [cursor=pointer]:
+                  - /url: /ccfwwm/sub2api-private/actions/runs/42205837346
+              - generic [ref=e184]:
+                - heading "All jobs" [level=4] [ref=e185]
+                - button "Filter by job status" [ref=e186] [cursor=pointer]
+              - listitem [aria-hidden] [ref=e189]
+              - listitem [ref=e190]:
+                - list [ref=e191]:
+                  - listitem [ref=e192]:
+                    - link "validate" [ref=e193] [cursor=pointer]:
+                      - /url: /ccfwwm/sub2api-private/actions/runs/42205837346/job/127852111796
+                  - listitem [ref=e196]:
+                    - link "test" [ref=e197] [cursor=pointer]:
+                      - /url: /ccfwwm/sub2api-private/actions/runs/42205837346/job/127852208671
+                      - generic:
+                        - generic:
+                          - img "Currently running"
+              - listitem [aria-hidden] [ref=e200]
+              - listitem [ref=e201]:
+                - heading "Run details" [level=3] [ref=e203]
+                - list "Run details" [ref=e204]:
+                  - listitem [ref=e205]:
+                    - link "Usage" [ref=e206] [cursor=pointer]:
+                      - /url: /ccfwwm/sub2api-private/actions/runs/42205837346/usage
+                  - listitem [ref=e209]:
+                    - link "Workflow file" [ref=e210] [cursor=pointer]:
+                      - /url: /ccfwwm/sub2api-private/actions/runs/42205837346/workflow
+                  - listitem [ref=e213]:
+                    - link "Lockfile" [ref=e214] [cursor=pointer]:
+                      - /url: /ccfwwm/sub2api-private/actions/runs/42205837346/lockfile
+          - region "Check run summary" [ref=e162]:
+            - generic [ref=e164]:
+              - generic [ref=e166]:
+                - link "test" [ref=e169] [cursor=pointer]:
+                  - /url: "#logs"
+                - generic [ref=e171]: Started 27m 42s ago
+              - generic [ref=e218]:
+                - generic [ref=e219]:
+                  - group:
+                    - generic "Set up job"
+                - generic [ref=e220]:
+                  - group:
+                    - generic "Initialize containers"
+                - generic [ref=e221]:
+                  - group:
+                    - generic "Run actions/checkout@v6"
+                - generic [ref=e222]:
+                  - group:
+                    - generic "Run actions/setup-go@v6"
+                - generic [ref=e223]:
+                  - group:
+                    - generic "Check reachable Go vulnerabilities before packaging"
+                - generic [ref=e224]:
+                  - group:
+                    - generic "Run pnpm/action-setup@v6"
+                - generic [ref=e225]:
+                  - group:
+                    - generic "Run actions/setup-node@v6"
+                - generic [ref=e226]:
+                  - group:
+                    - generic "Run pnpm --dir frontend install --frozen-lockfile"
+                - generic [ref=e227]:
+                  - group:
+                    - generic "Check production frontend dependencies before packaging"
+                - generic [ref=e228]:
+                  - group:
+                    - generic "Run make test-frontend"
+                - generic [ref=e229]:
+                  - group:
+                    - generic "Run make -C backend test-unit"
+                - generic [ref=e230]:
+                  - group:
+                    - generic "In progress Install media integration test dependencies":
+                      - generic:
+                        - img "In progress"
+                        - generic: Install media integration test dependencies
+                - generic [ref=e231]:
+                  - group:
+                    - generic "Run make -C backend test-integration"
+                - generic [ref=e232]:
+                  - group:
+                    - generic "Run python3 -m pip install -r docs/multimodal/requirements-spec.txt"
+                - generic [ref=e233]:
+                  - group:
+                    - generic "Run python3 docs/multimodal/verify_spec.py"
+                - generic [ref=e234]:
+                  - group:
+                    - generic "Run python3 docs/multimodal/test_public_clients.py"
+                - generic [ref=e235]:
+                  - group:
+                    - generic "Run python3 -m unittest discover -s deploy/private -p 'test_*.py' -v"
+                - generic [ref=e236]:
+                  - group:
+                    - generic "Run golangci/golangci-lint-action@v9"
+                - generic [ref=e237]:
+                  - group:
+                    - generic "Post Run actions/setup-node@v6"
+                - generic [ref=e238]:
+                  - group:
+                    - generic "Post Run pnpm/action-setup@v6"
+                - generic [ref=e239]:
+                  - group:
+                    - generic "Post Run actions/setup-go@v6"
+                - generic [ref=e240]:
+                  - group:
+                    - generic "Post Run actions/checkout@v6"
+                - generic [ref=e241]:
+                  - group:
+                    - generic "Stop containers"

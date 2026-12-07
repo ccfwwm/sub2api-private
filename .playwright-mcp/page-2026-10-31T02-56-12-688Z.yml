@@ -1,0 +1,745 @@
+- generic [active] [ref=f38e1]:
+  - link "Skip to content" [ref=f38e2] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=f38e3]:
+    - link "FoxRouter" [ref=f38e4] [cursor=pointer]:
+      - /url: /en/
+      - generic [ref=f38e6]: FoxRouter·Document
+    - button "Search docs" [ref=f38e7] [cursor=pointer]:
+      - generic [ref=f38e12]: /
+    - link "中文" [ref=f38e13] [cursor=pointer]:
+      - /url: /zh/models/language/vendor-12/qwen3.7-max/
+    - button "切换到深色模式" [ref=f38e18] [cursor=pointer]
+    - link "Console" [ref=f38e22] [cursor=pointer]:
+      - /url: https://foxrouter.org
+  - generic [ref=f38e25]:
+    - navigation "Search docs" [ref=f38e27]:
+      - group [ref=f38e28]:
+        - generic "Language Models" [ref=f38e29] [cursor=pointer]
+        - list [ref=f38e30]:
+          - group [ref=f38e31]:
+            - generic "阿里巴巴" [ref=f38e32] [cursor=pointer]
+            - list [ref=f38e35]:
+              - listitem [ref=f38e36]:
+                - link "qwen3.7-max" [ref=f38e37] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-12/qwen3.7-max/
+              - listitem [ref=f38e38]:
+                - link "qwen3.8-flash" [ref=f38e39] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-12/qwen3.8-flash/
+              - listitem [ref=f38e40]:
+                - link "qwen3.8-max" [ref=f38e41] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-12/qwen3.8-max/
+          - group [ref=f38e42]:
+            - generic "混元" [ref=f38e43] [cursor=pointer]
+            - list [ref=f38e46]:
+              - listitem [ref=f38e47]:
+                - link "hy3" [ref=f38e48] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-18/hy3/
+              - listitem [ref=f38e49]:
+                - link "hy4-preview" [ref=f38e50] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-18/hy4-preview/
+          - group [ref=f38e51]:
+            - generic "小米" [ref=f38e52] [cursor=pointer]
+            - list [ref=f38e55]:
+              - listitem [ref=f38e56]:
+                - link "mimo-v2.5" [ref=f38e57] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-17/mimo-v2.5/
+              - listitem [ref=f38e58]:
+                - link "mimo-v2.6-flash" [ref=f38e59] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-17/mimo-v2.6-flash/
+              - listitem [ref=f38e60]:
+                - link "mimo-v2.6-pro" [ref=f38e61] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-17/mimo-v2.6-pro/
+          - group [ref=f38e62]:
+            - generic "智谱" [ref=f38e63] [cursor=pointer]
+            - list [ref=f38e66]:
+              - listitem [ref=f38e67]:
+                - link "glm-5.1" [ref=f38e68] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-5/glm-5.1/
+              - listitem [ref=f38e69]:
+                - link "glm-5.2" [ref=f38e70] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-5/glm-5.2/
+              - listitem [ref=f38e71]:
+                - link "glm-5.3" [ref=f38e72] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-5/glm-5.3/
+              - listitem [ref=f38e73]:
+                - link "glm-5.3-flash" [ref=f38e74] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-5/glm-5.3-flash/
+              - listitem [ref=f38e75]:
+                - link "glm-5.3-flashx" [ref=f38e76] [cursor=pointer]:
+                  - /url: /en/models/language/vendor-5/glm-5.3-flashx/
+          - group [ref=f38e77]:
+            - generic "Anthropic" [ref=f38e78] [cursor=pointer]
+            - list [ref=f38e81]:
+              - listitem [ref=f38e82]:
+                - link "claude-fable-5" [ref=f38e83] [cursor=pointer]:
+                  - /url: /en/models/language/anthropic/claude-fable-5/
+              - listitem [ref=f38e84]:
+                - link "claude-fable-5-1" [ref=f38e85] [cursor=pointer]:
+                  - /url: /en/models/language/anthropic/claude-fable-5-1/
+              - listitem [ref=f38e86]:
+                - link "claude-fable-5.1" [ref=f38e87] [cursor=pointer]:
+                  - /url: /en/models/language/anthropic/claude-fable-5.1/
+              - listitem [ref=f38e88]:
+                - link "claude-opus-4-7" [ref=f38e89] [cursor=pointer]:
+                  - /url: /en/models/language/anthropic/claude-opus-4-7/
+              - listitem [ref=f38e90]:
+                - link "claude-opus-4-8" [ref=f38e91] [cursor=pointer]:
+                  - /url: /en/models/language/anthropic/claude-opus-4-8/
+              - listitem [ref=f38e92]:
+                - link "claude-opus-5" [ref=f38e93] [cursor=pointer]:
+                  - /url: /en/models/language/anthropic/claude-opus-5/
+              - listitem [ref=f38e94]:
+                - link "claude-opus-5-5" [ref=f38e95] [cursor=pointer]:
+                  - /url: /en/models/language/anthropic/claude-opus-5-5/
+              - listitem [ref=f38e96]:
+                - link "claude-sonnet-5" [ref=f38e97] [cursor=pointer]:
+                  - /url: /en/models/language/anthropic/claude-sonnet-5/
+              - listitem [ref=f38e98]:
+                - link "claude-sonnet-5-5" [ref=f38e99] [cursor=pointer]:
+                  - /url: /en/models/language/anthropic/claude-sonnet-5-5/
+          - group [ref=f38e100]:
+            - generic "DeepSeek" [ref=f38e101] [cursor=pointer]
+            - list [ref=f38e104]:
+              - listitem [ref=f38e105]:
+                - link "deepseek-v3.2" [ref=f38e106] [cursor=pointer]:
+                  - /url: /en/models/language/deepseek/deepseek-v3.2/
+              - listitem [ref=f38e107]:
+                - link "deepseek-v4-flash-0731" [ref=f38e108] [cursor=pointer]:
+                  - /url: /en/models/language/deepseek/deepseek-v4-flash-0731/
+              - listitem [ref=f38e109]:
+                - link "deepseek-v4-flash-vision-exp" [ref=f38e110] [cursor=pointer]:
+                  - /url: /en/models/language/deepseek/deepseek-v4-flash-vision-exp/
+              - listitem [ref=f38e111]:
+                - link "deepseek-v4-pro-0813" [ref=f38e112] [cursor=pointer]:
+                  - /url: /en/models/language/deepseek/deepseek-v4-pro-0813/
+              - listitem [ref=f38e113]:
+                - link "deepseek-v4.1-flash" [ref=f38e114] [cursor=pointer]:
+                  - /url: /en/models/language/deepseek/deepseek-v4.1-flash/
+              - listitem [ref=f38e115]:
+                - link "deepseek-v4.1-flash-1017" [ref=f38e116] [cursor=pointer]:
+                  - /url: /en/models/language/deepseek/deepseek-v4.1-flash-1017/
+          - group [ref=f38e117]:
+            - generic "Google" [ref=f38e118] [cursor=pointer]
+            - list [ref=f38e121]:
+              - listitem [ref=f38e122]:
+                - link "gemini-3.1-pro-preview" [ref=f38e123] [cursor=pointer]:
+                  - /url: /en/models/language/google/gemini-3.1-pro-preview/
+              - listitem [ref=f38e124]:
+                - link "gemini-3.6-flash" [ref=f38e125] [cursor=pointer]:
+                  - /url: /en/models/language/google/gemini-3.6-flash/
+              - listitem [ref=f38e126]:
+                - link "gemini-3.7-flash" [ref=f38e127] [cursor=pointer]:
+                  - /url: /en/models/language/google/gemini-3.7-flash/
+              - listitem [ref=f38e128]:
+                - link "gemini-3.8-flash" [ref=f38e129] [cursor=pointer]:
+                  - /url: /en/models/language/google/gemini-3.8-flash/
+              - listitem [ref=f38e130]:
+                - link "gemini-4-argon" [ref=f38e131] [cursor=pointer]:
+                  - /url: /en/models/language/google/gemini-4-argon/
+          - group [ref=f38e132]:
+            - generic "MiniMax" [ref=f38e133] [cursor=pointer]
+            - list [ref=f38e136]:
+              - listitem [ref=f38e137]:
+                - link "minimax-m3" [ref=f38e138] [cursor=pointer]:
+                  - /url: /en/models/language/minimax/minimax-m3/
+              - listitem [ref=f38e139]:
+                - link "minimax-m3.1-flash" [ref=f38e140] [cursor=pointer]:
+                  - /url: /en/models/language/minimax/minimax-m3.1-flash/
+          - group [ref=f38e141]:
+            - generic "Moonshot" [ref=f38e142] [cursor=pointer]
+            - list [ref=f38e145]:
+              - listitem [ref=f38e146]:
+                - link "kimi-k2.6" [ref=f38e147] [cursor=pointer]:
+                  - /url: /en/models/language/moonshot/kimi-k2.6/
+              - listitem [ref=f38e148]:
+                - link "kimi-k2.7-code" [ref=f38e149] [cursor=pointer]:
+                  - /url: /en/models/language/moonshot/kimi-k2.7-code/
+              - listitem [ref=f38e150]:
+                - link "kimi-k2.8" [ref=f38e151] [cursor=pointer]:
+                  - /url: /en/models/language/moonshot/kimi-k2.8/
+              - listitem [ref=f38e152]:
+                - link "kimi-k3" [ref=f38e153] [cursor=pointer]:
+                  - /url: /en/models/language/moonshot/kimi-k3/
+              - listitem [ref=f38e154]:
+                - link "kimi-k3.1-pro" [ref=f38e155] [cursor=pointer]:
+                  - /url: /en/models/language/moonshot/kimi-k3.1-pro/
+          - group [ref=f38e156]:
+            - generic "OpenAI" [ref=f38e157] [cursor=pointer]
+            - list [ref=f38e160]:
+              - listitem [ref=f38e161]:
+                - link "gpt-5.6-luna" [ref=f38e162] [cursor=pointer]:
+                  - /url: /en/models/language/openai/gpt-5.6-luna/
+              - listitem [ref=f38e163]:
+                - link "gpt-5.6-sol" [ref=f38e164] [cursor=pointer]:
+                  - /url: /en/models/language/openai/gpt-5.6-sol/
+              - listitem [ref=f38e165]:
+                - link "gpt-5.6-terra" [ref=f38e166] [cursor=pointer]:
+                  - /url: /en/models/language/openai/gpt-5.6-terra/
+              - listitem [ref=f38e167]:
+                - link "gpt-6-astra" [ref=f38e168] [cursor=pointer]:
+                  - /url: /en/models/language/openai/gpt-6-astra/
+              - listitem [ref=f38e169]:
+                - link "gpt-6-luna" [ref=f38e170] [cursor=pointer]:
+                  - /url: /en/models/language/openai/gpt-6-luna/
+              - listitem [ref=f38e171]:
+                - link "gpt-6-sol" [ref=f38e172] [cursor=pointer]:
+                  - /url: /en/models/language/openai/gpt-6-sol/
+              - listitem [ref=f38e173]:
+                - link "gpt-6.1-sol" [ref=f38e174] [cursor=pointer]:
+                  - /url: /en/models/language/openai/gpt-6.1-sol/
+              - listitem [ref=f38e175]:
+                - link "gpt-6.1-terra" [ref=f38e176] [cursor=pointer]:
+                  - /url: /en/models/language/openai/gpt-6.1-terra/
+          - group [ref=f38e177]:
+            - generic "xAI" [ref=f38e178] [cursor=pointer]
+            - list [ref=f38e181]:
+              - listitem [ref=f38e182]:
+                - link "grok-4.5" [ref=f38e183] [cursor=pointer]:
+                  - /url: /en/models/language/xai/grok-4.5/
+              - listitem [ref=f38e184]:
+                - link "grok-4.6" [ref=f38e185] [cursor=pointer]:
+                  - /url: /en/models/language/xai/grok-4.6/
+              - listitem [ref=f38e186]:
+                - link "grok-4.7" [ref=f38e187] [cursor=pointer]:
+                  - /url: /en/models/language/xai/grok-4.7/
+      - group [ref=f38e188]:
+        - generic "Image Models" [ref=f38e189] [cursor=pointer]
+        - list [ref=f38e190]:
+          - group [ref=f38e191]:
+            - generic "Google" [ref=f38e192] [cursor=pointer]
+            - list [ref=f38e195]:
+              - listitem [ref=f38e196]:
+                - link "gemini-3-pro-image" [ref=f38e197] [cursor=pointer]:
+                  - /url: /en/models/image/google/gemini-3-pro-image/
+              - listitem [ref=f38e198]:
+                - link "gemini-3.1-flash-image" [ref=f38e199] [cursor=pointer]:
+                  - /url: /en/models/image/google/gemini-3.1-flash-image/
+              - listitem [ref=f38e200]:
+                - link "gemini-nano-banana-2.1" [ref=f38e201] [cursor=pointer]:
+                  - /url: /en/models/image/google/gemini-nano-banana-2.1/
+          - group [ref=f38e202]:
+            - generic "OpenAI" [ref=f38e203] [cursor=pointer]
+            - list [ref=f38e206]:
+              - listitem [ref=f38e207]:
+                - link "gpt-image-2.5-flare" [ref=f38e208] [cursor=pointer]:
+                  - /url: /en/models/image/openai/gpt-image-2.5-flare/
+              - listitem [ref=f38e209]:
+                - link "gpt-image-2.5-sunburst" [ref=f38e210] [cursor=pointer]:
+                  - /url: /en/models/image/openai/gpt-image-2.5-sunburst/
+      - group [ref=f38e211]:
+        - generic "Video Models" [ref=f38e212] [cursor=pointer]
+        - list [ref=f38e213]:
+          - group [ref=f38e214]:
+            - generic "Google" [ref=f38e215] [cursor=pointer]
+            - list [ref=f38e218]:
+              - listitem [ref=f38e219]:
+                - link "gemini-omni-flash" [ref=f38e220] [cursor=pointer]:
+                  - /url: /en/models/video/google/gemini-omni-flash/
+    - main [ref=f38e221]:
+      - article [ref=f38e222]:
+        - generic [ref=f38e223]:
+          - navigation "breadcrumb" [ref=f38e224]:
+            - link "Docs" [ref=f38e225] [cursor=pointer]:
+              - /url: /en/models/language/vendor-12/qwen3.7-max/
+            - generic [aria-hidden] [ref=f38e226]: /
+            - generic [ref=f38e227]: Language Models / 阿里巴巴
+            - generic [aria-hidden] [ref=f38e228]: /
+            - generic [ref=f38e229]: qwen3.7-max
+          - heading "qwen3.7-max" [level=1] [ref=f38e230]
+          - paragraph [ref=f38e231]: 阿里巴巴 qwen3.7-max
+        - generic [ref=f38e232]:
+          - generic [ref=f38e233]:
+            - generic [ref=f38e234]:
+              - generic [ref=f38e235]:
+                - term [ref=f38e236]: Model ID
+                - definition [ref=f38e237]:
+                  - code [ref=f38e238]: qwen3.7-max
+              - generic [ref=f38e239]:
+                - term [ref=f38e240]: Vendor
+                - definition [ref=f38e241]: 阿里巴巴
+              - generic [ref=f38e242]:
+                - term [ref=f38e243]: Category
+                - definition [ref=f38e244]: Language Models
+            - paragraph [ref=f38e245]:
+              - text: Use
+              - strong [ref=f38e246]: qwen3.7-max
+              - text: with the compatible FoxRouter API below. Prices and groups are synced from foxrouter.org/pricing when the documentation is built; account groups and availability are shown in the console.
+            - heading [level=2] [ref=f38e247]:
+              - link "链接到本节" [ref=f38e248] [cursor=pointer]:
+                - /url: "#pricing"
+                - text: "#"
+              - text: Pricing
+            - generic [ref=f38e249]:
+              - paragraph [ref=f38e250]: List price
+              - generic [ref=f38e251]:
+                - generic [ref=f38e252]:
+                  - term [ref=f38e253]: Input
+                  - definition [ref=f38e254]: ¥12 / 1M tokens
+                - generic [ref=f38e255]:
+                  - term [ref=f38e256]: Output
+                  - definition [ref=f38e257]: ¥36 / 1M tokens
+                - generic [ref=f38e258]:
+                  - term [ref=f38e259]: Cache read
+                  - definition [ref=f38e260]: ¥1.2 / 1M tokens
+            - generic [ref=f38e261]:
+              - paragraph [ref=f38e262]:
+                - text: Price by group
+                - generic [ref=f38e263]: "Unit: ¥ / 1M tokens, list price × group multiplier"
+              - table [ref=f38e264]:
+                - rowgroup [ref=f38e265]:
+                  - row [ref=f38e266]:
+                    - columnheader "Group" [ref=f38e267]
+                    - columnheader "Input" [ref=f38e268]
+                    - columnheader "Output" [ref=f38e269]
+                    - columnheader "Cache read" [ref=f38e270]
+                - rowgroup [ref=f38e271]:
+                  - row [ref=f38e272]:
+                    - cell "default分组 ×1 默认分组" [ref=f38e273]:
+                      - generic [ref=f38e274]: default分组
+                      - generic [ref=f38e275]: ×1
+                      - generic [ref=f38e276]: 默认分组
+                    - cell "¥12" [ref=f38e277]
+                    - cell "¥36" [ref=f38e278]
+                    - cell "¥1.2" [ref=f38e279]
+                  - row [ref=f38e280]:
+                    - cell "国模svip分组（0.06x） ×0.1 国内模型就选这个分组（deepseek、glm等），比较稳定" [ref=f38e281]:
+                      - generic [ref=f38e282]: 国模svip分组（0.06x）
+                      - generic [ref=f38e283]: ×0.1
+                      - generic [ref=f38e284]: 国内模型就选这个分组（deepseek、glm等），比较稳定
+                    - cell "¥1.2" [ref=f38e285]
+                    - cell "¥3.6" [ref=f38e286]
+                    - cell "¥0.12" [ref=f38e287]
+            - paragraph [ref=f38e288]: Prices and groups synced at 2026-10-30.
+            - heading [level=2] [ref=f38e289]:
+              - link "链接到本节" [ref=f38e290] [cursor=pointer]:
+                - /url: "#chat-completions"
+                - text: "#"
+              - text: Chat Completions
+            - generic [ref=f38e291]:
+              - generic [ref=f38e292]: POST
+              - code [ref=f38e293]: https://foxrouter.org/v1/chat/completions
+            - paragraph [ref=f38e294]: Creates model responses based on chat history. Supports streaming and non-streaming responses.
+            - paragraph [ref=f38e295]: Compatible with OpenAI Chat Completions API.
+            - heading [level=2] [ref=f38e296]:
+              - link "链接到本节" [ref=f38e297] [cursor=pointer]:
+                - /url: "#authorization"
+                - text: "#"
+              - text: Authorization
+            - table [ref=f38e299]:
+              - rowgroup [ref=f38e300]:
+                - row [ref=f38e301]:
+                  - columnheader "Name" [ref=f38e302]
+                  - columnheader "Type" [ref=f38e303]
+                  - columnheader "Required" [ref=f38e304]
+                  - columnheader "Description" [ref=f38e305]
+              - rowgroup [ref=f38e306]:
+                - row [ref=f38e307]:
+                  - cell [ref=f38e308]:
+                    - code [ref=f38e309]: Authorization
+                  - cell [ref=f38e310]:
+                    - code [ref=f38e311]: Bearer <token>
+                  - cell "Yes" [ref=f38e312]
+                  - 'cell "使用 Bearer Token 认证。 格式: Authorization: Bearer sk-xxxxxx In: header" [ref=f38e313]'
+            - heading [level=3] [ref=f38e314]:
+              - link "链接到本节" [ref=f38e315] [cursor=pointer]:
+                - /url: "#example-request"
+                - text: "#"
+              - text: Example request
+            - generic [ref=f38e316]:
+              - generic [ref=f38e317]:
+                - tablist "Code samples" [ref=f38e322]:
+                  - tab "cURL" [selected] [ref=f38e323] [cursor=pointer]
+                  - tab "Python" [ref=f38e324] [cursor=pointer]
+                  - tab "Node.js" [ref=f38e325] [cursor=pointer]
+                  - tab "Java" [ref=f38e326] [cursor=pointer]
+                - button "Copy" [ref=f38e327] [cursor=pointer]
+              - tabpanel "cURL" [ref=f38e329]:
+                - generic [aria-hidden] [ref=f38e330]:
+                  - generic [ref=f38e331]: "1"
+                  - generic [ref=f38e332]: "2"
+                  - generic [ref=f38e333]: "3"
+                  - generic [ref=f38e334]: "4"
+                  - generic [ref=f38e335]: "5"
+                  - generic [ref=f38e336]: "6"
+                  - generic [ref=f38e337]: "7"
+                  - generic [ref=f38e338]: "8"
+                  - generic [ref=f38e339]: "9"
+                  - generic [ref=f38e340]: "10"
+                  - generic [ref=f38e341]: "11"
+                  - generic [ref=f38e342]: "12"
+                - code [ref=f38e344]:
+                  - text: curl -X POST "https://foxrouter.org/v1/chat/completions" \ -H
+                  - generic [ref=f38e345]: "\"Authorization: Bearer $FOXROUTER_API_KEY\""
+                  - text: "\\ -H \"Content-Type: application/json\" \\ -d '{ \"model\": \"qwen3.7-max\", \"messages\": [ { \"role\": \"system\", \"content\": \"string\" } ] }'"
+            - heading [level=2] [ref=f38e346]:
+              - link "链接到本节" [ref=f38e347] [cursor=pointer]:
+                - /url: "#request-body"
+                - text: "#"
+              - text: Request Body
+            - paragraph [ref=f38e348]:
+              - code [ref=f38e349]: application/json
+            - table [ref=f38e351]:
+              - rowgroup [ref=f38e352]:
+                - row [ref=f38e353]:
+                  - columnheader "Name" [ref=f38e354]
+                  - columnheader "Type" [ref=f38e355]
+                  - columnheader "Required" [ref=f38e356]
+                  - columnheader "Description" [ref=f38e357]
+              - rowgroup [ref=f38e358]:
+                - row [ref=f38e359]:
+                  - cell [ref=f38e360]:
+                    - code [ref=f38e361]: model
+                  - cell [ref=f38e362]:
+                    - code [ref=f38e363]: string
+                  - cell "Yes" [ref=f38e364]
+                  - cell "模型 ID" [ref=f38e365]
+                - row [ref=f38e366]:
+                  - cell [ref=f38e367]:
+                    - code [ref=f38e368]: messages
+                  - cell [ref=f38e369]:
+                    - code [ref=f38e370]: array<object>
+                  - cell "Yes" [ref=f38e371]
+                  - cell "对话消息列表" [ref=f38e372]
+                - row [ref=f38e373]:
+                  - cell [ref=f38e374]:
+                    - code [ref=f38e375]: temperature
+                  - cell [ref=f38e376]:
+                    - code [ref=f38e377]: number
+                  - cell "No" [ref=f38e378]
+                  - cell [ref=f38e379]:
+                    - text: "采样温度 · Default:"
+                    - code [ref=f38e380]: "1"
+                    - text: "· Range:"
+                    - code [ref=f38e381]: 0 <= value <= 2
+                - row [ref=f38e382]:
+                  - cell [ref=f38e383]:
+                    - code [ref=f38e384]: top_p
+                  - cell [ref=f38e385]:
+                    - code [ref=f38e386]: number
+                  - cell "No" [ref=f38e387]
+                  - cell [ref=f38e388]:
+                    - text: "核采样参数 · Default:"
+                    - code [ref=f38e389]: "1"
+                    - text: "· Range:"
+                    - code [ref=f38e390]: 0 <= value <= 1
+                - row [ref=f38e391]:
+                  - cell [ref=f38e392]:
+                    - code [ref=f38e393]: "n"
+                  - cell [ref=f38e394]:
+                    - code [ref=f38e395]: integer
+                  - cell "No" [ref=f38e396]
+                  - cell [ref=f38e397]:
+                    - text: "生成数量 · Default:"
+                    - code [ref=f38e398]: "1"
+                    - text: "· Range:"
+                    - code [ref=f38e399]: 1 <= value
+                - row [ref=f38e400]:
+                  - cell [ref=f38e401]:
+                    - code [ref=f38e402]: stream
+                  - cell [ref=f38e403]:
+                    - code [ref=f38e404]: boolean
+                  - cell "No" [ref=f38e405]
+                  - cell [ref=f38e406]:
+                    - text: "是否流式响应 · Default:"
+                    - code [ref=f38e407]: "false"
+                - row [ref=f38e408]:
+                  - cell [ref=f38e409]:
+                    - code [ref=f38e410]: stream_options
+                  - cell [ref=f38e411]:
+                    - code [ref=f38e412]: object
+                  - cell "No" [ref=f38e413]
+                  - cell [ref=f38e414]
+                - row [ref=f38e415]:
+                  - cell [ref=f38e416]:
+                    - code [ref=f38e417]: stop
+                  - cell [ref=f38e418]:
+                    - code [ref=f38e419]: string|array<string>
+                  - cell "No" [ref=f38e420]
+                  - cell "停止序列" [ref=f38e421]
+                - row [ref=f38e422]:
+                  - cell [ref=f38e423]:
+                    - code [ref=f38e424]: max_tokens
+                  - cell [ref=f38e425]:
+                    - code [ref=f38e426]: integer
+                  - cell "No" [ref=f38e427]
+                  - cell "最大生成 Token 数" [ref=f38e428]
+                - row [ref=f38e429]:
+                  - cell [ref=f38e430]:
+                    - code [ref=f38e431]: max_completion_tokens
+                  - cell [ref=f38e432]:
+                    - code [ref=f38e433]: integer
+                  - cell "No" [ref=f38e434]
+                  - cell "最大补全 Token 数" [ref=f38e435]
+                - row [ref=f38e436]:
+                  - cell [ref=f38e437]:
+                    - code [ref=f38e438]: presence_penalty
+                  - cell [ref=f38e439]:
+                    - code [ref=f38e440]: number
+                  - cell "No" [ref=f38e441]
+                  - cell [ref=f38e442]:
+                    - text: "Default:"
+                    - code [ref=f38e443]: "0"
+                    - text: "· Range:"
+                    - code [ref=f38e444]: "-2 <= value <= 2"
+                - row [ref=f38e445]:
+                  - cell [ref=f38e446]:
+                    - code [ref=f38e447]: frequency_penalty
+                  - cell [ref=f38e448]:
+                    - code [ref=f38e449]: number
+                  - cell "No" [ref=f38e450]
+                  - cell [ref=f38e451]:
+                    - text: "Default:"
+                    - code [ref=f38e452]: "0"
+                    - text: "· Range:"
+                    - code [ref=f38e453]: "-2 <= value <= 2"
+                - row [ref=f38e454]:
+                  - cell [ref=f38e455]:
+                    - code [ref=f38e456]: logit_bias
+                  - cell [ref=f38e457]:
+                    - code [ref=f38e458]: object
+                  - cell "No" [ref=f38e459]
+                  - cell [ref=f38e460]
+                - row [ref=f38e461]:
+                  - cell [ref=f38e462]:
+                    - code [ref=f38e463]: user
+                  - cell [ref=f38e464]:
+                    - code [ref=f38e465]: string
+                  - cell "No" [ref=f38e466]
+                  - cell [ref=f38e467]
+                - row [ref=f38e468]:
+                  - cell [ref=f38e469]:
+                    - code [ref=f38e470]: tools
+                  - cell [ref=f38e471]:
+                    - code [ref=f38e472]: array<object>
+                  - cell "No" [ref=f38e473]
+                  - cell [ref=f38e474]
+                - row [ref=f38e475]:
+                  - cell [ref=f38e476]:
+                    - code [ref=f38e477]: tool_choice
+                  - cell [ref=f38e478]:
+                    - code [ref=f38e479]: string|object
+                  - cell "No" [ref=f38e480]
+                  - cell [ref=f38e481]
+                - row [ref=f38e482]:
+                  - cell [ref=f38e483]:
+                    - code [ref=f38e484]: response_format
+                  - cell [ref=f38e485]:
+                    - code [ref=f38e486]: object
+                  - cell "No" [ref=f38e487]
+                  - cell [ref=f38e488]
+                - row [ref=f38e489]:
+                  - cell [ref=f38e490]:
+                    - code [ref=f38e491]: seed
+                  - cell [ref=f38e492]:
+                    - code [ref=f38e493]: integer
+                  - cell "No" [ref=f38e494]
+                  - cell [ref=f38e495]
+                - row [ref=f38e496]:
+                  - cell [ref=f38e497]:
+                    - code [ref=f38e498]: reasoning_effort
+                  - cell [ref=f38e499]:
+                    - code [ref=f38e500]: string
+                  - cell "No" [ref=f38e501]
+                  - cell [ref=f38e502]:
+                    - text: "推理强度 (用于支持推理的模型) · Allowed:"
+                    - code [ref=f38e503]: "\"low\" | \"medium\" | \"high\""
+                - row [ref=f38e504]:
+                  - cell [ref=f38e505]:
+                    - code [ref=f38e506]: modalities
+                  - cell [ref=f38e507]:
+                    - code [ref=f38e508]: array<string>
+                  - cell "No" [ref=f38e509]
+                  - cell [ref=f38e510]
+                - row [ref=f38e511]:
+                  - cell [ref=f38e512]:
+                    - code [ref=f38e513]: audio
+                  - cell [ref=f38e514]:
+                    - code [ref=f38e515]: object
+                  - cell "No" [ref=f38e516]
+                  - cell [ref=f38e517]
+            - heading [level=2] [ref=f38e518]:
+              - link "链接到本节" [ref=f38e519] [cursor=pointer]:
+                - /url: "#response-body"
+                - text: "#"
+              - text: Response Body
+            - heading [level=3] [ref=f38e520]:
+              - link "链接到本节" [ref=f38e521] [cursor=pointer]:
+                - /url: "#200-ok-applicationjson"
+                - text: "#"
+              - text: 200 OK ·
+              - code [ref=f38e522]: application/json
+            - generic [ref=f38e523]:
+              - generic [ref=f38e524]:
+                - tablist "Code samples" [ref=f38e529]:
+                  - tab "JSON" [selected] [ref=f38e530] [cursor=pointer]
+                - button "Copy" [ref=f38e531] [cursor=pointer]
+              - tabpanel "JSON" [ref=f38e533]:
+                - generic [aria-hidden] [ref=f38e534]:
+                  - generic [ref=f38e535]: "1"
+                  - generic [ref=f38e536]: "2"
+                  - generic [ref=f38e537]: "3"
+                  - generic [ref=f38e538]: "4"
+                  - generic [ref=f38e539]: "5"
+                  - generic [ref=f38e540]: "6"
+                  - generic [ref=f38e541]: "7"
+                  - generic [ref=f38e542]: "8"
+                  - generic [ref=f38e543]: "9"
+                  - generic [ref=f38e544]: "10"
+                  - generic [ref=f38e545]: "11"
+                  - generic [ref=f38e546]: "12"
+                  - generic [ref=f38e547]: "13"
+                  - generic [ref=f38e548]: "14"
+                  - generic [ref=f38e549]: "15"
+                  - generic [ref=f38e550]: "16"
+                  - generic [ref=f38e551]: "17"
+                  - generic [ref=f38e552]: "18"
+                  - generic [ref=f38e553]: "19"
+                  - generic [ref=f38e554]: "20"
+                  - generic [ref=f38e555]: "21"
+                  - generic [ref=f38e556]: "22"
+                  - generic [ref=f38e557]: "23"
+                  - generic [ref=f38e558]: "24"
+                  - generic [ref=f38e559]: "25"
+                  - generic [ref=f38e560]: "26"
+                  - generic [ref=f38e561]: "27"
+                  - generic [ref=f38e562]: "28"
+                  - generic [ref=f38e563]: "29"
+                  - generic [ref=f38e564]: "30"
+                  - generic [ref=f38e565]: "31"
+                  - generic [ref=f38e566]: "32"
+                  - generic [ref=f38e567]: "33"
+                  - generic [ref=f38e568]: "34"
+                  - generic [ref=f38e569]: "35"
+                  - generic [ref=f38e570]: "36"
+                  - generic [ref=f38e571]: "37"
+                  - generic [ref=f38e572]: "38"
+                  - generic [ref=f38e573]: "39"
+                  - generic [ref=f38e574]: "40"
+                  - generic [ref=f38e575]: "41"
+                  - generic [ref=f38e576]: "42"
+                  - generic [ref=f38e577]: "43"
+                  - generic [ref=f38e578]: "44"
+                  - generic [ref=f38e579]: "45"
+                  - generic [ref=f38e580]: "46"
+                - code [ref=f38e582]: "{ \"id\": \"string\", \"object\": \"chat.completion\", \"created\": 0, \"model\": \"qwen3.7-max\", \"choices\": [ { \"index\": 0, \"message\": { \"role\": \"system\", \"content\": \"string\", \"name\": \"string\", \"tool_calls\": [ { \"id\": \"string\", \"type\": \"function\", \"function\": { \"name\": \"string\", \"arguments\": \"string\" } } ], \"tool_call_id\": \"string\", \"reasoning_content\": \"string\" }, \"finish_reason\": \"stop\" } ], \"usage\": { \"prompt_tokens\": 0, \"completion_tokens\": 0, \"total_tokens\": 0, \"prompt_tokens_details\": { \"cached_tokens\": 0, \"text_tokens\": 0, \"audio_tokens\": 0, \"image_tokens\": 0 }, \"completion_tokens_details\": { \"text_tokens\": 0, \"audio_tokens\": 0, \"reasoning_tokens\": 0 } }, \"system_fingerprint\": \"string\" }"
+            - heading [level=3] [ref=f38e583]:
+              - link "链接到本节" [ref=f38e584] [cursor=pointer]:
+                - /url: "#400-bad-request-applicationjson"
+                - text: "#"
+              - text: 400 Bad Request ·
+              - code [ref=f38e585]: application/json
+            - generic [ref=f38e586]:
+              - generic [ref=f38e587]:
+                - tablist "Code samples" [ref=f38e592]:
+                  - tab "JSON" [selected] [ref=f38e593] [cursor=pointer]
+                - button "Copy" [ref=f38e594] [cursor=pointer]
+              - tabpanel "JSON" [ref=f38e596]:
+                - generic [aria-hidden] [ref=f38e597]:
+                  - generic [ref=f38e598]: "1"
+                  - generic [ref=f38e599]: "2"
+                  - generic [ref=f38e600]: "3"
+                  - generic [ref=f38e601]: "4"
+                  - generic [ref=f38e602]: "5"
+                  - generic [ref=f38e603]: "6"
+                  - generic [ref=f38e604]: "7"
+                  - generic [ref=f38e605]: "8"
+                - code [ref=f38e607]: "{ \"error\": { \"message\": \"string\", \"type\": \"string\", \"param\": \"string\", \"code\": \"string\" } }"
+            - heading [level=3] [ref=f38e608]:
+              - link "链接到本节" [ref=f38e609] [cursor=pointer]:
+                - /url: "#429-too-many-requests-applicationjson"
+                - text: "#"
+              - text: 429 Too Many Requests ·
+              - code [ref=f38e610]: application/json
+            - generic [ref=f38e611]:
+              - generic [ref=f38e612]:
+                - tablist "Code samples" [ref=f38e617]:
+                  - tab "JSON" [selected] [ref=f38e618] [cursor=pointer]
+                - button "Copy" [ref=f38e619] [cursor=pointer]
+              - tabpanel "JSON" [ref=f38e621]:
+                - generic [aria-hidden] [ref=f38e622]:
+                  - generic [ref=f38e623]: "1"
+                  - generic [ref=f38e624]: "2"
+                  - generic [ref=f38e625]: "3"
+                  - generic [ref=f38e626]: "4"
+                  - generic [ref=f38e627]: "5"
+                  - generic [ref=f38e628]: "6"
+                  - generic [ref=f38e629]: "7"
+                  - generic [ref=f38e630]: "8"
+                - code [ref=f38e632]: "{ \"error\": { \"message\": \"string\", \"type\": \"string\", \"param\": \"string\", \"code\": \"string\" } }"
+            - heading [level=2] [ref=f38e633]:
+              - link "链接到本节" [ref=f38e634] [cursor=pointer]:
+                - /url: "#try-it-online"
+                - text: "#"
+              - text: Try it online
+            - generic [ref=f38e636]:
+              - generic [ref=f38e637]:
+                - generic [ref=f38e642]: POST
+                - code [ref=f38e643]: /v1/chat/completions
+                - tablist "Request language" [ref=f38e644]:
+                  - tab "cURL" [selected] [ref=f38e645] [cursor=pointer]
+                  - tab "Python" [ref=f38e646] [cursor=pointer]
+                  - tab "Node.js" [ref=f38e647] [cursor=pointer]
+                  - tab "Java" [ref=f38e648] [cursor=pointer]
+                - button "Copy" [ref=f38e649] [cursor=pointer]
+              - generic [ref=f38e650]:
+                - generic [aria-hidden]:
+                  - code:
+                    - text: curl -X POST "https://foxrouter.org/v1/chat/completions" \ -H
+                    - generic: "\"Authorization: Bearer $FOXROUTER_API_KEY\""
+                    - text: "\\ -H \"Content-Type: application/json\" \\ -d '{ \"model\": \"qwen3.7-max\", \"messages\": [ { \"role\": \"user\", \"content\": \"Hello! Introduce yourself in one sentence.\" } ], \"max_tokens\": 256 }'"
+                - textbox "Request code" [ref=f38e651]: "curl -X POST \"https://foxrouter.org/v1/chat/completions\" \\ -H \"Authorization: Bearer $FOXROUTER_API_KEY\" \\ -H \"Content-Type: application/json\" \\ -d '{ \"model\": \"qwen3.7-max\", \"messages\": [ { \"role\": \"user\", \"content\": \"Hello! Introduce yourself in one sentence.\" } ], \"max_tokens\": 256 }'"
+              - generic [ref=f38e652]:
+                - generic [ref=f38e653]:
+                  - generic [ref=f38e654]: API Key
+                  - textbox "API Key" [ref=f38e655]:
+                    - /placeholder: sk-...
+                - generic [ref=f38e656]:
+                  - button "Send request" [ref=f38e657] [cursor=pointer]
+                  - button "Reset" [ref=f38e658] [cursor=pointer]
+                - generic [ref=f38e659]:
+                  - text: Your browser calls FoxRouter directly. Your key is used only for this request and is never saved.
+                  - link "Connectivity check" [ref=f38e660] [cursor=pointer]:
+                    - /url: https://foxrouter.org/v1/models
+          - navigation "Previous/Next" [ref=f38e661]:
+            - link "Next qwen3.8-flash" [ref=f38e662] [cursor=pointer]:
+              - /url: /en/models/language/vendor-12/qwen3.8-flash/
+              - generic [ref=f38e663]: Next
+              - generic [ref=f38e666]: qwen3.8-flash
+          - generic [ref=f38e667]:
+            - paragraph [ref=f38e668]: FoxRouter API Reference
+            - paragraph [ref=f38e669]: Compatible with the OpenAI, Anthropic and Gemini API formats. Use only for lawfully authorized API gateway, internal management and private deployment scenarios.
+        - complementary "On this page" [ref=f38e670]:
+          - paragraph [ref=f38e671]: On this page
+          - list [ref=f38e674]:
+            - listitem [ref=f38e675]:
+              - link "Pricing" [ref=f38e676] [cursor=pointer]:
+                - /url: "#pricing"
+            - listitem [ref=f38e677]:
+              - link "Chat Completions" [ref=f38e678] [cursor=pointer]:
+                - /url: "#chat-completions"
+            - listitem [ref=f38e679]:
+              - link "Authorization" [ref=f38e680] [cursor=pointer]:
+                - /url: "#authorization"
+            - listitem [ref=f38e681]:
+              - link "Example request" [ref=f38e682] [cursor=pointer]:
+                - /url: "#example-request"
+            - listitem [ref=f38e683]:
+              - link "Request Body" [ref=f38e684] [cursor=pointer]:
+                - /url: "#request-body"
+            - listitem [ref=f38e685]:
+              - link "Response Body" [ref=f38e686] [cursor=pointer]:
+                - /url: "#response-body"
+            - listitem [ref=f38e687]:
+              - link "200 OK · application/json" [ref=f38e688] [cursor=pointer]:
+                - /url: "#200-ok-applicationjson"
+            - listitem [ref=f38e689]:
+              - link "400 Bad Request · application/json" [ref=f38e690] [cursor=pointer]:
+                - /url: "#400-bad-request-applicationjson"
+            - listitem [ref=f38e691]:
+              - link "429 Too Many Requests · application/json" [ref=f38e692] [cursor=pointer]:
+                - /url: "#429-too-many-requests-applicationjson"
+            - listitem [ref=f38e693]:
+              - link "Try it online" [ref=f38e694] [cursor=pointer]:
+                - /url: "#try-it-online"
+  - button "Back to top"

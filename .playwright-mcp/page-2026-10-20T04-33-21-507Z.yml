@@ -1,0 +1,141 @@
+- generic [ref=f1e2]:
+  - complementary [ref=f1e3]:
+    - link "坤肉AI" [ref=f1e5] [cursor=pointer]:
+      - /url: "#gpt-doc"
+    - navigation "功能导航" [ref=f1e7]:
+      - link "OpenAI协议生图" [ref=f1e8] [cursor=pointer]:
+        - /url: "#gpt-image"
+      - link "Gemini协议生图" [ref=f1e9] [cursor=pointer]:
+        - /url: "#gemini-image"
+      - link "视频生成" [ref=f1e10] [cursor=pointer]:
+        - /url: "#video"
+      - link "音乐生成" [ref=f1e11] [cursor=pointer]:
+        - /url: "#audio"
+      - link "Grok 视频" [ref=f1e12] [cursor=pointer]:
+        - /url: "#grok-video"
+  - main [ref=f1e13]:
+    - generic [ref=f1e14]:
+      - generic [ref=f1e15]:
+        - heading "OpenAI协议生图" [level=2] [ref=f1e16]
+        - generic [ref=f1e17]:
+          - generic [ref=f1e18]:
+            - generic [ref=f1e19]:
+              - textbox "密钥" [ref=f1e20]:
+                - /placeholder: 输入密钥（API Key）
+              - button "显示" [ref=f1e21] [cursor=pointer]
+              - button "拉取模型" [disabled] [ref=f1e22]
+            - paragraph [ref=f1e23]: 请先填写密钥，加载可用模型后即可在线调试。
+          - button "复制为 Markdown" [ref=f1e24] [cursor=pointer]
+      - navigation "OpenAI协议生图" [ref=f1e25]:
+        - link "接口文档" [ref=f1e26] [cursor=pointer]:
+          - /url: "#gpt-doc"
+        - link "输入示例" [ref=f1e27] [cursor=pointer]:
+          - /url: "#gpt-input"
+        - link "输出示例" [ref=f1e28] [cursor=pointer]:
+          - /url: "#gpt-output"
+        - link "在线调试" [ref=f1e29] [cursor=pointer]:
+          - /url: "#gpt-playground"
+      - generic [ref=f1e30]:
+        - paragraph [ref=f1e31]: 使用文字生成图片，或添加一张、多张参考图进行编辑。示例模型为 gpt-image-2。
+        - heading "文生图" [level=4] [ref=f1e32]
+        - generic [ref=f1e34]:
+          - generic [ref=f1e35]: POST
+          - code [ref=f1e36]: https://img.yunfei.best/v1/images/generations
+        - heading "参考图编辑" [level=4] [ref=f1e37]
+        - generic [ref=f1e39]:
+          - generic [ref=f1e40]: POST
+          - code [ref=f1e41]: https://img.yunfei.best/v1/images/edits
+        - heading "请求头" [level=4] [ref=f1e42]
+        - generic [ref=f1e43]:
+          - generic [ref=f1e44]:
+            - generic [ref=f1e45]: JSON
+            - button "复制" [ref=f1e46] [cursor=pointer]
+          - generic [ref=f1e47]: "Authorization: Bearer <API_KEY> Content-Type: application/json"
+        - heading "请求参数" [level=4] [ref=f1e48]
+        - table [ref=f1e50]:
+          - rowgroup [ref=f1e51]:
+            - row [ref=f1e52]:
+              - columnheader "参数" [ref=f1e53]
+              - columnheader "必填" [ref=f1e54]
+              - columnheader "说明" [ref=f1e55]
+          - rowgroup [ref=f1e56]:
+            - row [ref=f1e57]:
+              - cell "model" [ref=f1e58]
+              - cell "是" [ref=f1e59]
+              - cell "string，填写 Key 可用的生图模型名称，例如 gpt-image-2" [ref=f1e60]
+            - row [ref=f1e61]:
+              - cell "prompt" [ref=f1e62]
+              - cell "是" [ref=f1e63]
+              - cell "string，图片描述或编辑要求；多图可用“第一张 / 第二张”指代" [ref=f1e64]
+            - row [ref=f1e65]:
+              - cell "size" [ref=f1e66]
+              - cell "否" [ref=f1e67]
+              - cell "string，宽×高像素，例如 1024x1536；支持的尺寸以所选模型为准，省略时由模型决定" [ref=f1e68]
+            - row [ref=f1e69]:
+              - cell "quality" [ref=f1e70]
+              - cell "否" [ref=f1e71]
+              - cell "string，画质，例如 medium 或 high；支持的画质以所选模型为准" [ref=f1e72]
+            - row [ref=f1e73]:
+              - cell "background" [ref=f1e74]
+              - cell "否" [ref=f1e75]
+              - cell "string，transparent 透明背景、opaque 不透明背景、auto 自动；透明背景需所选模型支持" [ref=f1e76]
+            - row [ref=f1e77]:
+              - cell "output_format" [ref=f1e78]
+              - cell "否" [ref=f1e79]
+              - cell "string，图片文件格式；透明背景使用 png 或 webp，在线调试开启透明背景时固定传 png" [ref=f1e80]
+            - row [ref=f1e81]:
+              - cell "n" [ref=f1e82]
+              - cell "是" [ref=f1e83]
+              - cell "integer，固定为 1" [ref=f1e84]
+            - row [ref=f1e85]:
+              - cell "response_format" [ref=f1e86]
+              - cell "否" [ref=f1e87]
+              - cell "string，url（默认）或 b64_json" [ref=f1e88]
+            - row [ref=f1e89]:
+              - cell "images" [ref=f1e90]
+              - cell "编辑时必填" [ref=f1e91]
+              - cell "string[]，JSON 请求的参考图片，支持 Base64 data URL 或 HTTP(S) 图片链接" [ref=f1e92]
+            - row [ref=f1e93]:
+              - cell "image / image[]" [ref=f1e94]
+              - cell "编辑时必填" [ref=f1e95]
+              - cell "使用 multipart/form-data 上传 PNG / JPEG / WebP 文件时填写，可重复传入；与 JSON 的 images 选择一种方式" [ref=f1e96]
+        - heading "响应字段" [level=4] [ref=f1e97]
+        - table [ref=f1e99]:
+          - rowgroup [ref=f1e100]:
+            - row [ref=f1e101]:
+              - columnheader "字段" [ref=f1e102]
+              - columnheader "类型" [ref=f1e103]
+              - columnheader "说明" [ref=f1e104]
+          - rowgroup [ref=f1e105]:
+            - row [ref=f1e106]:
+              - cell "created" [ref=f1e107]
+              - cell "integer" [ref=f1e108]
+              - cell "创建时间，Unix 时间戳，单位秒" [ref=f1e109]
+            - row [ref=f1e110]:
+              - cell "data" [ref=f1e111]
+              - cell "array" [ref=f1e112]
+              - cell "生成的图片列表" [ref=f1e113]
+            - row [ref=f1e114]:
+              - cell "data[].url" [ref=f1e115]
+              - cell "string" [ref=f1e116]
+              - cell "图片 URL" [ref=f1e117]
+            - row [ref=f1e118]:
+              - cell "data[].b64_json" [ref=f1e119]
+              - cell "string" [ref=f1e120]
+              - cell "图片 Base64 编码，选择 b64_json 时返回" [ref=f1e121]
+            - row [ref=f1e122]:
+              - cell "size / quality / background" [ref=f1e123]
+              - cell "string" [ref=f1e124]
+              - cell "可选，返回的图片尺寸、画质和背景信息" [ref=f1e125]
+            - row [ref=f1e126]:
+              - cell "usage" [ref=f1e127]
+              - cell "object" [ref=f1e128]
+              - cell "可选，token 用量，具体字段以实际返回为准" [ref=f1e129]
+            - row [ref=f1e130]:
+              - cell "usage.input_tokens / usage.total_tokens" [ref=f1e131]
+              - cell "number" [ref=f1e132]
+              - cell "可选，输入与总 token 数" [ref=f1e133]
+            - row [ref=f1e134]:
+              - cell "usage.input_tokens_details.image_tokens" [ref=f1e135]
+              - cell "number" [ref=f1e136]
+              - cell "可选，参考图片的 token 数，可能为估算值" [ref=f1e137]

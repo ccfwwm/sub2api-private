@@ -1,10 +1,11 @@
-"""Sealed, additive v1.3.26 migration set for the migrated production host.
+"""Sealed additive migration sets for the migrated production host.
 
 This module is installed separately by the operator. Release archives cannot
 change these hashes or authorize arbitrary SQL. Ordinary upgrades remain strict.
 """
 import hashlib
 import re
+from pathlib import Path
 
 VERSION = 'v1.3.26'
 SEALED = {
@@ -15,22 +16,44 @@ SEALED = {
     '261_group_usage_rollup_nonblocking_build.sql': '5b6e9b57f9b354a96c6870185c034db8adc7def944efcddf654e39cd97770718',
     '262_channel_pricing_ultrafast_multiplier.sql': '458752b3523254ee60ab4a821261ab64df9216a6f208c1960e7b816f8c7cfd1d',
 }
+LOGIN_FIREWALL_SEALED = {
+    '264_login_protection.sql': 'ac928f678c44056a2453668b622341406ffc4345dfde6830da5be20e099dde44',
+}
+
+
+def reviewed_login_firewall_release():
+    # Installed independently of release archives by the gateway operator.
+    path = Path(__file__).with_name('login-firewall-release')
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    if path.is_symlink() or stat.st_uid != 0 or stat.st_mode & 0o022:
+        raise ValueError('login firewall release receipt is not root-controlled')
+    version = path.read_text(encoding='ascii').strip()
+    if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', version) or version == VERSION:
+        raise ValueError('invalid reviewed login firewall release version')
+    return version
 
 
 def validate(version, before, target, folder):
     if before == target:
         return []
-    if version != VERSION:
+    if version == VERSION:
+        sealed = SEALED
+    elif version and version == reviewed_login_firewall_release():
+        sealed = LOGIN_FIREWALL_SEALED
+    else:
         raise ValueError('new migrations require an explicitly reviewed release')
     missing = set(target) - set(before)
-    if not missing or not missing <= SEALED.keys():
+    if not missing or not missing <= sealed.keys():
         raise ValueError('outside sealed migration inventory')
     if any(target.get(k) != v for k, v in before.items()):
         raise ValueError('historical migrations changed or disappeared')
-    if any(target.get(k) != v for k, v in SEALED.items()):
+    if any(target.get(k) != v for k, v in sealed.items()):
         raise ValueError('release differs from sealed migration checksums')
     files = []
-    for name, digest in SEALED.items():
+    for name, digest in sealed.items():
         sql = (folder / name).read_text(encoding='utf8').replace('\r\n', '\n').strip()
         if hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('sealed SQL source checksum mismatch')
@@ -44,7 +67,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if name not in SEALED or SEALED[name] != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | LOGIN_FIREWALL_SEALED).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):
@@ -62,4 +85,6 @@ def apply(files, execute, query, app_role):
             ownership = ''
             if name == '258_mcp_oauth.sql':
                 ownership = '\n'.join(f'ALTER TABLE {table} OWNER TO "{app_role}";' for table in ('mcp_oauth_grants', 'mcp_oauth_codes', 'mcp_oauth_credentials'))
+            if name == '264_login_protection.sql':
+                ownership = f'ALTER TABLE login_ip_bans OWNER TO "{app_role}";'
             execute('', "BEGIN; SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='60s';\n" + sql + '\n' + ownership + '\n' + record + '\nCOMMIT;')

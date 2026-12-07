@@ -3,14 +3,18 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"log"
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
+	"github.com/Wei-Shaw/sub2api/internal/loginprotection"
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/websearch"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -44,6 +48,7 @@ func ProvideRouter(
 	settingService *service.SettingService,
 	compositeResolver *service.CompositeRouteResolver,
 	redisClient *redis.Client,
+	db *sql.DB,
 ) *gin.Engine {
 	if cfg.Server.Mode == "release" {
 		gin.SetMode(gin.ReleaseMode)
@@ -53,6 +58,15 @@ func ProvideRouter(
 	r.Use(middleware2.Recovery())
 	r.Use(middleware2.DeploymentDrain(os.Getenv("IMAGE_DEPLOY_DRAIN_FILE")))
 	configureTrustedProxies(r, cfg.Server)
+
+	loginStore := loginprotection.NewStore(db)
+	excluded := slices.Concat(cfg.Server.TrustedProxies, strings.Split(os.Getenv(loginprotection.ExcludedNetworksEnv), ","))
+	addresses, err := loginprotection.NewAddressPolicy(excluded)
+	if err != nil {
+		slog.Error("login firewall address protection is unavailable", "error", err)
+	}
+	handlers.Auth.SetLoginProtection(loginStore, loginprotection.NewCooldown(redisClient, cfg.JWT.Secret), addresses)
+	handlers.Admin.Setting.SetLoginProtection(loginStore, addresses != nil)
 
 	// Wire up websearch Manager builder so it initializes on startup and rebuilds on config save.
 	settingService.SetWebSearchManagerBuilder(context.Background(), func(cfg *service.WebSearchEmulationConfig, proxyURLs map[int64]string) {

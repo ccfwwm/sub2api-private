@@ -87,8 +87,8 @@ def main():
             if docs_image:
                 run(c.compose() + ['up', '-d', '--no-deps', 'docs-web'])
                 c.wait_command(['curl', '-fsS', '--max-time', '5', 'http://127.0.0.1:8082/health'], 60)
-                html = run(['curl', '-fsS', '--max-time', '10', 'http://127.0.0.1:8082/docs/imagevideo']).decode(errors='replace')
-                if '词元互联图片、视频与音乐接口文档' not in html:
+                html = run(['curl', '-fsS', '--max-time', '10', 'http://127.0.0.1:8082/docs/index.html']).decode(errors='replace')
+                if '文档 · 词元互联' not in html:
                     raise ValueError('fixture documentation route content check failed')
             # Mark the current container's writable layer to prove rollback captures
             # the runtime, not merely the original base image.

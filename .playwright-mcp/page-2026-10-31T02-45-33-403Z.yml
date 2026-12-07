@@ -1,0 +1,282 @@
+- generic [active] [ref=f15e1]:
+  - generic:
+    - generic:
+      - link "跳到主要内容" [ref=f15e2] [cursor=pointer]
+      - link "无障碍功能帮助" [ref=f15e3] [cursor=pointer]:
+        - /url: https://support.google.com/websearch/answer/181196?hl=zh-CN
+  - generic [ref=f15e8]:
+    - search [ref=f15e9]:
+      - generic [ref=f15e11]:
+        - link "Google 首页" [ref=f15e13] [cursor=pointer]:
+          - /url: https://www.google.com/webhp?hl=zh-CN&sa=X&ved=2ahUKEwiL64jBnuOXAxVTJUQIHaDbDEUQPHoECAYQBA
+        - generic [ref=f15e22]:
+          - combobox "搜索" [ref=f15e24]: site:ai.google.dev/gemini-api/docs video generation aspectRatio duration Gemini site:ai.google.dev/gemini-api/docs video generation aspectRatio duration Gemini
+          - generic [ref=f15e25]:
+            - button "清除" [ref=f15e29] [cursor=pointer]
+            - generic [ref=f15e34]:
+              - button "按语音搜索" [ref=f15e37] [cursor=pointer]
+              - button "按图搜索" [ref=f15e42] [cursor=pointer]
+    - generic [ref=f15e45]:
+      - button "设置" [ref=f15e47] [cursor=pointer]
+      - button "分享" [ref=f15e52] [cursor=pointer]
+      - generic [ref=f15e58]:
+        - button "Google 应用" [ref=f15e60] [cursor=pointer]
+        - link "登录" [ref=f15e65] [cursor=pointer]:
+          - /url: https://accounts.google.com/ServiceLogin?hl=zh-CN&passive=true&continue=https://www.google.com/search%3Fq%3Dsite%253Aai.google.dev%252Fgemini-api%252Fdocs%2Bvideo%2Bgeneration%2BaspectRatio%2Bduration%2BGemini&ec=futura_srp_og_si_72236_p
+  - generic [ref=f15e67]:
+    - navigation [ref=f15e73]:
+      - generic [ref=f15e79]:
+        - list [ref=f15e80]:
+          - listitem [ref=f15e81]:
+            - link "AI 模式" [ref=f15e84] [cursor=pointer]:
+              - /url: /search?q=site:ai.google.dev/gemini-api/docs+video+generation+aspectRatio+duration+Gemini&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiNtuQgGLdwfOx-fz057X32NIbG_g:1793414733655&udm=50&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9f07YrbbCCpLEZV-r-l_r1GQjFYQQ0f7acmYOcVeyLCC5nc1y1jhXKrawALeT9MejGfW6ZSnUA-XTfySOu2JTkSDWP5iCLDuj5GRQ9QQ0rhvWKZlPJN25GM6bIuf0dxBT7ZZ49CaJOlxCQlJCTC1eaC5A-x2-1SLqOd8IVth96it47G7Vw&vsint=&aep=1&ntc=1&cs=0&sa=X&ved=2ahUKEwiL64jBnuOXAxVTJUQIHaDbDEUQ2J8OegQIERAD
+          - listitem [ref=f15e88]:
+            - link "全部" [disabled] [ref=f15e89]
+          - listitem [ref=f15e92]:
+            - link "视频" [ref=f15e93] [cursor=pointer]:
+              - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiNtuQgGLdwfOx-fz057X32NIbG_g:1793414733655&udm=vids&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9f07YrbbCCpLEZV-r-l_r1GQjFYQQ0f7acmYOcVeyLCC5nc1y1jhXKrawALeT9MejGfW6ZSnUA-XTfySOu2JTkSDWP5iCLDuj5GRQ9QQ0rhvWKZlPJN25GM6bIuf0dxBT7ZZ49CaJOlxCQlJCTC1eaC5A-x2-1SLqOd8IVth96it47G7Vw&q=site:ai.google.dev/gemini-api/docs+video+generation+aspectRatio+duration+Gemini&sa=X&ved=2ahUKEwiL64jBnuOXAxVTJUQIHaDbDEUQtKgLegQIFxAB
+          - listitem [ref=f15e96]:
+            - link "短视频" [ref=f15e97] [cursor=pointer]:
+              - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiNtuQgGLdwfOx-fz057X32NIbG_g:1793414733655&udm=short_vids&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9f07YrbbCCpLEZV-r-l_r1GQjFYQQ0f7acmYOcVeyLCC5nc1y1jhXKrawALeT9MejGfW6ZSnUA-XTfySOu2JTkSDWP5iCLDuj5GRQ9QQ0rhvWKZlPJN25GM6bIuf0dxBT7ZZ49CaJOlxCQlJCTC1eaC5A-x2-1SLqOd8IVth96it47G7Vw&q=site:ai.google.dev/gemini-api/docs+video+generation+aspectRatio+duration+Gemini&sa=X&ved=2ahUKEwiL64jBnuOXAxVTJUQIHaDbDEUQs6gLegQIFhAB
+          - listitem [ref=f15e100]:
+            - link "购物" [ref=f15e101] [cursor=pointer]:
+              - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiNtuQgGLdwfOx-fz057X32NIbG_g:1793414733655&udm=28&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9f07YrbbCCpLEZV-r-l_r1GQjFYQQ0f7acmYOcVeyLCC5nc1y1jhXKrawALeT9MejGfW6ZSnUA-XTfySOu2JTkSDWP5iCLDuj5GRQ9QQ0rhvWKZlPJN25GM6bIuf0dxBT7ZZ49CaJOlxCQlJCTC1eaC5A-x2-1SLqOd8IVth96it47G7Vw&q=site:ai.google.dev/gemini-api/docs+video+generation+aspectRatio+duration+Gemini&ved=1t:220175&ictx=111
+          - listitem [ref=f15e104]:
+            - link "图片" [ref=f15e105] [cursor=pointer]:
+              - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiNtuQgGLdwfOx-fz057X32NIbG_g:1793414733655&udm=2&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9f07YrbbCCpLEZV-r-l_r1GQjFYQQ0f7acmYOcVeyLCC5nc1y1jhXKrawALeT9MejGfW6ZSnUA-XTfySOu2JTkSDWP5iCLDuj5GRQ9QQ0rhvWKZlPJN25GM6bIuf0dxBT7ZZ49CaJOlxCQlJCTC1eaC5A-x2-1SLqOd8IVth96it47G7Vw&q=site:ai.google.dev/gemini-api/docs+video+generation+aspectRatio+duration+Gemini&sa=X&ved=2ahUKEwiL64jBnuOXAxVTJUQIHaDbDEUQtKgLegQIExAB
+          - listitem [ref=f15e108]:
+            - link "新闻" [ref=f15e109] [cursor=pointer]:
+              - /url: /search?sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiNtuQgGLdwfOx-fz057X32NIbG_g:1793414733655&q=site:ai.google.dev/gemini-api/docs+video+generation+aspectRatio+duration+Gemini&tbm=nws&source=lnms&fbs=ACAhTvyLl1FT72rIIRCGeP12ubyAL2ucxdsb3DJlUecxz35-9f07YrbbCCpLEZV-r-l_r1GQjFYQQ0f7acmYOcVeyLCC5nc1y1jhXKrawALeT9MejGfW6ZSnUA-XTfySOu2JTkSDWP5iCLDuj5GRQ9QQ0rhvWKZlPJN25GM6bIuf0dxBT7ZZ49CaJOlxCQlJCTC1eaC5A-x2-1SLqOd8IVth96it47G7Vw&sa=X&ved=2ahUKEwiL64jBnuOXAxVTJUQIHaDbDEUQ0pQJegQIFBAB
+          - listitem [ref=f15e112]:
+            - button [ref=f15e113] [cursor=pointer]:
+              - generic "更多过滤条件" [ref=f15e114]: 更多
+        - button "工具" [ref=f15e121] [cursor=pointer]
+    - heading "搜索结果" [level=1] [ref=f15e128]
+    - main [ref=f15e134]:
+      - generic [ref=f15e138]:
+        - generic [ref=f15e141]:
+          - heading "Web results" [level=2] [ref=f15e142]
+          - generic [ref=f15e143]:
+            - generic [ref=f15e146]:
+              - link "Video generation in the Gemini API | Google AI for Developers Google AI for Developers https://ai.google.dev › gemini-api › docs" [ref=f15e148] [cursor=pointer]:
+                - /url: /goto?url=CAESZgHrOzAVrzvHTnMQ5PDNVQ55b704YtQyNtErpsw8MnDOO-qwFJEEFL9HXG1tcH0kzMtj7jyX9-DqQqKbsiPTo41zsBt365bRIbI0p_QHy9L_B64c1tyXCcJayLKZgvtBAQnV2XMIZw
+                - heading "Video generation in the Gemini API | Google AI for Developers" [level=3] [ref=f15e149]
+                - generic [ref=f15e155]:
+                  - generic [ref=f15e156]: Google AI for Developers
+                  - generic [ref=f15e158]: https://ai.google.dev › gemini-api › docs
+              - generic [ref=f15e160]:
+                - generic [ref=f15e161]: ·
+                - link "翻译此页" [ref=f15e162] [cursor=pointer]:
+                  - /url: /goto?url=CAEStQEB6zswFQXuYrj-XznP98Sso5nVid-zzRzU6V7fVNHB_d7z9rXP7kM5hByQ8NSjUZS4lnObg-9cYATocyX_gONqh4khgPhlN434xaiRpPquWZzrlf24x2OKGvvHEwKNnu9WX6SznJJurViBsovZdPJzCO9DqBfhhnOpko3mzr3rjRkVfzBrBSZK940wJhyhdO2V7GRI2KESNB_0ozD5izf8QoVJ2w9z7y_7Zv6d2AMS8BqPsCux
+              - button "关于这条结果的详细信息" [ref=f15e167] [cursor=pointer]
+            - generic [ref=f15e174]:
+              - emphasis [ref=f15e175]: Gemini Omni Flash
+              - text: is a fast, multimodal model for video generation and conversational video editing. It excels at quickly turning text prompts and images into ...
+        - generic [ref=f15e179]:
+          - generic [ref=f15e182]:
+            - link "Generate videos with Veo 3.1 in Gemini API Google AI for Developers https://ai.google.dev › gemini-api › docs" [ref=f15e184] [cursor=pointer]:
+              - /url: /goto?url=CAESZAHrOzAVabPOfsSpJv6r8YK4ybhoXgIbhHY6ahrHUByuCJPlbGG_A2uxwGNKK546A8ZLt43vDitpAaxmKLVP4GaaZkLyAmjtfJqYIrz4oDd9w1t1InRvh8FKaSVM0vbyAZw1lOw
+              - heading "Generate videos with Veo 3.1 in Gemini API" [level=3] [ref=f15e185]
+              - generic [ref=f15e191]:
+                - generic [ref=f15e192]: Google AI for Developers
+                - generic [ref=f15e194]: https://ai.google.dev › gemini-api › docs
+            - generic [ref=f15e196]:
+              - generic [ref=f15e197]: ·
+              - link "翻译此页" [ref=f15e198] [cursor=pointer]:
+                - /url: /goto?url=CAESswEB6zswFcMdLj8XWV7IhJsRNqotAArHXo100MOAXmLmZ0CFPl70biCpDQBt2uPSkW_Zq8ZORPdjppBOJhL8G0CVfeKmbdU6zUcbcjuzxzt1lD1M0348uCB_BR1eyPVT0-DRtvsO0Fj_8Feh8jwHcgsESLUI9k-oLwzWKYvv9JvFMtb2yy_OrSk6wmZ-mHtiRccqqGeqIyXUI9eJ45HFBoGc8Sl5jzHH2fYpNGUzIpRIXvLa5w
+            - button "关于这条结果的详细信息" [ref=f15e203] [cursor=pointer]
+          - generic [ref=f15e210]:
+            - text: Input
+            - emphasis [ref=f15e211]: videos
+            - text: are expected to have a certain
+            - emphasis [ref=f15e212]: length
+            - text: ","
+            - emphasis [ref=f15e213]: aspect ratio
+            - text: ", and dimensions:"
+            - emphasis [ref=f15e214]: Aspect ratio
+            - text: ": 9:16 or 16:9; Resolution: 720p;"
+            - emphasis [ref=f15e215]: Video length
+            - text: ": 141 seconds or ..."
+        - generic [ref=f15e219]:
+          - generic [ref=f15e222]:
+            - link "Generate and edit videos with Gemini Omni Flash | Gemini API Google AI for Developers https://ai.google.dev › gemini-api › docs" [ref=f15e224] [cursor=pointer]:
+              - /url: /goto?url=CAESZQHrOzAVFO6U-l34LcMpFeAC-Vatlhr9r2YeNlUcdLZh2XrCzLJo92kxiL3UGFV3szzpps9kFBzbyhcLUn2fTAQyZY_0QOin9Wfb-eO-Wnz_yH5fk1VZtpdyJVHcak6ukG6SyTLY
+              - heading "Generate and edit videos with Gemini Omni Flash | Gemini API" [level=3] [ref=f15e225]
+              - generic [ref=f15e231]:
+                - generic [ref=f15e232]: Google AI for Developers
+                - generic [ref=f15e234]: https://ai.google.dev › gemini-api › docs
+            - generic [ref=f15e236]:
+              - generic [ref=f15e237]: ·
+              - link "翻译此页" [ref=f15e238] [cursor=pointer]:
+                - /url: /goto?url=CAEStAEB6zswFRhnF339F9jpLJWFmBPV2dkrUnTIVdCDTJQBhPw5Fc_ESYVdkX-JqInOKcAA_wjcusCbzi16dRsZMrpkbZrc7j49DVbqwxlxVlvoWTJ5wA97-qlimzm9OLvfTDlKO4ya6rtADhpZGf73duDhPH7LXjD9A-iDToRvQ6oJc5GzPCk0FXiscYT7as6lVgQnrDvMVPugMGVKN9vjDKmv9YcYCADmqCIGvrF4YQYQldNsJqo
+            - button "关于这条结果的详细信息" [ref=f15e243] [cursor=pointer]
+          - generic [ref=f15e249]:
+            - generic [ref=f15e250]: 2026年9月23日 —
+            - generic [ref=f15e251]:
+              - emphasis [ref=f15e252]: Video generation times vary based on duration
+              - text: ", resolution, and current API load. Longer and higher-resolution videos take more time to generate."
+        - generic [ref=f15e256]:
+          - generic [ref=f15e259]:
+            - link "Gemini 3.1 Flash image | Gemini API - Google AI for Developers Google AI for Developers https://ai.google.dev › docs › models › ge..." [ref=f15e261] [cursor=pointer]:
+              - /url: /goto?url=CAESfgHrOzAVWKCMZlet5csQufi-OXv7yaTidpPJp2ales97cXnh-dxeupSf4uBBNaagzH6eMct99PRoFcH_9K0fft6zoBcfAekEUsTJHzhLW8dyBjgjs2apQaraYwKFFeckt07k8jyPuObslyeEMsvsSw7C9Z9WJWv4x9zFWHuSNA
+              - heading "Gemini 3.1 Flash image | Gemini API - Google AI for Developers" [level=3] [ref=f15e262]
+              - generic [ref=f15e268]:
+                - generic [ref=f15e269]: Google AI for Developers
+                - generic [ref=f15e271]: https://ai.google.dev › docs › models › ge...
+            - generic [ref=f15e273]:
+              - generic [ref=f15e274]: ·
+              - link "翻译此页" [ref=f15e275] [cursor=pointer]:
+                - /url: /goto?url=CAESzgEB6zswFTEk4bbml-6Jiw4e5mrvzjCetd_qV484z4ULQ9iikp4ljCMXlbqqNF1lH45Zkasxs2dAlGV_hoSAO_N9GIG_X_vQteOQnW01BvH3J10Z95mfCN3V3DfyqOAJMZBBZDZGEjSaxTYe5Z527RvRYCL4fJaTKbI4wvqLUPV0vmNNNZrrnj2gV97T3NRjkkwCrdXIlgX_m0Yihoe9cYLp_ZHRiaRUkn0f3ti6wSHOBhPmcxMscoACUG4zQE5BJrxCUFou1DLpdy6tOKeJJg
+            - button "关于这条结果的详细信息" [ref=f15e280] [cursor=pointer]
+          - generic [ref=f15e285]: "New output resolution options: New support for 0.5K, 2K and 4K, default 1K · New Image Search Grounding: · New 1:4, 4:1, 1:8 and 8:1 aspect ratios · Improved ..."
+        - generic [ref=f15e290]:
+          - generic [ref=f15e293]:
+            - link "Gemini 3 developer guide - Interactions API Google AI for Developers https://ai.google.dev › gemini-api › docs" [ref=f15e295] [cursor=pointer]:
+              - /url: /goto?url=CAESaQHrOzAVSQi3rPs_yD-pXX_fTMEDAjocO60bW8bX6mfZznsqk6kWBSGrFCOpp0I69DFgY2F7_TwvFh-SnFF_gTvN8Sjm6PvOSWIMtAXOMU3AldmqJoIfk5Sp0ilgWB_foCZeMxZuzD44OQ
+              - heading "Gemini 3 developer guide - Interactions API" [level=3] [ref=f15e296]
+              - generic [ref=f15e302]:
+                - generic [ref=f15e303]: Google AI for Developers
+                - generic [ref=f15e305]: https://ai.google.dev › gemini-api › docs
+            - generic [ref=f15e307]:
+              - generic [ref=f15e308]: ·
+              - link "翻译此页" [ref=f15e309] [cursor=pointer]:
+                - /url: /goto?url=CAESuAEB6zswFaY0JPTy69TIrHJg8ji-dIMsd5ytMqoky8_0NPhxuC0cA22w0gURMlFJppAxQ9VTD2HfpO6-4XOUosbKRXL_SfPZwPvAAMrZDfCXf6QCtBHzzmQEsvkDSUau_i_fW_F2lcEP9x7B3LCE9NndOjnJ4SKa3XtvnUCOGpKMScXvJdXNSPxOpebP_QbfxqaD7ZVEELeN-mlsreiD___vHYRTTSdp6vZgTz-MfsRkYV6PuMa_d4Y9
+            - button "关于这条结果的详细信息" [ref=f15e314] [cursor=pointer]
+          - generic [ref=f15e320]:
+            - generic [ref=f15e321]: 2026年10月9日 —
+            - generic [ref=f15e322]:
+              - emphasis [ref=f15e323]: Gemini
+              - text: 3.1 Flash Image and
+              - emphasis [ref=f15e324]: Gemini
+              - text: 3 Pro Image let you generate and edit images from text prompts. It uses reasoning to "think" through a prompt ...
+        - generic [ref=f15e328]:
+          - generic [ref=f15e331]:
+            - link "Nano Banana image generation - Interactions API Google AI for Developers https://ai.google.dev › gemini-api › docs" [ref=f15e333] [cursor=pointer]:
+              - /url: /goto?url=CAEScQHrOzAVioahZbwctgpklzd2uHX94QC5yKgtL-2CYxh9F6c2E05ZPheWIBimFW2e62pnlpXnrqm7fc6AEtlxbZswc4KSw-NULczi1qDsf59Fk4nKAaVcHvOIHfO7dLRVGttVWRaz83neAp9pr-D5YEly
+              - heading "Nano Banana image generation - Interactions API" [level=3] [ref=f15e334]
+              - generic [ref=f15e340]:
+                - generic [ref=f15e341]: Google AI for Developers
+                - generic [ref=f15e343]: https://ai.google.dev › gemini-api › docs
+            - generic [ref=f15e345]:
+              - generic [ref=f15e346]: ·
+              - link "翻译此页" [ref=f15e347] [cursor=pointer]:
+                - /url: /goto?url=CAESwQEB6zswFcVXhpoRfHvxuChNPqKABX-6eA8zODO-LPIaav9ZM3f9SugM83R-pdorBVXkkEyJE56jW1dj-Nn93-DaMVXlixKfi_Khj5MWpgMAcn74tnCeVkxCzna90De6IzmkzaKATz8jnnZXGfmoj4nm_xQ4RalQ5DMBLowlEk4ns-L5NL13mv1OAq5_Khgg9LqP1FrcMsiErFVCsSGaUlgtdSJWnOUHwMxWglB7EvFDNO3QDNomIsnriBgzZhD05tbF
+            - button "关于这条结果的详细信息" [ref=f15e352] [cursor=pointer]
+          - generic [ref=f15e358]:
+            - generic [ref=f15e359]: 5天前 —
+            - generic [ref=f15e360]:
+              - text: "New aspect ratios:"
+              - emphasis [ref=f15e361]: Gemini 3.1 Flash Lite Image
+              - text: adds 1:1 , 3:2 , 2:3 , 3:4 , 4:3 , 4:5 , 5:4 , 9:16 , 16:9 , 21:9 aspect ratios. Use up to 14 ...
+        - generic [ref=f15e365]:
+          - generic [ref=f15e368]:
+            - link "Gemini Generate Content API (Legacy) Google AI for Developers https://ai.google.dev › image-generation" [ref=f15e370] [cursor=pointer]:
+              - /url: /goto?url=CAESggEB6zswFUP0-nNKKSXN_uXLLxf3hO2aBJnvABXCO4VYcOGd9T1W1dppObKHQwlalqwJrGC5Y2g1hnjBACwfuHqLQmdM4T3cqQ020BP9W0sm_AHSUL5js1u3T5QWHjXpLW3hVKcCvtDF-MlmaPJ8XCmSjCAhNCf6pwKNVOh_M0oiLJ84
+              - heading "Gemini Generate Content API (Legacy)" [level=3] [ref=f15e371]
+              - generic [ref=f15e377]:
+                - generic [ref=f15e378]: Google AI for Developers
+                - generic [ref=f15e380]: https://ai.google.dev › image-generation
+            - generic [ref=f15e382]:
+              - generic [ref=f15e383]: ·
+              - link "翻译此页" [ref=f15e384] [cursor=pointer]:
+                - /url: /goto?url=CAES0gEB6zswFSRKW0SYJiul6fCOz_iw_7HsociJAKmfbkN-h9qa-toBF3rdvgaAzXYwFjjiNg7mlNv9g26rOW2gKlFiEdAy8_94n3MAhvpzPlqkyOsH-qPT-N0X0GdjQ1NK3uU4KBZ50KhYVAFH0W5EQY2Mzs0Pw8HSa1TDZZYrEHodvdWSweuly5Wk0myl_osgD2-hhQEvljh0Dw-w9ITfXHgHjMX_dEk7jhBYS4U0dEPBiNdYpmD7Gq-84-qYRlDYcz06Ub6xb33PeElxBKkDnYPOvTc
+            - button "关于这条结果的详细信息" [ref=f15e389] [cursor=pointer]
+          - generic [ref=f15e395]:
+            - generic [ref=f15e396]: 5天前 —
+            - generic [ref=f15e397]:
+              - emphasis [ref=f15e398]: Gemini
+              - text: 3 image models generate 1K images by default but can also output 2K, 4K, and 512 (0.5K) (
+              - emphasis [ref=f15e399]: Gemini
+              - text: 3.1 Flash Image only) images. To generate ...
+        - generic [ref=f15e403]:
+          - generic [ref=f15e406]:
+            - link "Gemini API CLI | Google AI for Developers Google AI for Developers https://ai.google.dev › gemini-api › docs › cli" [ref=f15e408] [cursor=pointer]:
+              - /url: /goto?url=CAESZAHrOzAVO7w9_-qDGs0cxoJV-4n5rod1VdkfYVTfuXd4xVarrtFWiSZ6NEzJhUDzE7ZonphLGww3LVXIYrq3LzUhmqoxFCqDMSJJL9KepUnDulWziETMmgk2tIWZ1iJ7sU2nMPM
+              - heading "Gemini API CLI | Google AI for Developers" [level=3] [ref=f15e409]
+              - generic [ref=f15e415]:
+                - generic [ref=f15e416]: Google AI for Developers
+                - generic [ref=f15e418]: https://ai.google.dev › gemini-api › docs › cli
+            - generic [ref=f15e420]:
+              - generic [ref=f15e421]: ·
+              - link "翻译此页" [ref=f15e422] [cursor=pointer]:
+                - /url: /goto?url=CAESswEB6zswFSaN5YKxeK12jZucN98LbxfR1leBBdiL4xk-JsOQkrHdMJ5M2XA48FNdKSMmF4Fw5kv5hprO5lMT71tjSl_26Zm-c6A9HTLUXNZnUTJ9Cgnl--iWDFp8kVYEtdpVIfrTy7lOp9DvqmaUmnVmvb_zt0VHLJlg3R5z7995GLWVvy4Ok4VR7Wzkf1MndldjuvjziI8F-vozAUdvgua_y4EmqCjrzjiTKbyo6yyrZUzMRQ
+            - button "关于这条结果的详细信息" [ref=f15e427] [cursor=pointer]
+          - generic [ref=f15e433]:
+            - generic [ref=f15e434]: 3天前 —
+            - generic [ref=f15e435]:
+              - text: By default, the
+              - emphasis [ref=f15e436]: video
+              - text: command waits for
+              - emphasis [ref=f15e437]: generation
+              - text: to finish and writes the MP4 file to disk. Pass --async to return an interaction ID ...
+        - generic [ref=f15e441]:
+          - generic [ref=f15e444]:
+            - link "Gemini 3 developer guide - generateContent API Google AI for Developers https://ai.google.dev › gemini-api › docs" [ref=f15e446] [cursor=pointer]:
+              - /url: /goto?url=CAESegHrOzAVjdFUNJXjYlPcU50F1Qiea-yQGbkgGjJ7vxs4katI0rEtkB198Qb3hLV8VPDoEhRtCHiutg7tHBZDb5Nr7RVkghvzQ00HPK_wACvrnNOkBuosdU6Zr7rZKI9vPIXIj0ype6Doq5UtswpK3lkRxlHYvcrmwhMH
+              - heading "Gemini 3 developer guide - generateContent API" [level=3] [ref=f15e447]
+              - generic [ref=f15e453]:
+                - generic [ref=f15e454]: Google AI for Developers
+                - generic [ref=f15e456]: https://ai.google.dev › gemini-api › docs
+            - generic [ref=f15e458]:
+              - generic [ref=f15e459]: ·
+              - link "翻译此页" [ref=f15e460] [cursor=pointer]:
+                - /url: /goto?url=CAESygEB6zswFY7EPwGC1PY3MF4IhMeG68jW5GjGDjc0aFq04Zgc2sRXxiMFLYlHgqgNQkdJPKUiIFlvJHeqeDI-li0ubsMMY5ThCB9bkrm2YIRFYI5uQCNJahd5DEW5st5V9FDpOD_WYMcb8Kak0iTiCNhT0dYhehGMDoOqdeZIwB2IKY71EW24BfiturVzIcZEcYV0duOvhqFIot8QSajhkawd3A7Hb1-PaMVklsfQKDp1Ci8E8_V6QTsui6C-EjVKjbco70j6slnpT1MB
+            - button "关于这条结果的详细信息" [ref=f15e465] [cursor=pointer]
+          - generic [ref=f15e472]:
+            - text: For
+            - emphasis [ref=f15e473]: Video
+            - text: ", both media_resolution_low and media_resolution_medium are capped at 70 tokens per frame, and media_resolution_high is capped at 280 tokens. See the ..."
+        - generic [ref=f15e477]:
+          - generic [ref=f15e480]:
+            - link "Release notes | Gemini API - Google AI for Developers Google AI for Developers https://ai.google.dev › docs › changelog" [ref=f15e482] [cursor=pointer]:
+              - /url: /goto?url=CAESagHrOzAVianx5WmJwgB-uC5agKaWM5P10jM5Pa_N2KKEEI4KgJ-JyYwdZwRQy1XjhK04yXKlpGHiIUAu5DJUniEWN4wEt1S5k7bEybMFRVlM79HAjYxOi6Ahl6yXmYpE26QdwDpKBEyN_is
+              - heading "Release notes | Gemini API - Google AI for Developers" [level=3] [ref=f15e483]
+              - generic [ref=f15e489]:
+                - generic [ref=f15e490]: Google AI for Developers
+                - generic [ref=f15e492]: https://ai.google.dev › docs › changelog
+            - generic [ref=f15e494]:
+              - generic [ref=f15e495]: ·
+              - link "翻译此页" [ref=f15e496] [cursor=pointer]:
+                - /url: /goto?url=CAESuQEB6zswFRxbK_GUWSHUWubsEsjdZX2Dg5ITz_ufXyKKBRz1L4-58A4hyevBuItKmxSEhCa7hv6DxrL_8lXYy1GgyI8TY3pB5KYEQrbjOLsi_51Fi9GzZuOdxjprIvaatLABEM5nKa9chLMSpGAdet8Y-Kv59zlZ-ILIXnbTBWPxRs1pSJ4xoPBLqG_f8mD9CJXsQ-oTFfDuWX8VkzZc9DBIJ1RvTuHMIFZ5UI--7FveQgOxOxHaAK5N5w
+            - button "关于这条结果的详细信息" [ref=f15e501] [cursor=pointer]
+          - generic [ref=f15e507]:
+            - generic [ref=f15e508]:
+              - generic [ref=f15e509]: 9小时前
+              - text: —
+            - generic [ref=f15e510]:
+              - emphasis [ref=f15e511]: Gemini
+              - text: "Omni Flash generally available (GA): Released"
+              - emphasis [ref=f15e512]: gemini
+              - text: "-omni-1.1-flash , the GA version of our fast, conversational"
+              - emphasis [ref=f15e513]: video generation
+              - text: and ...
+      - navigation [ref=f15e516]:
+        - heading "网页导航" [level=1] [ref=f15e517]
+        - text: "1"
+        - link "Page 2" [ref=f15e520] [cursor=pointer]:
+          - /url: /search?q=site:ai.google.dev/gemini-api/docs+video+generation+aspectRatio+duration+Gemini&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiNtuQgGLdwfOx-fz057X32NIbG_g:1793414733655&ei=TVblasuQJ9PKkPIPoLezqAQ&start=10&sa=N&sstk=AS6-VmKAAmiWZ0misxXbjlczNagcxd-q6VM3Xv4ZcqsyRhWnop9upMkPfctMh6vRWTkdQbTtfcVPK6PT6RO3QDLFJI3OhwB7y7zF9A&ved=2ahUKEwiL64jBnuOXAxVTJUQIHaDbDEUQ8tMDegQIKhAE
+          - text: "2"
+        - heading [level=2] [ref=f15e522]:
+          - link "下一页" [ref=f15e523] [cursor=pointer]:
+            - /url: /search?q=site:ai.google.dev/gemini-api/docs+video+generation+aspectRatio+duration+Gemini&sca_esv=d4c7325171e763c8&sxsrf=AKL5yDiNtuQgGLdwfOx-fz057X32NIbG_g:1793414733655&ei=TVblasuQJ9PKkPIPoLezqAQ&start=10&sa=N&sstk=AS6-VmKAAmiWZ0misxXbjlczNagcxd-q6VM3Xv4ZcqsyRhWnop9upMkPfctMh6vRWTkdQbTtfcVPK6PT6RO3QDLFJI3OhwB7y7zF9A&ved=2ahUKEwiL64jBnuOXAxVTJUQIHaDbDEUQ8NMDegQIKhAG
+      - navigation
+    - contentinfo [ref=f15e526]:
+      - heading "页脚链接" [level=1] [ref=f15e527]
+      - generic [ref=f15e531]:
+        - generic [ref=f15e535]:
+          - button "洛杉矶 加利福尼亚 - 是根据您的 IP 地址推断出来的" [ref=f15e537] [cursor=pointer]:
+            - generic [ref=f15e538]: 洛杉矶 加利福尼亚
+            - generic [ref=f15e540]:
+              - text: "-"
+              - generic [ref=f15e541]: 是根据您的 IP 地址推断出来的
+          - text: "-"
+          - button "更新位置信息" [ref=f15e543] [cursor=pointer]
+        - generic [ref=f15e546]:
+          - link "帮助" [ref=f15e547] [cursor=pointer]:
+            - /url: https://support.google.com/websearch/?p=ws_results_help&hl=zh-CN&fg=1
+          - link "发送反馈" [ref=f15e548] [cursor=pointer]:
+            - /url: "#"
+          - link "隐私权" [ref=f15e549] [cursor=pointer]:
+            - /url: https://policies.google.com/privacy?hl=zh-CN&fg=1
+          - link "条款" [ref=f15e550] [cursor=pointer]:
+            - /url: https://policies.google.com/terms?hl=zh-CN&fg=1

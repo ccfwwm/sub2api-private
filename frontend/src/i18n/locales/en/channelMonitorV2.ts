@@ -141,6 +141,7 @@ export default {
       descriptionV2:
         'System mode is V2 passive monitoring: configure aggregation dimensions; V1 active probes do not run.',
       tabAria: 'Monitor management',
+      openModeSettings: 'Change monitor mode in System Settings',
       tabV2: 'V2 data monitor config',
       tabV1Active: 'V1 active probes',
       tabV1History: 'V1 history (probes not active in current mode)',

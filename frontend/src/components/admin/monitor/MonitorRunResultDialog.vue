@@ -5,6 +5,7 @@
     width="normal"
     @close="$emit('close')"
   >
+    <p v-if="monitorName" class="mb-3 text-sm font-medium text-gray-700 dark:text-gray-200">{{ monitorName }}</p>
     <div class="space-y-2">
       <div
         v-for="r in results"
@@ -49,6 +50,7 @@ import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 
 defineProps<{
   show: boolean
+  monitorName?: string
   results: CheckResult[]
   editable?: boolean
 }>()

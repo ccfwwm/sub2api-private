@@ -1,0 +1,156 @@
+- generic [ref=f2e2]:
+  - button "☰ 词元互联 · 接口文档" [ref=f2e4] [cursor=pointer]
+  - main [ref=f2e5]:
+    - generic [ref=f2e6]:
+      - heading "视频生成" [level=1] [ref=f2e7]
+      - generic [ref=f2e8]:
+        - generic [ref=f2e9]:
+          - link "创建图片音频视频 Key" [ref=f2e10] [cursor=pointer]:
+            - /url: /keys?create=1&platform=imagevideo
+          - textbox "API Key" [ref=f2e11]:
+            - /placeholder: 输入密钥（API Key）
+            - text: sk-local-fixture
+          - button "显示" [ref=f2e12] [cursor=pointer]
+          - button "拉取模型" [ref=f2e13] [cursor=pointer]
+          - button "复制全部 Markdown" [ref=f2e14] [cursor=pointer]
+          - button "导出文档" [ref=f2e15] [cursor=pointer]
+        - status [ref=f2e16]: 已加载 1 组模型能力，可选择模型并先做免费参数校验。
+    - tablist [ref=f2e17]:
+      - tab "接口文档" [ref=f2e638] [cursor=pointer]
+      - tab "输入示例" [ref=f2e639] [cursor=pointer]
+      - tab "输出示例" [ref=f2e640] [cursor=pointer]
+      - tab "在线调试" [selected] [ref=f2e641] [cursor=pointer]
+    - article [ref=f2e22]:
+      - paragraph [ref=f2e695]: 先选择模型与能力配置。点击“提交生成”会实际扣费；请求不明确时保留原幂等键，只恢复查询。
+      - generic [ref=f2e697]:
+        - text: 模型 / 能力配置
+        - combobox "选择调试模型" [ref=f2e698]:
+          - option "请选择模型"
+          - option "video-null · video · ile-null" [selected]
+      - paragraph [ref=f2e699]: 当前分类有 1 个模型能力
+      - generic [ref=f2e701]:
+        - generic [ref=f2e702]:
+          - text: 调用场景
+          - combobox "调用场景" [ref=f2e703]:
+            - option "视频生成" [selected]
+        - generic [ref=f2e704]:
+          - text: 提示词
+          - textbox "提示词" [ref=f2e705]:
+            - /placeholder: 输入生成描述或编辑要求
+            - text: Local fixture video test
+        - generic [ref=f2e706]:
+          - text: 时长（秒）
+          - spinbutton "时长（秒） 目录建议：5；由上游确认支持范围" [ref=f2e707]: "5"
+          - generic [ref=f2e708]: 目录建议：5；由上游确认支持范围
+        - generic [ref=f2e709]:
+          - text: 生成声音
+          - combobox "生成声音" [ref=f2e710]:
+            - option "自动 / 省略" [selected]
+            - option "true"
+            - option "false"
+        - generic [ref=f2e711]:
+          - text: 首帧（计入参考图总数）
+          - textbox "首帧（计入参考图总数）" [ref=f2e712]:
+            - /placeholder: URL、Data URL 或素材 JSON 对象；字段按输入原样保留
+        - generic [ref=f2e713]:
+          - text: 尾帧（计入参考图总数）
+          - textbox "尾帧（计入参考图总数）" [ref=f2e714]:
+            - /placeholder: URL、Data URL 或素材 JSON 对象；字段按输入原样保留
+        - generic [ref=f2e715]:
+          - text: 参考图片 · URL / Data URL / b64_json
+          - textbox "参考图片 · URL / Data URL / b64_json Choose File 支持多选、分批添加或拖入文件；提交参数和日志会脱敏 Base64。 1. one.png · 0.00 MiB 移除 2. two.png · 0.00 MiB 移除" [ref=f2e748]:
+            - /placeholder: "每行一个 URL，或粘贴 JSON 对象，如 {\"b64_json\":\"...\",\"mime_type\":\"image/png\"}"
+          - button "Choose File" [ref=f2e717]
+          - generic [ref=f2e718]: 支持多选、分批添加或拖入文件；提交参数和日志会脱敏 Base64。
+          - list [ref=f2e749]:
+            - listitem [ref=f2e750]:
+              - generic [ref=f2e751]: 1. one.png · 0.00 MiB
+              - button "移除" [ref=f2e752] [cursor=pointer]
+            - listitem [ref=f2e753]:
+              - generic [ref=f2e754]: 2. two.png · 0.00 MiB
+              - button "移除" [ref=f2e755] [cursor=pointer]
+        - generic [ref=f2e719]:
+          - text: 参考视频 · URL / Data URL / b64_json
+          - textbox "参考视频 · URL / Data URL / b64_json Choose File 支持多选、分批添加或拖入文件；提交参数和日志会脱敏 Base64。 1. one.mp4 · 0.00 MiB 移除 2. two.mp4 · 0.00 MiB 移除" [ref=f2e756]:
+            - /placeholder: "每行一个 URL，或粘贴 JSON 对象，如 {\"b64_json\":\"...\",\"mime_type\":\"video/mp4\"}"
+          - button "Choose File" [ref=f2e721]
+          - generic [ref=f2e722]: 支持多选、分批添加或拖入文件；提交参数和日志会脱敏 Base64。
+          - list [ref=f2e757]:
+            - listitem [ref=f2e758]:
+              - generic [ref=f2e759]: 1. one.mp4 · 0.00 MiB
+              - button "移除" [ref=f2e760] [cursor=pointer]
+            - listitem [ref=f2e761]:
+              - generic [ref=f2e762]: 2. two.mp4 · 0.00 MiB
+              - button "移除" [ref=f2e763] [cursor=pointer]
+        - generic [ref=f2e723]:
+          - text: 参考音频 · URL / Data URL / b64_json
+          - textbox "参考音频 · URL / Data URL / b64_json Choose File 支持多选、分批添加或拖入文件；提交参数和日志会脱敏 Base64。 1. one.mp3 · 0.00 MiB 移除 2. two.mp3 · 0.00 MiB 移除" [ref=f2e764]:
+            - /placeholder: "每行一个 URL，或粘贴 JSON 对象，如 {\"b64_json\":\"...\",\"mime_type\":\"audio/mpeg\"}"
+          - button "Choose File" [ref=f2e725]
+          - generic [ref=f2e726]: 支持多选、分批添加或拖入文件；提交参数和日志会脱敏 Base64。
+          - list [ref=f2e765]:
+            - listitem [ref=f2e766]:
+              - generic [ref=f2e767]: 1. one.mp3 · 0.00 MiB
+              - button "移除" [ref=f2e768] [cursor=pointer]
+            - listitem [ref=f2e769]:
+              - generic [ref=f2e770]: 2. two.mp3 · 0.00 MiB
+              - button "移除" [ref=f2e771] [cursor=pointer]
+      - generic [ref=f2e727]:
+        - button "校验参数与估价（不生成）" [ref=f2e728] [cursor=pointer]
+        - button "提交生成（实际计费）" [ref=f2e729] [cursor=pointer]
+        - button "恢复原任务查询" [disabled] [ref=f2e730]
+        - button "停止等待" [ref=f2e731] [cursor=pointer]
+        - button "新任务" [ref=f2e732] [cursor=pointer]
+      - paragraph
+      - generic [ref=f2e733]:
+        - generic [ref=f2e734]:
+          - generic [ref=f2e735]:
+            - generic [ref=f2e736]: 提交请求 JSON（Base64 已脱敏）
+            - button "复制" [ref=f2e737] [cursor=pointer]
+          - code [ref=f2e739]: "{ \"model\": \"video-null\", \"public_profile_id\": \"profile-null\", \"prompt\": \"Local fixture video test\", \"async\": true, \"n\": 1, \"seconds\": 5, \"images\": [ { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"image/png\" }, { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"image/png\" } ], \"videos\": [ { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"video/mp4\" }, { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"video/mp4\" } ], \"audios\": [ { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"audio/mpeg\" }, { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"audio/mpeg\" } ] }"
+        - generic [ref=f2e740]:
+          - generic [ref=f2e741]:
+            - generic [ref=f2e742]: 响应 / SSE 文字事件
+            - button "复制" [ref=f2e743] [cursor=pointer]
+          - code [ref=f2e745]: "{ \"currency\": \"USD\", \"maximum_charge\": \"0.01\", \"calculation\": { \"total\": \"0.01\" } }"
+      - generic [ref=f2e746]:
+        - heading "联调日志" [level=3] [ref=f2e747]
+        - list [ref=f2e772]:
+          - listitem [ref=f2e773]:
+            - generic [ref=f2e774]: 10:23:18 · 参数校验与估价完成
+            - generic [ref=f2e775]: "{ \"currency\": \"USD\", \"maximum_charge\": \"0.01\", \"calculation\": { \"total\": \"0.01\" } }"
+          - listitem [ref=f2e776]:
+            - generic [ref=f2e777]: 10:23:18 · 响应
+            - generic [ref=f2e778]: "{ \"method\": \"POST\", \"path\": \"/v1/sub2api/estimates\", \"status\": 200, \"elapsed_ms\": 14, \"response\": { \"currency\": \"USD\", \"maximum_charge\": \"0.01\", \"calculation\": { \"total\": \"0.01\" } } }"
+          - listitem [ref=f2e779]:
+            - generic [ref=f2e780]: 10:23:17 · 请求
+            - generic [ref=f2e781]: "{ \"method\": \"POST\", \"path\": \"/v1/sub2api/estimates\", \"request\": { \"operation\": \"video\", \"request\": { \"model\": \"video-null\", \"public_profile_id\": \"profile-null\", \"prompt\": \"Local fixture video test\", \"async\": true, \"n\": 1, \"seconds\": 5, \"images\": [ { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"image/png\" }, { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"image/png\" } ], \"videos\": [ { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"video/mp4\" }, { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"video/mp4\" } ], \"audios\": [ { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"audio/mpeg\" }, { \"b64_json\": \"[编码内容已省略，8 字符]\", \"mime_type\": \"audio/mpeg\" } ] } } }"
+          - listitem [ref=f2e782]:
+            - generic [ref=f2e783]: 10:23:17 · 开始联调检查
+            - generic [ref=f2e784]: "{ \"checks\": [ \"Key 鉴权与分组\", \"模型与操作\", \"素材参数\", \"渠道计费规则\" ], \"generation\": false }"
+          - listitem [ref=f2e785]:
+            - generic [ref=f2e786]: 10:22:58 · 添加参考素材
+            - generic [ref=f2e787]: "{ \"kind\": \"audio\", \"file\": \"two.mp3\", \"bytes\": 4 }"
+          - listitem [ref=f2e788]:
+            - generic [ref=f2e789]: 10:22:58 · 添加参考素材
+            - generic [ref=f2e790]: "{ \"kind\": \"audio\", \"file\": \"one.mp3\", \"bytes\": 4 }"
+          - listitem [ref=f2e791]:
+            - generic [ref=f2e792]: 10:22:58 · 添加参考素材
+            - generic [ref=f2e793]: "{ \"kind\": \"video\", \"file\": \"two.mp4\", \"bytes\": 4 }"
+          - listitem [ref=f2e794]:
+            - generic [ref=f2e795]: 10:22:58 · 添加参考素材
+            - generic [ref=f2e796]: "{ \"kind\": \"video\", \"file\": \"one.mp4\", \"bytes\": 4 }"
+          - listitem [ref=f2e797]:
+            - generic [ref=f2e798]: 10:22:58 · 添加参考素材
+            - generic [ref=f2e799]: "{ \"kind\": \"image\", \"file\": \"two.png\", \"bytes\": 4 }"
+          - listitem [ref=f2e800]:
+            - generic [ref=f2e801]: 10:22:58 · 添加参考素材
+            - generic [ref=f2e802]: "{ \"kind\": \"image\", \"file\": \"one.png\", \"bytes\": 4 }"
+      - alert
+    - generic [ref=f2e635]:
+      - text: 词元互联 · 所有生成请求均经过本站 API。接口地址 https://code.aicodeme.xyz ·
+      - link "Python 客户端" [ref=f2e636] [cursor=pointer]:
+        - /url: ./examples/imagevideo.py
+      - text: ·
+      - link "JavaScript 客户端" [ref=f2e637] [cursor=pointer]:
+        - /url: ./examples/imagevideo.mjs

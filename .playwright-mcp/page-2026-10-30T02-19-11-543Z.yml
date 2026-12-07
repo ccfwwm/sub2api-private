@@ -1,0 +1,292 @@
+- generic [ref=f1e2]:
+  - button "☰ 词元互联 · 接口文档" [ref=f1e3] [cursor=pointer]
+  - main [ref=f1e4]:
+    - generic [ref=f1e5]:
+      - heading "OpenAI协议生图" [level=1] [ref=f1e6]
+      - generic [ref=f1e7]:
+        - generic [ref=f1e8]:
+          - link "创建图片音频视频 Key" [ref=f1e9] [cursor=pointer]:
+            - /url: /keys?create=1&platform=imagevideo
+          - textbox "API Key" [ref=f1e10]:
+            - /placeholder: 输入密钥（API Key）
+          - button "显示" [ref=f1e11] [cursor=pointer]
+          - button "拉取模型" [ref=f1e12] [cursor=pointer]
+          - button "复制全部 Markdown" [ref=f1e13] [cursor=pointer]
+          - button "导出文档" [ref=f1e14] [cursor=pointer]
+        - status [ref=f1e15]: 请先填写密钥，加载可用模型后即可在线调试。
+    - tablist [ref=f1e16]:
+      - tab "接口文档" [selected] [ref=f1e17] [cursor=pointer]
+      - tab "输入示例" [ref=f1e18] [cursor=pointer]
+      - tab "输出示例" [ref=f1e19] [cursor=pointer]
+      - tab "在线调试" [ref=f1e20] [cursor=pointer]
+    - article [ref=f1e21]:
+      - generic [ref=f1e22]:
+        - heading "GPT · 文生图" [level=2] [ref=f1e23]
+        - paragraph [ref=f1e24]: 使用 JSON 文字提示生成图片。
+        - generic [ref=f1e25]:
+          - text: POST
+          - code [ref=f1e26]: https://code.aicodeme.xyz/v1/images/generations
+        - table [ref=f1e28]:
+          - rowgroup [ref=f1e29]:
+            - row [ref=f1e30]:
+              - columnheader "模型 ID" [ref=f1e31]
+              - columnheader "用途" [ref=f1e32]
+          - rowgroup [ref=f1e33]:
+            - row [ref=f1e34]:
+              - cell "gpt-image-2-1k" [ref=f1e35]
+              - cell "文生图与参考图编辑" [ref=f1e36]
+            - row [ref=f1e37]:
+              - cell "gpt-image-2-4k" [ref=f1e38]
+              - cell "文生图与参考图编辑" [ref=f1e39]
+            - row [ref=f1e40]:
+              - cell "gpt-image-2.5-4k" [ref=f1e41]
+              - cell "文生图与参考图编辑" [ref=f1e42]
+            - row [ref=f1e43]:
+              - cell "gpt-image-2.5-flare-1k" [ref=f1e44]
+              - cell "文生图与参考图编辑" [ref=f1e45]
+            - row [ref=f1e46]:
+              - cell "gpt-image-2.5-sunburst-1k" [ref=f1e47]
+              - cell "文生图与参考图编辑" [ref=f1e48]
+            - row [ref=f1e49]:
+              - cell "gpt-image-2.5-sunburst-4k" [ref=f1e50]
+              - cell "文生图与参考图编辑" [ref=f1e51]
+        - heading "请求参数" [level=3] [ref=f1e52]
+        - table [ref=f1e54]:
+          - rowgroup [ref=f1e55]:
+            - row [ref=f1e56]:
+              - columnheader "参数" [ref=f1e57]
+              - columnheader "类型" [ref=f1e58]
+              - columnheader "必填" [ref=f1e59]
+              - columnheader "说明" [ref=f1e60]
+          - rowgroup [ref=f1e61]:
+            - row [ref=f1e62]:
+              - cell "model" [ref=f1e63]
+              - cell "string" [ref=f1e64]
+              - cell "是" [ref=f1e65]
+              - cell "六个 GPT 图片模型之一，保留完整别名" [ref=f1e66]
+            - row [ref=f1e67]:
+              - cell "prompt" [ref=f1e68]
+              - cell "string" [ref=f1e69]
+              - cell "是" [ref=f1e70]
+              - cell "图片描述或编辑要求，中英文均可" [ref=f1e71]
+            - row [ref=f1e72]:
+              - cell "n" [ref=f1e73]
+              - cell "integer" [ref=f1e74]
+              - cell "否" [ref=f1e75]
+              - cell "固定为 1，建议显式填写" [ref=f1e76]
+            - row [ref=f1e77]:
+              - cell "size" [ref=f1e78]
+              - cell "string" [ref=f1e79]
+              - cell "否" [ref=f1e80]
+              - cell "1024x1024 / 1536x1024 / 1024x1536；4K 档位还支持该模型能力中列出的 4096 像素尺寸。1k / 4k 为模型别名，不直接作为 size 值。以 GET /v1/media/capabilities 返回的 sizes 为准。" [ref=f1e81]
+            - row [ref=f1e82]:
+              - cell "response_format" [ref=f1e83]
+              - cell "string" [ref=f1e84]
+              - cell "否" [ref=f1e85]
+              - cell "url（默认）或 b64_json" [ref=f1e86]
+            - row [ref=f1e87]:
+              - cell "async" [ref=f1e88]
+              - cell "boolean" [ref=f1e89]
+              - cell "否" [ref=f1e90]
+              - cell "true 立即返回任务状态；表单使用字符串 true" [ref=f1e91]
+        - paragraph [ref=f1e92]: 提示词建议描述主体、构图、风格、光线和画面文字。size 是像素尺寸，省略时由模型决定输出；模型别名与 size 为不同字段。
+        - heading "请求示例" [level=3] [ref=f1e93]
+        - heading "响应与结果" [level=3] [ref=f1e94]
+        - paragraph [ref=f1e95]: HTTP 200 时读取 data[].url 或解码 data[].b64_json。本站 URL 通常是相对路径，拼接本站根地址并携带创建任务的原 API Key 下载。同步等待约 175 秒，也可能返回 HTTP 202 任务状态，此时保存 id 并继续查询。async:true 可立即返回任务状态；客户端断开不取消任务。
+        - heading "完整请求、素材与响应字段" [level=3] [ref=f1e96]
+        - table [ref=f1e98]:
+          - rowgroup [ref=f1e99]:
+            - row [ref=f1e100]:
+              - columnheader "参数" [ref=f1e101]
+              - columnheader "必填" [ref=f1e102]
+              - columnheader "说明" [ref=f1e103]
+          - rowgroup [ref=f1e104]:
+            - row [ref=f1e105]:
+              - cell "model" [ref=f1e106]
+              - cell "是" [ref=f1e107]
+              - cell "string，填写 Key 可用的生图模型名称，例如 gpt-image-2" [ref=f1e108]
+            - row [ref=f1e109]:
+              - cell "prompt" [ref=f1e110]
+              - cell "是" [ref=f1e111]
+              - cell "string，图片描述或编辑要求；多图可用“第一张 / 第二张”指代" [ref=f1e112]
+            - row [ref=f1e113]:
+              - cell "size" [ref=f1e114]
+              - cell "否" [ref=f1e115]
+              - cell "1024x1024 / 1536x1024 / 1024x1536；4K 档位还支持该模型能力中列出的 4096 像素尺寸。1k / 4k 为模型别名，不直接作为 size 值。以 GET /v1/media/capabilities 返回的 sizes 为准。" [ref=f1e116]
+            - row [ref=f1e117]:
+              - cell "quality" [ref=f1e118]
+              - cell "否" [ref=f1e119]
+              - cell "string，画质，例如 medium 或 high；支持的画质以所选模型为准" [ref=f1e120]
+            - row [ref=f1e121]:
+              - cell "background" [ref=f1e122]
+              - cell "否" [ref=f1e123]
+              - cell "string，transparent 透明背景、opaque 不透明背景、auto 自动；透明背景需所选模型支持" [ref=f1e124]
+            - row [ref=f1e125]:
+              - cell "output_format" [ref=f1e126]
+              - cell "否" [ref=f1e127]
+              - cell "string，图片文件格式；透明背景使用 png 或 webp，在线调试开启透明背景时固定传 png" [ref=f1e128]
+            - row [ref=f1e129]:
+              - cell "n" [ref=f1e130]
+              - cell "是" [ref=f1e131]
+              - cell "integer，固定为 1" [ref=f1e132]
+            - row [ref=f1e133]:
+              - cell "response_format" [ref=f1e134]
+              - cell "否" [ref=f1e135]
+              - cell "string，url（默认）或 b64_json" [ref=f1e136]
+            - row [ref=f1e137]:
+              - cell "images" [ref=f1e138]
+              - cell "编辑时必填" [ref=f1e139]
+              - cell "string[]，JSON 请求的参考图片，支持 Base64 data URL 或 HTTP(S) 图片链接" [ref=f1e140]
+            - row [ref=f1e141]:
+              - cell "image / image[]" [ref=f1e142]
+              - cell "编辑时必填" [ref=f1e143]
+              - cell "使用 multipart/form-data 上传 PNG / JPEG / WebP 文件时填写，可重复传入；与 JSON 的 images 选择一种方式" [ref=f1e144]
+        - table [ref=f1e146]:
+          - rowgroup [ref=f1e147]:
+            - row [ref=f1e148]:
+              - columnheader "字段" [ref=f1e149]
+              - columnheader "类型" [ref=f1e150]
+              - columnheader "说明" [ref=f1e151]
+          - rowgroup [ref=f1e152]:
+            - row [ref=f1e153]:
+              - cell "created" [ref=f1e154]
+              - cell "integer" [ref=f1e155]
+              - cell "创建时间，Unix 时间戳，单位秒" [ref=f1e156]
+            - row [ref=f1e157]:
+              - cell "data" [ref=f1e158]
+              - cell "array" [ref=f1e159]
+              - cell "生成的图片列表" [ref=f1e160]
+            - row [ref=f1e161]:
+              - cell "data[].url" [ref=f1e162]
+              - cell "string" [ref=f1e163]
+              - cell "图片 URL" [ref=f1e164]
+            - row [ref=f1e165]:
+              - cell "data[].b64_json" [ref=f1e166]
+              - cell "string" [ref=f1e167]
+              - cell "图片 Base64 编码，选择 b64_json 时返回" [ref=f1e168]
+            - row [ref=f1e169]:
+              - cell "size / quality / background" [ref=f1e170]
+              - cell "string" [ref=f1e171]
+              - cell "可选，返回的图片尺寸、画质和背景信息" [ref=f1e172]
+            - row [ref=f1e173]:
+              - cell "usage" [ref=f1e174]
+              - cell "object" [ref=f1e175]
+              - cell "可选，token 用量，具体字段以实际返回为准" [ref=f1e176]
+            - row [ref=f1e177]:
+              - cell "usage.input_tokens / usage.total_tokens" [ref=f1e178]
+              - cell "number" [ref=f1e179]
+              - cell "可选，输入与总 token 数" [ref=f1e180]
+            - row [ref=f1e181]:
+              - cell "usage.input_tokens_details.image_tokens" [ref=f1e182]
+              - cell "number" [ref=f1e183]
+              - cell "可选，参考图片的 token 数，可能为估算值" [ref=f1e184]
+        - paragraph [ref=f1e185]: size 为实际宽×高像素，例如 1024x1024、1536x1024、1024x1536。4K 模型按能力接口列出的 4K 尺寸调用，不能用前述三个尺寸覆盖全部模型。模型名称中的 1k / 4k 是别名，不是 size 参数值。未传 size 时按该模型默认值处理。transparent 背景请同时使用 png 或 webp 输出；在线调试可选透明背景和 PNG。
+      - generic [ref=f1e186]:
+        - heading "GPT · 图生图与编辑" [level=2] [ref=f1e187]
+        - paragraph [ref=f1e188]: 上传一张或两张参考图，通过 /v1/images/edits 编辑、合成或改变风格。
+        - generic [ref=f1e189]:
+          - text: POST
+          - code [ref=f1e190]: https://code.aicodeme.xyz/v1/images/edits
+        - paragraph [ref=f1e191]: 使用 multipart/form-data。单图使用 image=@文件，多图重复 image[]=@文件；用“第一张图 / 第二张图”指代上传顺序。模型名称与文生图相同。
+        - heading "请求参数" [level=3] [ref=f1e192]
+        - table [ref=f1e194]:
+          - rowgroup [ref=f1e195]:
+            - row [ref=f1e196]:
+              - columnheader "参数" [ref=f1e197]
+              - columnheader "类型" [ref=f1e198]
+              - columnheader "必填" [ref=f1e199]
+              - columnheader "说明" [ref=f1e200]
+          - rowgroup [ref=f1e201]:
+            - row [ref=f1e202]:
+              - cell "model" [ref=f1e203]
+              - cell "string" [ref=f1e204]
+              - cell "是" [ref=f1e205]
+              - cell "六个 GPT 图片模型之一，保留完整别名" [ref=f1e206]
+            - row [ref=f1e207]:
+              - cell "image / image[]" [ref=f1e208]
+              - cell "file" [ref=f1e209]
+              - cell "是" [ref=f1e210]
+              - cell "PNG / JPEG / WebP，1–2 张；每张最多 32 MiB；整个请求也最多 32 MiB，留出表单开销" [ref=f1e211]
+            - row [ref=f1e212]:
+              - cell "prompt" [ref=f1e213]
+              - cell "string" [ref=f1e214]
+              - cell "是" [ref=f1e215]
+              - cell "图片描述或编辑要求，中英文均可" [ref=f1e216]
+            - row [ref=f1e217]:
+              - cell "n" [ref=f1e218]
+              - cell "integer" [ref=f1e219]
+              - cell "否" [ref=f1e220]
+              - cell "固定为 1，建议显式填写" [ref=f1e221]
+            - row [ref=f1e222]:
+              - cell "size" [ref=f1e223]
+              - cell "string" [ref=f1e224]
+              - cell "否" [ref=f1e225]
+              - cell "1024x1024 / 1536x1024 / 1024x1536；4K 档位还支持该模型能力中列出的 4096 像素尺寸。1k / 4k 为模型别名，不直接作为 size 值。以 GET /v1/media/capabilities 返回的 sizes 为准。" [ref=f1e226]
+            - row [ref=f1e227]:
+              - cell "response_format" [ref=f1e228]
+              - cell "string" [ref=f1e229]
+              - cell "否" [ref=f1e230]
+              - cell "url（默认）或 b64_json" [ref=f1e231]
+            - row [ref=f1e232]:
+              - cell "async" [ref=f1e233]
+              - cell "boolean" [ref=f1e234]
+              - cell "否" [ref=f1e235]
+              - cell "true 立即返回任务状态；表单使用字符串 true" [ref=f1e236]
+            - row [ref=f1e237]:
+              - cell "mask" [ref=f1e238]
+              - cell "file" [ref=f1e239]
+              - cell "否" [ref=f1e240]
+              - cell "PNG 透明遮罩，与第一张参考图同尺寸；透明区域表示编辑区域，遮罩不计入参考图数量" [ref=f1e241]
+        - heading "单张参考图" [level=3] [ref=f1e242]
+        - heading "多张参考图" [level=3] [ref=f1e243]
+        - heading "使用遮罩" [level=3] [ref=f1e244]
+        - paragraph [ref=f1e245]: n、async 等表单字段使用普通文本值。不要重复提交不同名称的同一素材字段。需直接获得图片编码时，改用 response_format=b64_json。
+        - heading "响应与结果" [level=3] [ref=f1e246]
+        - paragraph [ref=f1e247]: HTTP 200 时读取 data[].url 或解码 data[].b64_json。本站 URL 通常是相对路径，拼接本站根地址并携带创建任务的原 API Key 下载。同步等待约 175 秒，也可能返回 HTTP 202 任务状态，此时保存 id 并继续查询。async:true 可立即返回任务状态；客户端断开不取消任务。
+        - heading "JSON 参考图编辑" [level=3] [ref=f1e248]
+        - paragraph [ref=f1e249]: POST /v1/images/edits 同时支持 JSON images 和 multipart image / image[]。JSON images 为有序字符串数组，可填公网 URL 或含 MIME 的 Base64 data URL；参考图数量、大小和格式按当前模型能力验证。遮罩为带透明通道的 PNG，尺寸与第一张参考图一致。
+      - generic [ref=f1e250]:
+        - heading "GPT · 保存图片" [level=2] [ref=f1e251]
+        - paragraph [ref=f1e252]: URL 下载、Base64 解码与任务恢复。
+        - table [ref=f1e254]:
+          - rowgroup [ref=f1e255]:
+            - row [ref=f1e256]:
+              - columnheader "字段" [ref=f1e257]
+              - columnheader "类型" [ref=f1e258]
+              - columnheader "说明" [ref=f1e259]
+          - rowgroup [ref=f1e260]:
+            - row [ref=f1e261]:
+              - cell "id" [ref=f1e262]
+              - cell "string" [ref=f1e263]
+              - cell "本站任务 ID，可统一查询" [ref=f1e264]
+            - row [ref=f1e265]:
+              - cell "created" [ref=f1e266]
+              - cell "integer" [ref=f1e267]
+              - cell "创建时间，Unix 秒" [ref=f1e268]
+            - row [ref=f1e269]:
+              - cell "data" [ref=f1e270]
+              - cell "array" [ref=f1e271]
+              - cell "生成的图片列表" [ref=f1e272]
+            - row [ref=f1e273]:
+              - cell "data[].url" [ref=f1e274]
+              - cell "string" [ref=f1e275]
+              - cell "制品下载路径" [ref=f1e276]
+            - row [ref=f1e277]:
+              - cell "data[].b64_json" [ref=f1e278]
+              - cell "string" [ref=f1e279]
+              - cell "Base64 文件内容" [ref=f1e280]
+            - row [ref=f1e281]:
+              - cell "usage" [ref=f1e282]
+              - cell "object" [ref=f1e283]
+              - cell "渠道返回时提供实际用量" [ref=f1e284]
+        - heading "URL 鉴权下载" [level=3] [ref=f1e285]
+        - heading "Base64 保存" [level=3] [ref=f1e286]
+        - paragraph [ref=f1e287]: URL 下载按实际 Content-Type 选择 .png / .jpg / .webp。Base64 内容是文件编码，解码后保存，无需再次请求 URL。同步响应带任务 ID 时，可用本页客户端 resume 统一查询并保存制品。
+      - button "复制本类 Markdown" [ref=f1e289] [cursor=pointer]
+    - generic [ref=f1e290]:
+      - text: 词元互联 · 所有生成请求均经过本站 API。接口地址 https://code.aicodeme.xyz ·
+      - link "Python 客户端" [ref=f1e291] [cursor=pointer]:
+        - /url: ./examples/imagevideo.py
+      - text: ·
+      - link "JavaScript 客户端" [ref=f1e292] [cursor=pointer]:
+        - /url: ./examples/imagevideo.mjs

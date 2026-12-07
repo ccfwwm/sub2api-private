@@ -1,0 +1,107 @@
+package loginprotection
+
+import (
+	"context"
+	"database/sql"
+	"net/netip"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/lib/pq"
+	"github.com/stretchr/testify/require"
+
+	"github.com/Wei-Shaw/sub2api/migrations"
+)
+
+func TestPostgresBanTransitions(t *testing.T) {
+	dsn := os.Getenv("SUB2API_LOGIN_TEST_DSN")
+	if dsn == "" {
+		t.Skip("SUB2API_LOGIN_TEST_DSN must point to an empty disposable PostgreSQL database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	db, err := sql.Open("postgres", dsn)
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+	_, err = db.ExecContext(ctx, `CREATE TABLE users (email text NOT NULL, deleted_at timestamptz);
+		CREATE TABLE settings (key text PRIMARY KEY, value text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
+		INSERT INTO settings (key,value) VALUES ('example', 'plain text');`)
+	require.NoError(t, err)
+	migration, err := migrations.FS.ReadFile("264_login_protection.sql")
+	require.NoError(t, err)
+	for i := 0; i < 2; i++ {
+		_, err = db.ExecContext(ctx, string(migration))
+		require.NoError(t, err)
+	}
+	store := NewStore(db)
+	settings := DefaultSettings()
+	settings.AutoBanEnabled = true
+	_, err = db.ExecContext(ctx, "INSERT INTO users (email) VALUES (E'\\tAdmin-legacy@example.net')")
+	require.NoError(t, err)
+	require.ErrorIs(t, store.SaveSettings(ctx, settings), ErrReservedEmailInUse)
+	_, err = db.ExecContext(ctx, "UPDATE users SET email='normal@example.net'")
+	require.NoError(t, err)
+	require.NoError(t, store.SaveSettings(ctx, settings))
+	_, err = db.ExecContext(ctx, "UPDATE users SET email='Admin-new@example.net'")
+	var pgErr *pq.Error
+	require.ErrorAs(t, err, &pgErr)
+	require.Equal(t, "users_reserved_login_email", pgErr.Constraint)
+
+	listener := pq.NewListener(dsn, time.Second, time.Second, nil)
+	defer func() { _ = listener.Close() }()
+	require.NoError(t, listener.Listen(NotifyChannel))
+	ip := netip.MustParseAddr("2001:db8:1234::10")
+	event := func() {
+		t.Helper()
+		select {
+		case notice := <-listener.Notify:
+			require.NotNil(t, notice)
+			require.Equal(t, ip.String(), notice.Extra)
+		case <-time.After(3 * time.Second):
+			t.Fatal("no notification for login ban")
+		}
+	}
+	yes, err := store.BanReservedLogin(ctx, ip)
+	require.NoError(t, err)
+	require.True(t, yes)
+	event()
+	yes, err = store.BanReservedLogin(ctx, ip)
+	require.NoError(t, err)
+	require.False(t, yes)
+	initial, err := store.BanByIP(ctx, ip.String())
+	require.NoError(t, err)
+	require.EqualValues(t, 1, initial.Revision)
+	require.True(t, initial.Active)
+	require.NoError(t, store.Acknowledge(ctx, initial, "applied", "failed"))
+	outstanding, err := store.OutstandingAfter(ctx, "", 10)
+	require.NoError(t, err)
+	require.Len(t, outstanding, 1)
+	yes, err = store.Unban(ctx, ip)
+	require.NoError(t, err)
+	require.True(t, yes)
+	event()
+	require.NoError(t, store.Acknowledge(ctx, initial, "applied", "applied"))
+	unban, err := store.BanByIP(ctx, ip.String())
+	require.NoError(t, err)
+	require.False(t, unban.Active)
+	require.Equal(t, "pending", unban.NginxStatus)
+	yes, err = store.BanReservedLogin(ctx, ip)
+	require.NoError(t, err)
+	require.True(t, yes)
+	event()
+
+	_, err = db.ExecContext(ctx, `ALTER TABLE login_ip_bans DISABLE TRIGGER login_ip_ban_notice;
+		INSERT INTO login_ip_bans (ip, active, reason, firewall_status, nginx_status)
+		SELECT ('11.0.0.0'::inet + n), true, 'fixture', 'applied', 'applied' FROM generate_series(1, 5000) AS n;
+		ALTER TABLE login_ip_bans ENABLE TRIGGER login_ip_ban_notice;`)
+	require.NoError(t, err)
+	outstanding, err = store.OutstandingAfter(ctx, "", 128)
+	require.NoError(t, err)
+	require.Len(t, outstanding, 1)
+	require.Equal(t, ip.String(), outstanding[0].IP)
+	items, count, err := store.List(ctx, 1, 20)
+	require.NoError(t, err)
+	require.Equal(t, 5001, count)
+	require.Len(t, items, 20)
+}

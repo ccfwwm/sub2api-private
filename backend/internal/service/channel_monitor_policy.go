@@ -29,6 +29,9 @@ func resolveMonitorPolicy(c domain.MonitorProbeConfig, model, kind string) resol
 	case "video":
 		p.NormalLatency = 300 * time.Second
 		p.RequestTimeout = 180 * time.Second
+	case "video_sync":
+		p.NormalLatency = 150 * time.Second
+		p.RequestTimeout = 180 * time.Second
 	case "audio":
 		p.NormalLatency = 60 * time.Second
 		p.RequestTimeout = 180 * time.Second
@@ -102,6 +105,9 @@ func validateMonitorPolicy(c domain.MonitorProbeConfig, provider, probeType stri
 				// A saved template reference is resolved again before submission.
 				// Its delivery mode cannot be inferred from the media type.
 				async = cap.Template == nil && cap.TemplateRef != nil || cap.Template != nil && cap.Template.Mode == "async"
+				if kind == "video" && cap.Template != nil && !async {
+					kind = "video_sync"
+				}
 			}
 		}
 		p := resolveMonitorPolicy(c, model, kind)

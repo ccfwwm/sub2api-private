@@ -1,0 +1,245 @@
+- generic [ref=f4e3]:
+  - complementary [ref=f4e4]:
+    - generic [ref=f4e5]:
+      - link [ref=f4e6] [cursor=pointer]:
+        - /url: /dashboard
+        - img "Logo" [ref=f4e7]
+      - link "词元互联" [ref=f4e9] [cursor=pointer]:
+        - /url: /dashboard
+    - navigation [ref=f4e10]:
+      - generic [ref=f4e11]:
+        - link "仪表盘" [ref=f4e12] [cursor=pointer]:
+          - /url: /dashboard
+        - link "API 密钥" [ref=f4e16] [cursor=pointer]:
+          - /url: /keys
+        - link "模型广场" [ref=f4e20] [cursor=pointer]:
+          - /url: /model-plaza?embedded=1
+        - link "多媒体模型能力" [ref=f4e24] [cursor=pointer]:
+          - /url: /media-capabilities
+        - link "多媒体接口文档" [ref=f4e29] [cursor=pointer]:
+          - /url: /media-docs
+        - link "使用记录" [ref=f4e34] [cursor=pointer]:
+          - /url: /usage
+        - link "媒体任务" [ref=f4e38] [cursor=pointer]:
+          - /url: /media-tasks
+        - link "可用渠道" [ref=f4e43] [cursor=pointer]:
+          - /url: /available-channels
+        - link "渠道状态" [ref=f4e47] [cursor=pointer]:
+          - /url: /monitor
+        - link "我的订阅" [ref=f4e51] [cursor=pointer]:
+          - /url: /subscriptions
+        - link "充值/订阅" [ref=f4e55] [cursor=pointer]:
+          - /url: /purchase
+        - link "我的订单" [ref=f4e63] [cursor=pointer]:
+          - /url: /orders
+        - link "兑换" [ref=f4e67] [cursor=pointer]:
+          - /url: /redeem
+        - link "个人资料" [ref=f4e71] [cursor=pointer]:
+          - /url: /profile
+        - link "zerowall" [ref=f4e75] [cursor=pointer]:
+          - /url: /custom/4ce4001b3895d5c2
+    - generic [ref=f4e77]:
+      - button "深色模式" [ref=f4e78] [cursor=pointer]
+      - button "收起" [ref=f4e82] [cursor=pointer]
+  - generic [ref=f4e86]:
+    - banner [ref=f4e87]:
+      - generic [ref=f4e88]:
+        - generic [ref=f4e90]:
+          - heading "使用记录" [level=1] [ref=f4e91]
+          - paragraph [ref=f4e92]: 查看和分析您的 API 使用历史
+        - generic [ref=f4e93]:
+          - button "公告" [ref=f4e95] [cursor=pointer]
+          - link "模型广场" [ref=f4e98] [cursor=pointer]:
+            - /url: /model-plaza?embedded=1
+          - button "🇨🇳 ZH" [ref=f4e103] [cursor=pointer]:
+            - generic [ref=f4e104]: 🇨🇳
+            - generic [ref=f4e105]: ZH
+          - generic [ref=f4e108]:
+            - generic [ref=f4e111]: $107.19
+            - generic [ref=f4e112]: 冻结金额 $1.50
+          - button "用户菜单" [ref=f4e114] [cursor=pointer]:
+            - generic [ref=f4e115]: "40"
+            - generic [ref=f4e117]:
+              - generic [ref=f4e118]: "404922381"
+              - generic [ref=f4e119]: 用户
+    - main [ref=f4e122]:
+      - generic [ref=f4e123]:
+        - generic [ref=f4e124]:
+          - generic [ref=f4e129]:
+            - paragraph [ref=f4e130]: 总请求数
+            - paragraph [ref=f4e131]: "0"
+            - paragraph [ref=f4e132]: 所选范围内
+          - generic [ref=f4e137]:
+            - paragraph [ref=f4e138]: 总 Token
+            - paragraph [ref=f4e139]: "0"
+            - paragraph [ref=f4e140]:
+              - generic [ref=f4e141]: "输入: 0"
+              - generic [ref=f4e142]: /
+              - generic [ref=f4e143]: "输出: 0"
+              - generic [ref=f4e144]: /
+              - generic [ref=f4e145]: "缓存: 0"
+          - generic [ref=f4e153]:
+            - paragraph [ref=f4e154]: 总消费
+            - paragraph [ref=f4e155]: $0.0000
+            - paragraph [ref=f4e156]:
+              - generic [ref=f4e157]: 标准 $0.0000
+          - generic [ref=f4e162]:
+            - paragraph [ref=f4e163]: 平均耗时
+            - paragraph [ref=f4e164]: 0ms
+        - generic [ref=f4e165]:
+          - generic [ref=f4e167]:
+            - generic [ref=f4e168]:
+              - generic [ref=f4e169]: "时间范围:"
+              - button "近24小时" [ref=f4e171] [cursor=pointer]
+            - generic [ref=f4e179]:
+              - generic [ref=f4e180]: "粒度:"
+              - button "Select option" [ref=f4e183] [cursor=pointer]:
+                - generic [ref=f4e184]: 按小时
+          - generic [ref=f4e188]:
+            - generic [ref=f4e189]:
+              - generic [ref=f4e190]:
+                - heading "模型分布" [level=3] [ref=f4e191]
+                - generic [ref=f4e193]:
+                  - button "按 Token" [ref=f4e194] [cursor=pointer]
+                  - button "按实际消费" [ref=f4e195] [cursor=pointer]
+              - status "加载中..." [ref=f4e197]
+            - generic [ref=f4e199]:
+              - generic [ref=f4e200]:
+                - heading "分组使用分布" [level=3] [ref=f4e201]
+                - generic [ref=f4e202]:
+                  - button "按 Token" [ref=f4e203] [cursor=pointer]
+                  - button "按实际消费" [ref=f4e204] [cursor=pointer]
+              - status "加载中..." [ref=f4e206]
+          - generic [ref=f4e208]:
+            - generic [ref=f4e209]:
+              - generic [ref=f4e210]:
+                - heading "端点分布" [level=3] [ref=f4e211]
+                - generic [ref=f4e213]:
+                  - button "按 Token" [ref=f4e214] [cursor=pointer]
+                  - button "按实际消费" [ref=f4e215] [cursor=pointer]
+              - status "加载中..." [ref=f4e217]
+            - generic [ref=f4e219]:
+              - heading "Token 使用趋势" [level=3] [ref=f4e220]
+              - status "加载中..." [ref=f4e222]
+        - generic [ref=f4e224]:
+          - generic [ref=f4e225]:
+            - button "用量明细" [ref=f4e226] [cursor=pointer]
+            - button "媒体任务" [ref=f4e227] [cursor=pointer]
+          - generic [ref=f4e229]:
+            - generic [ref=f4e230]:
+              - generic [ref=f4e231]:
+                - generic [ref=f4e232]: API 密钥
+                - button "Select option" [ref=f4e234] [cursor=pointer]:
+                  - generic [ref=f4e235]: 请选择
+              - generic [ref=f4e239]:
+                - generic [ref=f4e240]: 模型
+                - button "Select option" [ref=f4e242] [cursor=pointer]:
+                  - generic [ref=f4e243]: 请选择
+              - generic [ref=f4e247]:
+                - generic [ref=f4e248]: 分组
+                - button "Select option" [ref=f4e250] [cursor=pointer]:
+                  - generic [ref=f4e251]: 请选择
+              - generic [ref=f4e255]:
+                - generic [ref=f4e256]: 类型
+                - button "Select option" [ref=f4e258] [cursor=pointer]:
+                  - generic [ref=f4e259]: 请选择
+              - generic [ref=f4e263]:
+                - generic [ref=f4e264]: 请求类别
+                - button "Select option" [ref=f4e266] [cursor=pointer]:
+                  - generic [ref=f4e267]: 全部请求
+              - generic [ref=f4e271]:
+                - generic [ref=f4e272]: 计费类型
+                - button "Select option" [ref=f4e274] [cursor=pointer]:
+                  - generic [ref=f4e275]: 全部计费类型
+              - generic [ref=f4e279]:
+                - generic [ref=f4e280]: 计费模式
+                - button "Select option" [ref=f4e282] [cursor=pointer]:
+                  - generic [ref=f4e283]: 全部计费模式
+            - generic [ref=f4e287]:
+              - button "刷新" [disabled] [ref=f4e288]
+              - button "重置" [ref=f4e289] [cursor=pointer]
+              - button "列设置" [ref=f4e291] [cursor=pointer]
+              - button "导出 CSV" [ref=f4e295] [cursor=pointer]
+          - generic [ref=f4e296]:
+            - button "批量获取地区" [disabled] [ref=f4e298]
+            - table [ref=f4e301]:
+              - rowgroup [ref=f4e302]:
+                - row [ref=f4e303]:
+                  - columnheader "API 密钥" [ref=f4e304]
+                  - columnheader "模型" [ref=f4e307] [cursor=pointer]
+                  - columnheader "推理强度" [ref=f4e315]
+                  - columnheader "端点" [ref=f4e318]
+                  - columnheader "IP" [ref=f4e321]
+                  - columnheader "分组" [ref=f4e324]
+                  - columnheader "类型" [ref=f4e327]
+                  - columnheader "计费模式" [ref=f4e330]
+                  - columnheader "Token" [ref=f4e333]
+                  - columnheader "费用" [ref=f4e336]
+                  - columnheader "延迟" [ref=f4e339]
+                  - columnheader "时间" [ref=f4e342] [cursor=pointer]
+              - rowgroup [ref=f4e350]:
+                - row [ref=f4e351]:
+                  - cell [ref=f4e352]
+                  - cell [ref=f4e355]
+                  - cell [ref=f4e358]
+                  - cell [ref=f4e361]
+                  - cell [ref=f4e364]
+                  - cell [ref=f4e367]
+                  - cell [ref=f4e370]
+                  - cell [ref=f4e373]
+                  - cell [ref=f4e376]
+                  - cell [ref=f4e379]
+                  - cell [ref=f4e382]
+                  - cell [ref=f4e385]
+                - row [ref=f4e388]:
+                  - cell [ref=f4e389]
+                  - cell [ref=f4e392]
+                  - cell [ref=f4e395]
+                  - cell [ref=f4e398]
+                  - cell [ref=f4e401]
+                  - cell [ref=f4e404]
+                  - cell [ref=f4e407]
+                  - cell [ref=f4e410]
+                  - cell [ref=f4e413]
+                  - cell [ref=f4e416]
+                  - cell [ref=f4e419]
+                  - cell [ref=f4e422]
+                - row [ref=f4e425]:
+                  - cell [ref=f4e426]
+                  - cell [ref=f4e429]
+                  - cell [ref=f4e432]
+                  - cell [ref=f4e435]
+                  - cell [ref=f4e438]
+                  - cell [ref=f4e441]
+                  - cell [ref=f4e444]
+                  - cell [ref=f4e447]
+                  - cell [ref=f4e450]
+                  - cell [ref=f4e453]
+                  - cell [ref=f4e456]
+                  - cell [ref=f4e459]
+                - row [ref=f4e462]:
+                  - cell [ref=f4e463]
+                  - cell [ref=f4e466]
+                  - cell [ref=f4e469]
+                  - cell [ref=f4e472]
+                  - cell [ref=f4e475]
+                  - cell [ref=f4e478]
+                  - cell [ref=f4e481]
+                  - cell [ref=f4e484]
+                  - cell [ref=f4e487]
+                  - cell [ref=f4e490]
+                  - cell [ref=f4e493]
+                  - cell [ref=f4e496]
+                - row [ref=f4e499]:
+                  - cell [ref=f4e500]
+                  - cell [ref=f4e503]
+                  - cell [ref=f4e506]
+                  - cell [ref=f4e509]
+                  - cell [ref=f4e512]
+                  - cell [ref=f4e515]
+                  - cell [ref=f4e518]
+                  - cell [ref=f4e521]
+                  - cell [ref=f4e524]
+                  - cell [ref=f4e527]
+                  - cell [ref=f4e530]
+                  - cell [ref=f4e533]

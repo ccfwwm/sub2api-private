@@ -1,0 +1,22 @@
+- generic [ref=f19e5]:
+  - generic [ref=f19e6]:
+    - img "Logo" [ref=f19e8]
+    - heading "Sub2API" [level=1] [ref=f19e9]
+    - paragraph [ref=f19e10]: Subscription to API Conversion Platform
+  - generic [ref=f19e12]:
+    - generic [ref=f19e13]:
+      - heading "欢迎回来" [level=2] [ref=f19e14]
+      - paragraph [ref=f19e15]: 登录您的账户以继续
+    - generic [ref=f19e16]:
+      - generic [ref=f19e17]:
+        - generic [ref=f19e18]: 邮箱
+        - textbox "邮箱" [disabled] [ref=f19e20]:
+          - /placeholder: 请输入邮箱
+      - generic [ref=f19e21]:
+        - generic [ref=f19e22]: 密码
+        - generic [ref=f19e23]:
+          - textbox "密码" [disabled] [ref=f19e24]:
+            - /placeholder: 请输入密码
+          - button [disabled] [ref=f19e25]
+      - button "登录" [disabled] [ref=f19e28]
+  - generic [ref=f19e31]: © 2026 Sub2API. All rights reserved.

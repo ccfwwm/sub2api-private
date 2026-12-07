@@ -1,0 +1,20 @@
+[Unit]
+Description=Finite Sub2API NUMA CPU affinity experiment (%i)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 -B /root/sub2api-ops/numa_experiment_%i.py run --directory /root/sub2api-ops/state/numa-experiment-%i
+ExecStopPost=/usr/bin/python3 -B /root/sub2api-ops/numa_experiment_%i.py guard --directory /root/sub2api-ops/state/numa-experiment-%i
+Restart=no
+RuntimeMaxSec=90000
+TimeoutStopSec=60
+Nice=10
+StandardOutput=append:/root/sub2api-ops/numa-experiment-%i.log
+StandardError=append:/root/sub2api-ops/numa-experiment-%i.log
+
+[Install]
+WantedBy=multi-user.target

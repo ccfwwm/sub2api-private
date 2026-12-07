@@ -167,8 +167,13 @@ export default {
     announcements: '公告',
     apiKeys: 'API 密钥',
     mediaCapabilities: '多媒体模型能力',
-    imagevideoDocs: '多媒体接口文档',
+    imagevideoDocs: '文档',
+    interfaceDocs: '文档',
     batchImage: '批量生图',
+    imageStudio: '图万物',
+    imageStudioOpening: '正在打开图万物…',
+    imageStudioUnavailable: '暂时无法打开图万物，请重试。',
+    imageStudioRetry: '重试',
     usage: '使用记录',
     redeem: '兑换',
     affiliate: '邀请返利',
@@ -225,10 +230,17 @@ export default {
 
   // Auth
   auth: {
+    portal: {
+      headline: '让 AI 接入你的工作流',
+      caption: '管理 API Key、接入模型，并查看每次调用的用量。',
+      showPassword: '显示密码',
+      hidePassword: '隐藏密码',
+    },
     welcomeBack: '欢迎回来',
     signInToAccount: '登录您的账户以继续',
     signIn: '登录',
     signingIn: '登录中...',
+    loginCooldown: '尝试次数过多，请在 {minutes} 分 {seconds} 秒后重试。',
     passkeySignIn: '使用 Passkey 登录',
     passkeySigningIn: '正在等待 Passkey...',
     passkeyCancelled: '已取消 Passkey 登录。',

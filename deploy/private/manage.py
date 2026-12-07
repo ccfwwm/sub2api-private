@@ -514,15 +514,15 @@ class Manager:
             if docs['Config']['Image'] != docs_target or not docs['State']['Running']:
                 raise ValueError('running documentation image differs from requested image')
             self.c.wait_command(['docker', 'exec', docs_name, 'wget', '-q', '-T', '5', '-O', '/dev/null', 'http://127.0.0.1:8080/health'], 60)
-            html = run(['curl', '-fsS', '--max-time', '10', 'http://127.0.0.1:8082/docs/imagevideo']).decode(errors='replace')
-            if '词元互联图片、视频与音乐接口文档' not in html:
+            html = run(['curl', '-fsS', '--max-time', '10', 'http://127.0.0.1:8082/docs/index.html']).decode(errors='replace')
+            if '文档 · 词元互联' not in html:
                 raise ValueError('documentation route content check failed')
         self.sync_docs_proxy('docs-web' in target.get('services', {}))
         if 'docs-web' in target.get('services', {}) and self.docs_proxy_enabled and self.nginx_vhost.is_file():
             html = run(['curl', '-kfsS', '--max-time', '10', '--resolve',
                         'code.aicodeme.xyz:443:127.0.0.1',
-                        'https://code.aicodeme.xyz/docs/imagevideo']).decode(errors='replace')
-            if '词元互联图片、视频与音乐接口文档' not in html:
+                        'https://code.aicodeme.xyz/docs/index.html']).decode(errors='replace')
+            if '文档 · 词元互联' not in html:
                 raise ValueError('public Nginx documentation route check failed')
 
     @staticmethod

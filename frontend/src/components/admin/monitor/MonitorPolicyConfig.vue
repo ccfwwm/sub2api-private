@@ -18,7 +18,10 @@ const { t } = useI18n()
 const selected = ref('')
 const models = computed(() => [...new Set(props.models.map(v => v.trim()).filter(Boolean))])
 const config = computed(() => props.modelValue ?? { defaults: {}, models: {} })
-const current = computed(() => selected.value ? config.value.models?.[selected.value] ?? {} : config.value.defaults ?? {})
+function modelPolicy(config: MonitorProbeConfig, model: string) {
+  return config.models && Object.prototype.hasOwnProperty.call(config.models, model) ? config.models[model] : undefined
+}
+const current = computed(() => selected.value ? modelPolicy(config.value, selected.value) ?? {} : config.value.defaults ?? {})
 const templates = ref<MediaConfigRecord[]>([])
 watch(() => props.provider, async provider => {
   if (provider === 'imagevideo') {
@@ -27,18 +30,24 @@ watch(() => props.provider, async provider => {
 }, { immediate: true })
 const media = computed(() => props.body?.media_monitor as { models?: Record<string, { capability?: { media_type?: string; execution_template?: { mode?: string }; template_ref?: { id: string } }; parameters?: { prompt?: string } }> } | undefined)
 function kind(model: string) { return props.provider === 'imagevideo' ? media.value?.models?.[model]?.capability?.media_type ?? 'image' : props.probeType }
+function executionMode(model: string) {
+  const cap = media.value?.models?.[model]?.capability
+  const row = templates.value.find(row => row.id === cap?.template_ref?.id)
+  return cap?.execution_template?.mode ?? (row?.published_config ?? row?.config)?.mode
+}
 function defaults(model: string): MonitorProbePolicy {
   const type = kind(model)
-  return { normal_latency_ms: ({ image: 90000, video: 300000, audio: 60000 } as Record<string, number>)[type] ?? 6000, request_timeout_ms: ['image', 'video', 'audio'].includes(type) ? 180000 : 45000, observation_timeout_ms: 3600000 }
+  const mode = executionMode(model)
+  const videoNormalLatency = mode === 'sync_json' || mode === 'sync_binary' ? 150000 : 300000
+  return { normal_latency_ms: ({ image: 90000, video: videoNormalLatency, audio: 60000 } as Record<string, number>)[type] ?? 6000, request_timeout_ms: ['image', 'video', 'audio'].includes(type) ? 180000 : 45000, observation_timeout_ms: 3600000 }
 }
-function effective(model: string) { return { ...defaults(model), ...config.value.defaults, ...config.value.models?.[model] } }
+function effective(model: string) { return { ...defaults(model), ...config.value.defaults, ...modelPolicy(config.value, model) } }
 const inherited = computed(() => selected.value ? { ...defaults(selected.value), ...config.value.defaults } : defaults(models.value[0] ?? ''))
 const promptExternal = computed(() => props.probeType === 'custom' || (props.provider !== 'imagevideo' && props.bodyMode === 'replace'))
 const valid = computed(() => (models.value.length ? models.value : ['']).every(model => {
   const p = effective(model)
   const cap = media.value?.models?.[model]?.capability
-  const row = templates.value.find(row => row.id === cap?.template_ref?.id)
-  const mode = cap?.execution_template?.mode ?? (row?.published_config ?? row?.config)?.mode
+  const mode = executionMode(model)
   const async = props.provider === 'imagevideo' && (mode === 'async' || (!mode && !!cap?.template_ref))
   const limit = async ? p.observation_timeout_ms! : p.request_timeout_ms!
   return (p.normal_latency_ms ?? 0) > 0 && p.normal_latency_ms! < limit
@@ -50,11 +59,12 @@ watch(valid, value => emit('validity', value), { immediate: true })
 watch(models, value => { if (selected.value && !value.includes(selected.value)) selected.value = '' })
 function update(key: keyof MonitorProbePolicy, value: string) {
   const c: MonitorProbeConfig = JSON.parse(JSON.stringify(config.value))
-  c.defaults ??= {}; c.models ??= {}
-  const target = selected.value ? (c.models[selected.value] ??= {}) : c.defaults
+  c.defaults ??= {}
+  const target = selected.value ? modelPolicy(c, selected.value) ?? {} : c.defaults
   if (value === '') delete target[key]
   else if (key === 'prompt') target.prompt = value
   else target[key] = Math.round(Number(value) * 1000)
+  if (selected.value) c.models = { ...c.models, [selected.value]: target }
   emit('update:modelValue', c)
 }
 const fields = ['normal_latency_ms', 'request_timeout_ms', 'observation_timeout_ms'] as const

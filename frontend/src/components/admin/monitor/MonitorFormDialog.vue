@@ -78,7 +78,9 @@
         </p>
       </div>
 
-      <div v-if="form.provider === PROVIDER_OPENAI && usesProbePart" class="rounded-lg border border-blue-100 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/10">
+      <MonitorProbeConfig v-if="usesProbePart && form.provider !== PROVIDER_IMAGEVIDEO" v-model="form.probe" :provider="form.provider" labeled-execution @validity="probeConfigValid = $event" />
+
+      <div v-if="form.provider === PROVIDER_OPENAI && usesProbePart && form.probe.probe_type === 'text'" class="rounded-lg border border-blue-100 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/10">
         <label class="input-label">{{ t('admin.channelMonitor.form.apiMode') }}</label>
         <div class="grid gap-3 sm:grid-cols-2">
           <button
@@ -96,63 +98,127 @@
         </div>
       </div>
 
+      <section v-if="usesProbePart" class="space-y-2">
+        <div class="grid items-end gap-3 sm:grid-cols-2">
+          <div>
+            <label for="monitor-key-group" class="input-label">{{ t('admin.channelMonitor.form.keyGroup') }}</label>
+            <Select
+              id="monitor-key-group"
+              :model-value="keyGroupID"
+              :options="keyGroupOptions"
+              :placeholder="t('admin.channelMonitor.form.selectKeyGroup')"
+              :aria-label="t('admin.channelMonitor.form.keyGroup')"
+              :loading="groupsLoading"
+              :disabled="creatingKey"
+              searchable
+              clearable
+              @update:model-value="selectKeyGroup"
+            />
+          </div>
+          <div>
+            <label for="monitor-group-key" class="input-label">{{ t('admin.channelMonitor.form.useMyKey') }}</label>
+            <div class="flex gap-2">
+              <Select
+                id="monitor-group-key"
+                class="min-w-0 flex-1"
+                :model-value="selectedKeyID"
+                :options="keyOptions"
+                :placeholder="t('admin.channelMonitor.form.selectKeyTitle')"
+                :aria-label="t('admin.channelMonitor.form.selectKeyTitle')"
+                :empty-text="t('admin.channelMonitor.form.noActiveKey')"
+                :loading="keysLoading"
+                :disabled="keyGroupID === null || creatingKey"
+                searchable
+                clearable
+                @update:model-value="selectKey"
+              />
+              <button type="button" class="btn btn-secondary shrink-0" :disabled="keyGroupID === null || creatingKey || submitting" @click="createGroupKey">
+                {{ t(creatingKey ? 'common.submitting' : 'admin.channelMonitor.form.createGroupKey') }}
+              </button>
+            </div>
+          </div>
+        </div>
+        <p v-if="groupsError || keysError" role="alert" class="flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
+          {{ t(groupsError ? 'admin.channelMonitor.form.loadKeyGroupsFailed' : 'admin.channelMonitor.form.loadKeysFailed') }}
+          <button type="button" class="underline" @click="groupsError ? loadKeyGroups() : loadGroupKeys()">{{ t('admin.channelMonitor.form.retry') }}</button>
+        </p>
+      </section>
+
       <div v-if="usesProbePart">
         <label class="input-label">{{ t('admin.channelMonitor.form.endpoint') }} <span class="text-red-500">*</span></label>
         <div class="flex gap-2">
-          <input v-model="form.endpoint" data-testid="monitor-endpoint" type="text" required class="input flex-1" :placeholder="t('admin.channelMonitor.form.endpointPlaceholder')" />
-          <button type="button" @click="useCurrentDomain" class="btn btn-secondary whitespace-nowrap">
+          <input v-model="form.endpoint" data-testid="monitor-endpoint" type="text" required :readonly="selectedKeyID !== null" class="input flex-1" :placeholder="t('admin.channelMonitor.form.endpointPlaceholder')" />
+          <button v-if="selectedKeyID === null" type="button" @click="useCurrentDomain" class="btn btn-secondary whitespace-nowrap">
             {{ t('admin.channelMonitor.form.useCurrentDomain') }}
           </button>
         </div>
       </div>
 
-      <div v-if="usesProbePart">
+      <div v-if="usesProbePart && selectedKeyID === null">
         <label class="input-label">
           {{ t('admin.channelMonitor.form.apiKey') }}<span v-if="!editing" class="text-red-500"> *</span>
         </label>
-        <div class="flex gap-2">
-          <input
-            v-model="form.api_key"
-            type="password"
-            :required="!editing"
-            class="input flex-1"
-            :placeholder="editing ? t('admin.channelMonitor.form.apiKeyEditPlaceholder') : t('admin.channelMonitor.form.apiKeyPlaceholder')"
-          />
-          <button type="button" @click="openMyKeyPicker" class="btn btn-secondary whitespace-nowrap">
-            {{ t('admin.channelMonitor.form.useMyKey') }}
-          </button>
-        </div>
+        <input
+          v-model="form.api_key"
+          type="password"
+          autocomplete="new-password"
+          :required="!hasSavedKey"
+          class="input"
+          :placeholder="hasSavedKey ? t('admin.channelMonitor.form.apiKeyEditPlaceholder') : t('admin.channelMonitor.form.apiKeyPlaceholder')"
+        />
         <p v-if="editing && editing.api_key_masked" class="mt-1 text-xs text-gray-400">{{ editing.api_key_masked }}</p>
       </div>
 
-      <div v-if="usesProbePart">
+      <div v-if="usesProbePart" class="space-y-2">
         <label class="input-label">{{ t('admin.channelMonitor.form.primaryModel') }} <span v-if="form.probe.probe_type !== 'custom'" class="text-red-500">*</span></label>
-        <input
-          v-model="form.primary_model"
-          :required="form.probe.probe_type !== 'custom'"
-          data-testid="monitor-primary-model"
-          type="text"
-          class="input font-medium"
-          :class="getPlatformTextClass(form.provider)"
-          :placeholder="t('admin.channelMonitor.form.primaryModelPlaceholder')"
-        />
+        <div class="flex gap-2">
+          <Select
+            :model-value="form.primary_model"
+            data-testid="monitor-primary-model"
+            class="min-w-0 flex-1"
+            :options="primaryModelOptions"
+            :loading="modelsLoading"
+            :placeholder="t('admin.channelMonitor.form.chooseModel')"
+            :aria-label="t('admin.channelMonitor.form.primaryModel')"
+            :creatable="discoveredModels === null"
+            :creatable-prefix="t('admin.channelMonitor.form.useModelID')"
+            searchable
+            clearable
+            @update:model-value="selectPrimaryModel"
+          />
+          <button v-if="form.probe.probe_type !== 'custom'" type="button" class="btn btn-secondary shrink-0" :disabled="!canDiscoverModels || modelsLoading" @click="loadModels">
+            {{ t(modelsLoading ? 'common.loading' : 'admin.channelMonitor.form.loadModels') }}
+          </button>
+        </div>
+        <p v-if="modelListError || discoveredModels?.length === 0" role="status" class="text-xs text-amber-600 dark:text-amber-400">
+          {{ t(modelListError ? 'admin.channelMonitor.form.loadModelsFailed' : 'admin.channelMonitor.form.noModels') }}
+        </p>
       </div>
 
       <div v-if="usesProbePart && form.probe.probe_type !== 'custom'">
         <label class="input-label">{{ t('admin.channelMonitor.form.extraModels') }}</label>
-        <ModelTagInput
-          :models="form.extra_models"
-          :platform="form.provider"
-          :placeholder="t('admin.channelMonitor.form.extraModelsPlaceholder')"
-          @update:models="form.extra_models = $event"
+        <Select
+          :model-value="null"
+          data-testid="monitor-extra-model"
+          :options="extraModelOptions"
+          :loading="modelsLoading"
+          :placeholder="t('admin.channelMonitor.form.chooseExtraModel')"
+          :aria-label="t('admin.channelMonitor.form.extraModels')"
+          :creatable="discoveredModels === null"
+          :creatable-prefix="t('admin.channelMonitor.form.useModelID')"
+          searchable
+          @update:model-value="addExtraModel"
         />
+        <div v-if="form.extra_models.length" class="mt-2 flex flex-wrap gap-2">
+          <button v-for="model in form.extra_models" :key="model" type="button" class="rounded-md px-2 py-1 text-xs" :class="getPlatformTagClass(form.provider)" :aria-label="t('admin.channelMonitor.form.removeModel', { model })" @click="form.extra_models = form.extra_models.filter(item => item !== model)">
+            {{ model }} <span aria-hidden="true">×</span>
+          </button>
+        </div>
       </div>
 
-      <MonitorProbeConfig v-if="usesProbePart && form.provider !== PROVIDER_IMAGEVIDEO" v-model="form.probe" :provider="form.provider" @validity="probeConfigValid = $event" />
+      <MonitorMediaConfig v-if="usesProbePart && form.provider === PROVIDER_IMAGEVIDEO" v-model="form.body_override" :models="[form.primary_model, ...form.extra_models]" :gateway-platform="selectedKeyID !== null ? selectedKeyGroup?.platform : undefined" @validity="mediaConfigValid = $event" />
 
       <MonitorPolicyConfig v-if="usesProbePart" v-model="form.probe.probe_config" :models="[form.primary_model, ...form.extra_models]" :provider="form.provider" :probe-type="form.probe.probe_type" :body="form.body_override" :body-mode="form.body_override_mode" @validity="policyConfigValid = $event" />
-
-      <MonitorMediaConfig v-if="form.provider === PROVIDER_IMAGEVIDEO" v-model="form.body_override" :models="[form.primary_model, ...form.extra_models]" @validity="mediaConfigValid = $event" />
 
       <div>
         <label class="input-label">{{ t('admin.channelMonitor.form.groupName') }}</label>
@@ -218,7 +284,7 @@
         <button
           type="submit"
           form="channel-monitor-form"
-          :disabled="submitting || !policyConfigValid || (usesProbePart && form.provider !== PROVIDER_IMAGEVIDEO && !probeConfigValid) || (form.provider === PROVIDER_IMAGEVIDEO && !mediaConfigValid)"
+          :disabled="submitting || creatingKey || !policyConfigValid || (usesProbePart && form.provider !== PROVIDER_IMAGEVIDEO && !probeConfigValid) || (form.provider === PROVIDER_IMAGEVIDEO && !mediaConfigValid)"
           class="btn btn-primary"
         >
           {{ submitting
@@ -229,22 +295,13 @@
     </template>
   </BaseDialog>
 
-  <MonitorKeyPickerDialog
-    :show="showKeyPicker"
-    :loading="myKeysLoading"
-    :keys="myActiveKeys"
-    :provider="form.provider"
-    :user-group-rates="userGroupRates"
-    @close="showKeyPicker = false"
-    @pick="pickMyKey"
-  />
 </template>
 
 <script setup lang="ts">
 import MonitorPolicyConfig from './MonitorPolicyConfig.vue'
 import MonitorProbeConfig from './MonitorProbeConfig.vue'
-import { monitorProbeDefaults, type MonitorProbeSettings } from '@/api/admin/channelMonitor'
-import { ref, reactive, computed, watch } from 'vue'
+import { discoverModels, monitorProbeDefaults, type MonitorProbeSettings } from '@/api/admin/channelMonitor'
+import { ref, reactive, computed, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -261,13 +318,13 @@ import type {
   UpdateParams,
 } from '@/api/admin/channelMonitor'
 import type { ChannelMonitorTemplate } from '@/api/admin/channelMonitorTemplate'
-import type { ApiKey } from '@/types'
+import type { ApiKey, Group } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import Select from '@/components/common/Select.vue'
-import ModelTagInput from '@/components/admin/channel/ModelTagInput.vue'
-import { getPlatformTextClass } from '@/components/admin/channel/types'
-import MonitorKeyPickerDialog from '@/components/admin/monitor/MonitorKeyPickerDialog.vue'
+import { getPlatformTagClass } from '@/components/admin/channel/types'
+import { getModelsByPlatform } from '@/composables/useModelWhitelist'
+import { maskApiKey } from '@/utils/maskApiKey'
 import MonitorMediaConfig from '@/components/admin/monitor/MonitorMediaConfig.vue'
 import MonitorAdvancedRequestConfig from '@/components/admin/monitor/MonitorAdvancedRequestConfig.vue'
 import ProviderIcon from '@/components/user/monitor/ProviderIcon.vue'
@@ -328,12 +385,6 @@ const mediaConfigValid = ref(true)
 const probeConfigValid = ref(true)
 const policyConfigValid = ref(true)
 
-// API key picker
-const showKeyPicker = ref(false)
-const myKeysLoading = ref(false)
-const myActiveKeys = ref<ApiKey[]>([])
-const userGroupRates = ref<Record<number, number>>({})
-
 interface MonitorForm {
   name: string
   provider: Provider
@@ -380,6 +431,188 @@ const form = reactive<MonitorForm>({
 // quota / quota_probe 需要关联账号；probe / quota_probe 需要探活字段。
 const usesQuotaMode = computed(() => form.check_mode !== CHECK_MODE_PROBE)
 const usesProbePart = computed(() => form.check_mode !== CHECK_MODE_QUOTA)
+
+const keyGroups = ref<Group[]>([])
+const keyGroupID = ref<number | null>(null)
+const selectedKeyID = ref<number | null>(null)
+const groupKeys = ref<ApiKey[]>([])
+const groupsLoading = ref(false)
+const keysLoading = ref(false)
+const creatingKey = ref(false)
+const groupsError = ref(false)
+const keysError = ref(false)
+let dialogSession = 0
+let keysRequest: AbortController | undefined
+let manualCredentials: { endpoint: string; apiKey: string } | undefined
+
+const matchingKeyGroups = computed(() => keyGroups.value.filter(group => group.platform === form.provider || (
+  form.provider === PROVIDER_IMAGEVIDEO && (group.platform === PROVIDER_OPENAI || group.platform === PROVIDER_GROK)
+)))
+const selectedKeyGroup = computed(() => matchingKeyGroups.value.find(group => group.id === keyGroupID.value))
+const keyGroupOptions = computed(() => matchingKeyGroups.value.map(group => ({
+  value: group.id,
+  label: group.platform === form.provider ? group.name : `${group.name} · ${t(`monitorCommon.providers.${group.platform}`)}`,
+})))
+const keyOptions = computed(() => groupKeys.value.map(key => ({
+  value: key.id,
+  label: `${key.name} · ${maskApiKey(key.key)}`,
+})))
+
+async function loadKeyGroups() {
+  if (groupsLoading.value) return
+  const session = dialogSession
+  groupsLoading.value = true
+  groupsError.value = false
+  try {
+    const groups = await userGroupsAPI.getAvailable()
+    if (session === dialogSession) keyGroups.value = groups.filter(group => group.status === 'active')
+  } catch {
+    if (session === dialogSession) groupsError.value = true
+  } finally {
+    if (session === dialogSession) groupsLoading.value = false
+  }
+}
+
+async function loadGroupKeys() {
+  const group = keyGroupID.value
+  if (group === null) return
+  keysRequest?.abort()
+  const request = new AbortController()
+  keysRequest = request
+  keysLoading.value = true
+  keysError.value = false
+  try {
+    const active: ApiKey[] = []
+    let page = 1
+    const now = Date.now()
+    while (!request.signal.aborted) {
+      const result = await keysAPI.list(page, 100, { group_id: group, status: 'active' }, { signal: request.signal })
+      active.push(...result.items.filter(key => key.group_id === group && key.status === 'active' && (!key.expires_at || Date.parse(key.expires_at) > now)))
+      if (!(page < result.pages)) break
+      page++
+    }
+    if (!request.signal.aborted) {
+      const selected = groupKeys.value.find(key => key.id === selectedKeyID.value)
+      groupKeys.value = selected && !active.some(key => key.id === selected.id) ? [selected, ...active] : active
+    }
+  } catch {
+    if (!request.signal.aborted) keysError.value = true
+  } finally {
+    if (keysRequest === request) keysLoading.value = false
+  }
+}
+
+function selectKeyGroup(value: unknown) {
+  const group = typeof value === 'number' ? value : null
+  if (group === keyGroupID.value) return
+  keysRequest?.abort()
+  keysLoading.value = false
+  keysError.value = false
+  restoreManualCredentials()
+  keyGroupID.value = group
+  groupKeys.value = []
+  if (group !== null) void loadGroupKeys()
+}
+
+function restoreManualCredentials() {
+  selectedKeyID.value = null
+  if (!manualCredentials) return
+  form.endpoint = manualCredentials.endpoint
+  form.api_key = manualCredentials.apiKey
+  manualCredentials = undefined
+}
+
+function selectKey(value: unknown) {
+  const key = groupKeys.value.find(item => item.id === value)
+  if (key) {
+    manualCredentials ??= { endpoint: form.endpoint, apiKey: form.api_key }
+    selectedKeyID.value = key.id
+    form.api_key = key.key
+    useCurrentDomain()
+  } else {
+    restoreManualCredentials()
+  }
+  void loadModels()
+}
+
+async function createGroupKey() {
+  const group = selectedKeyGroup.value
+  if (!group || creatingKey.value) return
+  const session = dialogSession
+  creatingKey.value = true
+  try {
+    const key = await keysAPI.create(t('admin.channelMonitor.form.newGroupKeyName', { name: (form.name.trim() || group.name).slice(0, 80) }), group.id)
+    appStore.showSuccess(t('admin.channelMonitor.form.groupKeyCreated'))
+    if (session === dialogSession && selectedKeyGroup.value?.id === group.id) {
+      groupKeys.value = [key, ...groupKeys.value.filter(item => item.id !== key.id)]
+      selectKey(key.id)
+    }
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, t('admin.channelMonitor.form.createGroupKeyFailed')))
+  } finally {
+    if (session === dialogSession) creatingKey.value = false
+  }
+}
+
+const hasSavedKey = computed(() => !!editing.value?.api_key_masked && !editing.value.api_key_decrypt_failed)
+const canUseSavedKey = computed(() => hasSavedKey.value && editing.value?.provider === form.provider
+  && editing.value.endpoint.replace(/\/+$/, '') === form.endpoint.trim().replace(/\/+$/, ''))
+const canDiscoverModels = computed(() => !!form.endpoint.trim() && (!!form.api_key.trim() || canUseSavedKey.value))
+const discoveredModels = ref<string[] | null>(null)
+const modelsLoading = ref(false)
+const modelListError = ref(false)
+let modelsRequest: AbortController | undefined
+
+const modelChoices = computed(() => discoveredModels.value ?? (selectedKeyID.value === null && !modelsLoading.value ? getModelsByPlatform(form.provider) : []))
+const primaryModelOptions = computed(() => {
+  const options = modelChoices.value.map(model => ({ value: model, label: model }))
+  if (form.primary_model && !modelChoices.value.includes(form.primary_model)) {
+    options.unshift({ value: form.primary_model, label: discoveredModels.value === null ? form.primary_model : t('admin.channelMonitor.form.unlistedModel', { model: form.primary_model }) })
+  }
+  return options
+})
+const extraModelOptions = computed(() => modelChoices.value
+  .filter(model => model !== form.primary_model && !form.extra_models.includes(model))
+  .map(model => ({ value: model, label: model })))
+
+function selectPrimaryModel(value: unknown) {
+  form.primary_model = typeof value === 'string' ? value.trim() : ''
+  form.extra_models = form.extra_models.filter(model => model !== form.primary_model)
+}
+
+function addExtraModel(value: unknown) {
+  const model = typeof value === 'string' ? value.trim() : ''
+  if (model && model !== form.primary_model && !form.extra_models.includes(model)) form.extra_models.push(model)
+}
+
+function resetModels() {
+  modelsRequest?.abort()
+  modelsLoading.value = false
+  modelListError.value = false
+  discoveredModels.value = null
+}
+
+async function loadModels() {
+  if (!props.show || !usesProbePart.value || !canDiscoverModels.value || form.probe.probe_type === 'custom') return
+  resetModels()
+  const request = new AbortController()
+  modelsRequest = request
+  modelsLoading.value = true
+  try {
+    const models = await discoverModels({
+      provider: form.provider,
+      endpoint: form.endpoint.trim(),
+      ...(form.api_key.trim() ? { api_key: form.api_key.trim() } : { monitor_id: editing.value?.id }),
+    }, request.signal)
+    if (!request.signal.aborted) discoveredModels.value = models
+  } catch {
+    if (!request.signal.aborted) modelListError.value = true
+  } finally {
+    if (!request.signal.aborted) modelsLoading.value = false
+  }
+}
+
+watch(() => [form.provider, form.endpoint, form.api_key, usesProbePart.value], resetModels, { flush: 'sync' })
 
 // jitter 上限与后端校验一致：interval - jitter 不得低于最小检测间隔 15 秒。
 const maxJitterSeconds = computed<number>(() => Math.max(0, (form.interval_seconds || 0) - 15))
@@ -687,6 +920,7 @@ watch(
 
 function selectProvider(provider: Provider) {
   if (form.provider === provider) return
+  selectKeyGroup(null)
   const previousProvider = form.provider
   const clearGrokEndpoint =
     previousProvider === PROVIDER_GROK && form.endpoint === DEFAULT_GROK_ENDPOINT
@@ -799,45 +1033,35 @@ function loadFromMonitor(m: ChannelMonitor) {
 watch(
   () => [props.show, props.monitor] as const,
   ([show, m]) => {
+    dialogSession++
+    selectKeyGroup(null)
+    resetModels()
+    groupsLoading.value = false
+    creatingKey.value = false
+    keyGroups.value = []
+    groupsError.value = false
     if (!show) return
     void loadTemplates()
     if (m) loadFromMonitor(m)
     else resetForm()
+    if (usesProbePart.value) void loadKeyGroups()
+    void loadModels()
   },
   { immediate: true },
 )
 
+watch(usesProbePart, (probing) => {
+  if (probing && props.show && !keyGroups.value.length) void loadKeyGroups()
+})
+
+onUnmounted(() => {
+  dialogSession++
+  keysRequest?.abort()
+  modelsRequest?.abort()
+})
+
 function useCurrentDomain() {
   form.endpoint = window.location.origin
-}
-
-async function openMyKeyPicker() {
-  showKeyPicker.value = true
-  if (myActiveKeys.value.length > 0) return
-  myKeysLoading.value = true
-  try {
-    const [res, rates] = await Promise.all([
-      keysAPI.list(1, 100, { status: 'active' }),
-      userGroupsAPI.getUserGroupRates(),
-    ])
-    const items = res.items || []
-    const now = Date.now()
-    myActiveKeys.value = items.filter(k => {
-      if (k.status !== 'active') return false
-      if (!k.expires_at) return true
-      return new Date(k.expires_at).getTime() > now
-    })
-    userGroupRates.value = rates
-  } catch (err: unknown) {
-    appStore.showError(extractApiErrorMessage(err, t('admin.channelMonitor.form.noActiveKey')))
-  } finally {
-    myKeysLoading.value = false
-  }
-}
-
-function pickMyKey(k: ApiKey) {
-  form.api_key = k.key
-  showKeyPicker.value = false
 }
 
 function buildPayload(): CreateParams {
@@ -864,7 +1088,7 @@ function buildPayload(): CreateParams {
 }
 
 async function handleSubmit() {
-  if (submitting.value || !policyConfigValid.value || (usesProbePart.value && form.provider !== PROVIDER_IMAGEVIDEO && !probeConfigValid.value)) return
+  if (submitting.value || creatingKey.value || !policyConfigValid.value || (usesProbePart.value && form.provider !== PROVIDER_IMAGEVIDEO && !probeConfigValid.value)) return
   if (form.provider === PROVIDER_IMAGEVIDEO && !mediaConfigValid.value) return
   if (!form.name.trim()) {
     appStore.showError(t('admin.channelMonitor.nameRequired'))

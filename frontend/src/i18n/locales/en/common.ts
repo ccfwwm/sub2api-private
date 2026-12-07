@@ -167,8 +167,13 @@ export default {
     announcements: 'Announcements',
     apiKeys: 'API Keys',
     mediaCapabilities: 'Multimedia model capabilities',
-    imagevideoDocs: 'Multimedia API docs',
+    imagevideoDocs: 'Docs',
+    interfaceDocs: 'Docs',
     batchImage: 'Batch Images',
+    imageStudio: 'Image Studio',
+    imageStudioOpening: 'Opening Image Studio…',
+    imageStudioUnavailable: 'Image Studio could not be opened. Try again.',
+    imageStudioRetry: 'Try again',
     usage: 'Usage',
     redeem: 'Redeem',
     affiliate: 'Affiliate Rebates',
@@ -225,10 +230,17 @@ export default {
 
   // Auth
   auth: {
+    portal: {
+      headline: 'Bring AI into your workflow',
+      caption: 'Manage API keys, connect to models and track usage for every request.',
+      showPassword: 'Show password',
+      hidePassword: 'Hide password',
+    },
     welcomeBack: 'Welcome Back',
     signInToAccount: 'Sign in to your account to continue',
     signIn: 'Sign In',
     signingIn: 'Signing in...',
+    loginCooldown: 'Too many attempts. Try again in {minutes}m {seconds}s.',
     passkeySignIn: 'Sign in with a passkey',
     passkeySigningIn: 'Waiting for passkey...',
     passkeyCancelled: 'Passkey sign-in was cancelled.',

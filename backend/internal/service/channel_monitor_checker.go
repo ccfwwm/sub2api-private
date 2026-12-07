@@ -17,6 +17,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/servertiming"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 )
 
 // monitorHTTPClient 共享一个 http.Client，避免每次检测重建 transport。
@@ -103,6 +104,10 @@ func runCheckForModel(ctx context.Context, provider, endpoint, apiKey, model str
 
 	if err != nil {
 		res.Status = MonitorStatusError
+		if errors.Is(err, context.DeadlineExceeded) {
+			res.Message = fmt.Sprintf("probe timed out after %s while waiting for the model response", policy.RequestTimeout)
+			return res
+		}
 		res.Message = truncateMessage(sanitizeErrorMessage(err.Error()))
 		return res
 	}
@@ -369,13 +374,26 @@ func callProvider(ctx context.Context, provider, endpoint, apiKey, model, prompt
 	if err != nil {
 		return "", "", 0, err
 	}
-	headers := mergeHeaders(adapter.buildHeaders(apiKey), opts)
+	isResponses := provider == MonitorProviderOpenAI && apiMode == MonitorAPIModeResponses
+	streamResponses := isResponses && gjson.GetBytes(body, "stream").Type == gjson.True
+	defaultHeaders := adapter.buildHeaders(apiKey)
+	if streamResponses {
+		defaultHeaders["Accept"] = "text/event-stream, application/json"
+	}
+	headers := mergeHeaders(defaultHeaders, opts)
 	full := joinURL(endpoint, monitorRequestPath(provider, endpoint, adapter, model))
 	respBytes, status, err := doMonitorRequest(ctx, http.MethodPost, full, body, headers)
 	if err != nil {
 		return "", "", status, err
 	}
-	if provider == MonitorProviderOpenAI && apiMode == MonitorAPIModeResponses {
+	if streamResponses && status >= 200 && status < 300 {
+		response, streamErr := monitorResponsesFinalBody(respBytes)
+		if streamErr != nil {
+			return "", string(respBytes), status, streamErr
+		}
+		return extractOpenAIResponsesText(response), string(respBytes), status, nil
+	}
+	if isResponses {
 		return extractOpenAIResponsesText(respBytes), string(respBytes), status, nil
 	}
 	return extractMonitorResponseText(adapter, respBytes), string(respBytes), status, nil
@@ -584,6 +602,39 @@ func extractAnthropicMonitorText(respBytes []byte) string {
 	return strings.Join(parts, "\n")
 }
 
+// monitorResponsesFinalBody returns the final response from a streaming probe.
+func monitorResponsesFinalBody(body []byte) ([]byte, error) {
+	if !gjson.ValidBytes(body) {
+		stream := string(body)
+		event, payload, ok := extractOpenAISSETerminalEvent(stream)
+		if !ok {
+			return nil, errors.New("responses probe: stream ended before a terminal event")
+		}
+		if event != "response.completed" && event != "response.done" {
+			if message := extractOpenAISSEErrorMessage(payload); message != "" {
+				return nil, fmt.Errorf("responses probe: %s: %s", event, message)
+			}
+			return nil, fmt.Errorf("responses probe: %s", event)
+		}
+		response := gjson.GetBytes(payload, "response")
+		if !response.IsObject() {
+			return nil, errors.New("responses probe: terminal event missing response object")
+		}
+		body = []byte(response.Raw)
+		if len(response.Get("output").Array()) == 0 && strings.TrimSpace(response.Get("output_text").String()) == "" {
+			if output, ok := reconstructResponseOutputFromSSE(stream); ok {
+				if patched, err := sjson.SetRawBytes(body, "output", output); err == nil {
+					body = patched
+				}
+			}
+		}
+	}
+	if status := gjson.GetBytes(body, "status").String(); status != "" && status != "completed" {
+		return nil, fmt.Errorf("responses probe: response status %q", status)
+	}
+	return body, nil
+}
+
 // extractOpenAIResponsesText 聚合 Responses API 的最终 assistant 文本。
 // Responses 的 output 数组顺序由模型决定：reasoning / tool-call item 可能排在 message 前面，
 // 因此不能假设文本永远在 output.0.content.0.text。
@@ -703,7 +754,7 @@ func buildRequestBody(adapter providerAdapter, provider, apiMode, model, prompt 
 //nolint:gochecknoglobals // 静态查表，初始化后不变。
 var bodyMergeKeyDenyList = map[string]map[string]bool{
 	MonitorProviderOpenAI + ":" + MonitorAPIModeChatCompletions: {"model": true, "messages": true, "stream": true},
-	MonitorProviderOpenAI + ":" + MonitorAPIModeResponses:       {"model": true, "instructions": true, "input": true, "stream": true},
+	MonitorProviderOpenAI + ":" + MonitorAPIModeResponses:       {"model": true, "instructions": true, "input": true},
 	MonitorProviderGrok:      {"model": true, "messages": true, "stream": true},
 	MonitorProviderAnthropic: {"model": true, "messages": true},
 	MonitorProviderGemini:    {"contents": true},

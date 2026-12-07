@@ -1,0 +1,245 @@
+{
+  "verification": {
+    "watermark": "1786066",
+    "pools": {
+      "single": {
+        "version": "11713",
+        "members": [
+          "2198",
+          "2194",
+          "2034",
+          "2192",
+          "1995"
+        ]
+      },
+      "forced": {
+        "version": "11710",
+        "members": [
+          "2198",
+          "2194",
+          "2034",
+          "2192",
+          "1995"
+        ]
+      }
+    },
+    "account": {
+      "ID": 2198,
+      "Schedulable": true,
+      "Status": "active",
+      "GroupIDs": [
+        57
+      ]
+    },
+    "image_redis_prefixes": {
+      "tuwanwu": 6346
+    },
+    "image_workers": [
+      {
+        "concurrency": "16",
+        "active": "2",
+        "seen_at": "1793777909"
+      },
+      {
+        "concurrency": "16",
+        "active": "3",
+        "seen_at": "1793777912"
+      },
+      {
+        "concurrency": "16",
+        "active": "1",
+        "seen_at": "1793777911"
+      },
+      {
+        "concurrency": "16",
+        "active": "2",
+        "seen_at": "1793777909"
+      },
+      {
+        "concurrency": "16",
+        "active": "0",
+        "seen_at": "1793777912"
+      },
+      {
+        "concurrency": "16",
+        "active": "1",
+        "seen_at": "1793777910"
+      }
+    ],
+    "app_database_hostname": "gptimageweb-pro-postgres-1",
+    "app_redis_hostname": "gptimageweb-pro-redis-1",
+    "app_db_check": "gptimageweb_pro",
+    "app_version_http": 200,
+    "usage_after": [
+      {
+        "id": 3317507,
+        "account_id": 2198,
+        "group_id": 57,
+        "api_key_id": 2274,
+        "model": "gpt-image-2.5-sunburst-4k",
+        "requested_model": "gpt-image-2.5-sunburst-4k",
+        "upstream_model": "gpt-image-2.5-sunburst-4k",
+        "image_count": 1,
+        "image_output_size": null,
+        "duration_ms": 40710,
+        "created_at": "2026-11-04T15:35:11.18533+08:00"
+      },
+      {
+        "id": 3317367,
+        "account_id": 2198,
+        "group_id": 57,
+        "api_key_id": 2274,
+        "model": "gpt-image-2.5-sunburst-4k",
+        "requested_model": "gpt-image-2.5-sunburst-4k",
+        "upstream_model": "gpt-image-2.5-sunburst-4k",
+        "image_count": 1,
+        "image_output_size": null,
+        "duration_ms": 78665,
+        "created_at": "2026-11-04T15:27:14.457864+08:00"
+      }
+    ],
+    "time": "2026-11-04T07:38:34.398257+00:00",
+    "dns_checks": [
+      [
+        "192.168.64.3      postgres  postgres",
+        "192.168.64.4      redis  redis"
+      ],
+      [
+        "192.168.64.3      postgres  postgres",
+        "192.168.64.4      redis  redis"
+      ],
+      [
+        "192.168.64.3      postgres  postgres",
+        "192.168.64.4      redis  redis"
+      ],
+      [
+        "192.168.64.3      postgres  postgres",
+        "192.168.64.4      redis  redis"
+      ],
+      [
+        "192.168.64.3      postgres  postgres",
+        "192.168.64.4      redis  redis"
+      ]
+    ],
+    "network_members": [
+      "gptimageweb-pro-worker-24 192.168.64.7/20",
+      "gptimageweb-pro-worker-21 192.168.64.10/20",
+      "gptimageweb-pro-worker-22 192.168.64.5/20",
+      "gptimageweb-pro-worker-23 192.168.64.11/20",
+      "gptimageweb-pro-app-1 192.168.64.6/20",
+      "codebuddy2api 192.168.64.9/20",
+      "gptimageweb-pro-worker-20 192.168.64.12/20",
+      "sub2api 192.168.64.2/20",
+      "sub2api-redis 192.168.64.4/20",
+      "gptimageweb-pro-worker-25 192.168.64.8/20",
+      "sub2api-postgres 192.168.64.3/20"
+    ],
+    "sub2api_files_unchanged": true,
+    "sub2api_image_and_id": {
+      "Id": "9697e40eb1d7fb86abceae700c755693cf3000b8b3eead00befa0788de449303",
+      "Image": "sha256:c693c004ffcb9497c5d6656b357f3e382f929b6a77eb79875837edbfeb1258fe"
+    },
+    "http_checks": [
+      {
+        "url": "https://image.aicodeme.xyz/login/",
+        "status": "200",
+        "curl_exit": 0
+      },
+      {
+        "url": "https://image.aicodeme.xyz/api/public/status",
+        "status": "404",
+        "curl_exit": 0
+      },
+      {
+        "url": "https://image.aicodeme.xyz/version",
+        "status": "200",
+        "curl_exit": 0
+      },
+      {
+        "url": "https://code.aicodeme.xyz/health",
+        "status": "200",
+        "curl_exit": 0
+      }
+    ],
+    "extra_cache_cleanup": {
+      "removed_plain_cache_keys": 2,
+      "remaining_non_image_prefix_keys": 0
+    },
+    "login_confirmed": {
+      "time_beijing": "2026-11-04 15:30:32",
+      "endpoint": "POST /api/public/login",
+      "http": 200,
+      "evidence": "production frontend access log; real user request"
+    },
+    "proxy_recovery": {
+      "reason": "frontend nginx retained 192.168.48.4 after app recreated at 192.168.48.6",
+      "frontend_restarted": true,
+      "deploy_script_guard_saved": true,
+      "shell_syntax_check": "passed"
+    }
+  },
+  "repair": {
+    "phase": "complete",
+    "sub2api_container_unchanged": true,
+    "sub2api_configuration_unchanged": true,
+    "database_and_redis_containers_unchanged": true,
+    "worker_count": 6,
+    "rebuild_event": "1785978",
+    "session_migration": {
+      "source_tokens_scanned": 3578,
+      "counts": {
+        "tokens_migrated": 3560,
+        "inactive_user": 15,
+        "revoked_version": 1,
+        "canonical_family_preserved": 2
+      },
+      "secrets_logged": false
+    },
+    "source_cache_cleanup": {
+      "removed_misrouted_keys": {
+        "token_family": 3609,
+        "sticky_session": 1780,
+        "sched": 3126,
+        "refresh_token": 3578,
+        "user_refresh_tokens": 146,
+        "concurrency": 13,
+        "apikey": 32,
+        "billing": 25,
+        "rate_limit": 3,
+        "leader": 1
+      },
+      "remaining_image_keys": 6067
+    },
+    "backup": "/root/sub2api-cangyuan-image-diagnosis-20261104/repair-backup-072227"
+  },
+  "api_probes": [
+    {
+      "case": "public-before",
+      "endpoint": "https://code.aicodeme.xyz/v1/images/generations",
+      "http": 503,
+      "curl_exit": 0,
+      "elapsed_seconds": 0.401,
+      "client_request_id": "codex-cangyuan-public-before-e6fc2f7a95154e97bdfc4d4933df3391"
+    },
+    {
+      "case": "direct-upstream",
+      "endpoint": "https://direct-api.cangyuansuanli.cn/v1/images/generations",
+      "http": 200,
+      "curl_exit": 0,
+      "elapsed_seconds": 43.511,
+      "client_request_id": "codex-cangyuan-direct-upstream-6b7a537c469940c3b0ef3a6cc0afe3a2"
+    },
+    {
+      "case": "public-after",
+      "endpoint": "https://code.aicodeme.xyz/v1/images/generations",
+      "http": 200,
+      "curl_exit": 0,
+      "elapsed_seconds": 78.983,
+      "client_request_id": "codex-cangyuan-public-after-37f103c0e01b4bce84b550e059a0f09a"
+    }
+  ],
+  "postgres_data_migration": {
+    "required": false,
+    "reason": "image database contains platform_* business tables and no sub2api database"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "live_url": "https://code.aicodeme.xyz/admin/channels/monitor",
+  "version": "v1.3.24",
+  "admin_row": "图片音视频分组\n\t图片 / 视频 / 音频生成检测\t\ngemini-omni-1.1-flash\n正常\n实际结果时间: 2026/11/6 20:40:41\n\t100.00%\n有效样本：1\n\t92134\t\n\t\n立即检测\n复制\n历史结果\n编辑\n删除",
+  "credentials_recorded": false,
+  "policy": {
+    "normal_latency_seconds": 300,
+    "request_timeout_seconds": 180,
+    "observation_timeout_seconds": 3600,
+    "custom_prompt_present": true
+  },
+  "user_monitor_visible": true,
+  "user_windows": {
+    "7": "I\n图片音视频分组\n图片 / 视频 / 音频\ngemini-omni-1.1-flash\n正常\n实际结果时间: 2026/11/6 20:40:41\n对话延迟\n92134ms\n端点 PING\n-ms\n可用性 · 7 天\n100.00\n%\n有效样本：1\n近 60 次记录\n59S 后刷新\nPAST\nNOW",
+    "15": "I\n图片音视频分组\n图片 / 视频 / 音频\ngemini-omni-1.1-flash\n正常\n实际结果时间: 2026/11/6 20:40:41\n对话延迟\n92134ms\n端点 PING\n-ms\n可用性 · 15 天\n100.00\n%\n有效样本：1\n近 60 次记录\n58S 后刷新\nPAST\nNOW",
+    "30": "I\n图片音视频分组\n图片 / 视频 / 音频\ngemini-omni-1.1-flash\n正常\n实际结果时间: 2026/11/6 20:40:41\n对话延迟\n92134ms\n端点 PING\n-ms\n可用性 · 30 天\n100.00\n%\n有效样本：1\n近 60 次记录\n58S 后刷新\nPAST\nNOW"
+  }
+}

@@ -188,6 +188,25 @@ func TestAccountTestService_AdaptiveRejectsInvalidAnthropicSuccessBody(t *testin
 	require.NotContains(t, recorder.Body.String(), `"type":"test_complete"`)
 }
 
+func TestAccountTestService_AdaptiveAnthropicHTMLReportsBaseURL(t *testing.T) {
+	account := adaptiveCNAccountTestAccount(307, PlatformDeepseek)
+	html := &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"text/html; charset=utf-8"}},
+		Body:       io.NopCloser(strings.NewReader("<html>upstream site</html>")),
+	}
+	svc, upstream := adaptiveCNAccountTestService(account, adaptiveCNChatTestResponse(), html)
+	c, recorder := newTestContext()
+
+	err := svc.TestAccountConnection(c, account.ID, "deepseek-flash", "", AccountTestModeDefault)
+
+	require.ErrorContains(t, err, "/v1/messages returned an HTML page (HTTP 200)")
+	require.ErrorContains(t, err, "Check the account's Anthropic base URL")
+	require.Len(t, upstream.requests, 2)
+	require.NotContains(t, recorder.Body.String(), "<html>")
+	require.NotContains(t, recorder.Body.String(), `"type":"test_complete"`)
+}
+
 func TestAccountTestService_FixedCNChatProtocolStillTestsOnlyChatEndpoint(t *testing.T) {
 	account := adaptiveCNAccountTestAccount(304, PlatformZhipu)
 	account.Credentials["api_protocol"] = APIProtocolChatCompletions

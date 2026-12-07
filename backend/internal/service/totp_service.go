@@ -11,6 +11,7 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
+	"github.com/Wei-Shaw/sub2api/internal/loginprotection"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
@@ -66,6 +67,7 @@ type TotpLoginSession struct {
 	Email            string
 	TokenExpiry      time.Time
 	PendingOAuthBind *PendingOAuthBindLoginSession `json:"pending_oauth_bind,omitempty"`
+	CooldownReset    *loginprotection.ResetToken   `json:"cooldown_reset,omitempty"`
 }
 
 type PendingOAuthBindLoginSession struct {
@@ -422,7 +424,11 @@ func (s *TotpService) HasStepUpGrant(ctx context.Context, userID int64, sessionK
 
 // CreateLoginSession creates a temporary login session for 2FA
 func (s *TotpService) CreateLoginSession(ctx context.Context, userID int64, email string) (string, error) {
-	return s.createLoginSession(ctx, userID, email, nil)
+	return s.CreateProtectedLoginSession(ctx, userID, email, nil)
+}
+
+func (s *TotpService) CreateProtectedLoginSession(ctx context.Context, userID int64, email string, reset *loginprotection.ResetToken) (string, error) {
+	return s.createLoginSession(ctx, userID, email, nil, reset)
 }
 
 // CreatePendingOAuthBindLoginSession creates a temporary 2FA session that will
@@ -437,7 +443,7 @@ func (s *TotpService) CreatePendingOAuthBindLoginSession(
 	return s.createLoginSession(ctx, userID, email, &PendingOAuthBindLoginSession{
 		PendingSessionToken: pendingSessionToken,
 		BrowserSessionKey:   browserSessionKey,
-	})
+	}, nil)
 }
 
 func (s *TotpService) createLoginSession(
@@ -445,6 +451,7 @@ func (s *TotpService) createLoginSession(
 	userID int64,
 	email string,
 	pendingOAuthBind *PendingOAuthBindLoginSession,
+	reset *loginprotection.ResetToken,
 ) (string, error) {
 	// Generate a random temp token
 	tempToken, err := generateRandomToken(32)
@@ -457,6 +464,7 @@ func (s *TotpService) createLoginSession(
 		Email:            email,
 		TokenExpiry:      time.Now().Add(totpLoginTTL),
 		PendingOAuthBind: pendingOAuthBind,
+		CooldownReset:    reset,
 	}
 
 	if err := s.cache.SetLoginSession(ctx, tempToken, session, totpLoginTTL); err != nil {

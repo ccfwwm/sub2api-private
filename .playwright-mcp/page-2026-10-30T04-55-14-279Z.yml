@@ -1,0 +1,354 @@
+- generic [ref=e1]:
+  - generic [ref=e3]:
+    - complementary [ref=e4]:
+      - generic [ref=e5]:
+        - link [ref=e6] [cursor=pointer]:
+          - /url: /dashboard
+          - img "Logo" [ref=e7]
+        - link "词元互联" [ref=e9] [cursor=pointer]:
+          - /url: /dashboard
+      - navigation [ref=e10]:
+        - generic [ref=e11]:
+          - link "仪表盘" [ref=e12] [cursor=pointer]:
+            - /url: /dashboard
+          - link "API 密钥" [ref=e16] [cursor=pointer]:
+            - /url: /keys
+          - link "模型广场" [ref=e20] [cursor=pointer]:
+            - /url: /model-plaza?embedded=1
+          - link "多媒体模型能力" [ref=e24] [cursor=pointer]:
+            - /url: /media-capabilities
+          - link "多媒体接口文档" [ref=e29] [cursor=pointer]:
+            - /url: /media-docs
+          - link "使用记录" [ref=e34] [cursor=pointer]:
+            - /url: /usage
+          - link "媒体任务" [ref=e38] [cursor=pointer]:
+            - /url: /media-tasks
+          - link "可用渠道" [ref=e43] [cursor=pointer]:
+            - /url: /available-channels
+          - link "渠道状态" [ref=e47] [cursor=pointer]:
+            - /url: /monitor
+          - link "我的订阅" [ref=e51] [cursor=pointer]:
+            - /url: /subscriptions
+          - link "充值/订阅" [ref=e55] [cursor=pointer]:
+            - /url: /purchase
+          - link "我的订单" [ref=e63] [cursor=pointer]:
+            - /url: /orders
+          - link "兑换" [ref=e67] [cursor=pointer]:
+            - /url: /redeem
+          - link "个人资料" [ref=e71] [cursor=pointer]:
+            - /url: /profile
+          - link "zerowall" [ref=e75] [cursor=pointer]:
+            - /url: /custom/4ce4001b3895d5c2
+      - generic [ref=e77]:
+        - button "深色模式" [ref=e78] [cursor=pointer]
+        - button "收起" [ref=e82] [cursor=pointer]
+    - generic [ref=e86]:
+      - banner [ref=e87]:
+        - generic [ref=e88]:
+          - heading "媒体任务" [level=1] [ref=e91]
+          - generic [ref=e92]:
+            - button "公告" [ref=e94] [cursor=pointer]
+            - link "模型广场" [ref=e97] [cursor=pointer]:
+              - /url: /model-plaza?embedded=1
+            - button "🇨🇳 ZH" [ref=e102] [cursor=pointer]:
+              - generic [ref=e103]: 🇨🇳
+              - generic [ref=e104]: ZH
+            - generic [ref=e107]:
+              - generic [ref=e110]: $96.40
+              - generic [ref=e111]: 冻结金额 $1.50
+            - button "用户菜单" [ref=e113] [cursor=pointer]:
+              - generic [ref=e114]: "40"
+              - generic [ref=e116]:
+                - generic [ref=e117]: "404922381"
+                - generic [ref=e118]: 用户
+      - main [ref=e121]:
+        - generic [ref=e122]:
+          - heading "媒体任务" [level=1] [ref=e123]
+          - generic [ref=e125]:
+            - generic [ref=e126]:
+              - generic [ref=e127]:
+                - generic [ref=e128]: API 密钥
+                - combobox "按名称搜索密钥…" [ref=e129]
+              - generic [ref=e130]:
+                - generic [ref=e131]: 模型
+                - combobox "全部模型" [ref=e132]
+              - generic [ref=e133]:
+                - generic [ref=e134]: 分组
+                - button "Select option" [ref=e136] [cursor=pointer]:
+                  - generic [ref=e137]: 全部分组
+              - generic [ref=e141]:
+                - generic [ref=e142]: 媒体类型
+                - button "Select option" [ref=e144] [cursor=pointer]:
+                  - generic [ref=e145]: 全部类型
+              - generic [ref=e149]:
+                - generic [ref=e150]: 任务状态
+                - button "Select option" [ref=e152] [cursor=pointer]:
+                  - generic [ref=e153]: 全部状态
+              - generic [ref=e157]:
+                - generic [ref=e158]: 账务状态
+                - button "Select option" [ref=e160] [cursor=pointer]:
+                  - generic [ref=e161]: 全部账务状态
+              - generic [ref=e165]:
+                - generic [ref=e166]: 任务 ID
+                - textbox "完整任务 ID" [ref=e167]
+              - generic [ref=e168]:
+                - button "刷新" [ref=e169] [cursor=pointer]
+                - button "重置" [ref=e170] [cursor=pointer]
+                - button "列设置" [ref=e172] [cursor=pointer]
+            - table [ref=e174]:
+              - rowgroup [ref=e175]:
+                - row [ref=e176]:
+                  - columnheader "API 密钥" [ref=e177]
+                  - columnheader "模型 / 任务 ID" [ref=e180]
+                  - columnheader "分组" [ref=e183]
+                  - columnheader "媒体类型" [ref=e186]
+                  - columnheader "任务状态" [ref=e189]
+                  - columnheader "费用" [ref=e192]
+                  - columnheader "生成耗时" [ref=e195]
+                  - columnheader "创建时间" [ref=e198] [cursor=pointer]
+                  - columnheader "操作" [ref=e206]
+              - rowgroup [ref=e209]:
+                - row [ref=e210]:
+                  - cell "ZeroWall Science" [ref=e211]
+                  - cell [ref=e212]:
+                    - paragraph [ref=e213]: TTseadanco2.5-720
+                    - button "mt_15a957f6-ee08-46c0-afab-08a37495cabe" [ref=e214] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e215]
+                  - cell "视频" [ref=e216]
+                  - cell [ref=e217]:
+                    - text: 失败
+                    - paragraph [ref=e218]: 已释放
+                  - cell "$0" [ref=e219]
+                  - cell "3 s" [ref=e220]
+                  - cell "2026/10/20 19:00:14" [ref=e221]
+                  - cell [ref=e222]:
+                    - button "详情" [ref=e223] [cursor=pointer]
+                - row [ref=e403]:
+                  - cell "ZeroWall Science" [ref=e225]
+                  - cell [ref=e404]:
+                    - paragraph [ref=e227]: TTseadanco2.5-720
+                    - button "已复制" [ref=e405] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e229]
+                  - cell "视频" [ref=e230]
+                  - cell [ref=e231]:
+                    - text: 失败
+                    - paragraph [ref=e232]: 已释放
+                  - cell "$0" [ref=e233]
+                  - cell "1 s" [ref=e234]
+                  - cell "2026/10/20 18:50:14" [ref=e235]
+                  - cell [ref=e236]:
+                    - button "详情" [ref=e237] [cursor=pointer]
+                - row [ref=e238]:
+                  - cell "ZeroWall Science" [ref=e239]
+                  - cell [ref=e240]:
+                    - paragraph [ref=e241]: gpt-image-2-1k
+                    - button "mt_fa423e6f-0b85-433e-8fb7-101124e30db4" [ref=e242] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e243]
+                  - cell "图片" [ref=e244]
+                  - cell [ref=e245]:
+                    - text: 已完成
+                    - paragraph [ref=e246]: 已结算
+                  - cell "$0.04" [ref=e247]
+                  - cell "18 s" [ref=e248]
+                  - cell "2026/10/14 18:38:14" [ref=e249]
+                  - cell [ref=e250]:
+                    - button "详情" [ref=e251] [cursor=pointer]
+                - row [ref=e252]:
+                  - cell "ZeroWall Science" [ref=e253]
+                  - cell [ref=e254]:
+                    - paragraph [ref=e255]: gpt-image-2-1k
+                    - button "mt_9ec4dc92-e7b9-4da5-a894-929e3dd2e4a9" [ref=e256] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e257]
+                  - cell "图片" [ref=e258]
+                  - cell [ref=e259]:
+                    - text: 已完成
+                    - paragraph [ref=e260]: 已结算
+                  - cell "$0.04" [ref=e261]
+                  - cell "14 s" [ref=e262]
+                  - cell "2026/10/14 18:13:24" [ref=e263]
+                  - cell [ref=e264]:
+                    - button "详情" [ref=e265] [cursor=pointer]
+                - row [ref=e266]:
+                  - cell "ZeroWall Science" [ref=e267]
+                  - cell [ref=e268]:
+                    - paragraph [ref=e269]: grok-imagine-video
+                    - button "mt_4e4ca63b-7c35-41e4-aafc-181722b28c1b" [ref=e270] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e271]
+                  - cell "视频" [ref=e272]
+                  - cell [ref=e273]:
+                    - text: 已完成
+                    - paragraph [ref=e274]: 已结算
+                  - cell "$1" [ref=e275]
+                  - cell "79 s" [ref=e276]
+                  - cell "2026/10/14 09:39:11" [ref=e277]
+                  - cell [ref=e278]:
+                    - button "详情" [ref=e279] [cursor=pointer]
+                - row [ref=e280]:
+                  - cell "ZeroWall Science" [ref=e281]
+                  - cell [ref=e282]:
+                    - paragraph [ref=e283]: lyria-3.5
+                    - button "mt_f34307e6-b7ed-4a8d-b1e8-8e5d1508045f" [ref=e284] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e285]
+                  - cell "音乐" [ref=e286]
+                  - cell [ref=e287]:
+                    - text: 已完成
+                    - paragraph [ref=e288]: 已结算
+                  - cell "$0.6" [ref=e289]
+                  - cell "53 s" [ref=e290]
+                  - cell "2026/10/14 09:39:11" [ref=e291]
+                  - cell [ref=e292]:
+                    - button "详情" [ref=e293] [cursor=pointer]
+                - row [ref=e294]:
+                  - cell "ZeroWall Science" [ref=e295]
+                  - cell [ref=e296]:
+                    - paragraph [ref=e297]: gpt-image-2-1k
+                    - button "mt_47068de2-d6d2-4bbc-875c-caae06a466d6" [ref=e298] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e299]
+                  - cell "图片" [ref=e300]
+                  - cell [ref=e301]:
+                    - text: 已完成
+                    - paragraph [ref=e302]: 已结算
+                  - cell "$0.04" [ref=e303]
+                  - cell "34 s" [ref=e304]
+                  - cell "2026/10/14 09:39:11" [ref=e305]
+                  - cell [ref=e306]:
+                    - button "详情" [ref=e307] [cursor=pointer]
+                - row [ref=e308]:
+                  - cell "ZeroWall Science" [ref=e309]
+                  - cell [ref=e310]:
+                    - paragraph [ref=e311]: doolaa2.0
+                    - button "mt_10863887-4b26-4c25-8690-d15208f5edb0" [ref=e312] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e313]
+                  - cell "视频" [ref=e314]
+                  - cell [ref=e315]:
+                    - text: 待核对
+                    - paragraph [ref=e316]: 人工核对
+                  - cell "$0" [ref=e317]
+                  - cell "—" [ref=e318]
+                  - cell "2026/10/14 09:39:11" [ref=e319]
+                  - cell [ref=e320]:
+                    - button "详情" [ref=e321] [cursor=pointer]
+                - row [ref=e322]:
+                  - cell "ZeroWall Science" [ref=e323]
+                  - cell [ref=e324]:
+                    - paragraph [ref=e325]: gemini-3.1-flash-image-preview-default
+                    - button "mt_d8b0f9cf-04e6-44cf-ad5c-5cff20466fd0" [ref=e326] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e327]
+                  - cell "图片" [ref=e328]
+                  - cell [ref=e329]:
+                    - text: 已完成
+                    - paragraph [ref=e330]: 已结算
+                  - cell "$0.2" [ref=e331]
+                  - cell "14 s" [ref=e332]
+                  - cell "2026/10/14 09:39:11" [ref=e333]
+                  - cell [ref=e334]:
+                    - button "详情" [ref=e335] [cursor=pointer]
+                - row [ref=e336]:
+                  - cell "ZeroWall Science" [ref=e337]
+                  - cell [ref=e338]:
+                    - paragraph [ref=e339]: lyria-3.5
+                    - button "mt_e295c625-15b4-4315-a45c-a0718bea609b" [ref=e340] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e341]
+                  - cell "音乐" [ref=e342]
+                  - cell [ref=e343]:
+                    - text: 已完成
+                    - paragraph [ref=e344]: 已结算
+                  - cell "$0.6" [ref=e345]
+                  - cell "24 s" [ref=e346]
+                  - cell "2026/10/14 09:39:11" [ref=e347]
+                  - cell [ref=e348]:
+                    - button "详情" [ref=e349] [cursor=pointer]
+                - row [ref=e350]:
+                  - cell "ZeroWall Science" [ref=e351]
+                  - cell [ref=e352]:
+                    - paragraph [ref=e353]: omni-flash
+                    - button "mt_7a9e01d2-e344-49ed-a440-9befdd40990c" [ref=e354] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e355]
+                  - cell "视频" [ref=e356]
+                  - cell [ref=e357]:
+                    - text: 已完成
+                    - paragraph [ref=e358]: 已结算
+                  - cell "$0.2" [ref=e359]
+                  - cell "80 s" [ref=e360]
+                  - cell "2026/10/14 09:39:11" [ref=e361]
+                  - cell [ref=e362]:
+                    - button "详情" [ref=e363] [cursor=pointer]
+                - row [ref=e364]:
+                  - cell "ZeroWall Science" [ref=e365]
+                  - cell [ref=e366]:
+                    - paragraph [ref=e367]: gpt-image-2-1k
+                    - button "mt_5ea9d39a-acf5-4ddf-aad2-0a7ea87b80c3" [ref=e368] [cursor=pointer]
+                  - cell "图片音频视频分组" [ref=e369]
+                  - cell "图片" [ref=e370]
+                  - cell [ref=e371]:
+                    - text: 已完成
+                    - paragraph [ref=e372]: 已结算
+                  - cell "$0.04" [ref=e373]
+                  - cell "22 s" [ref=e374]
+                  - cell "2026/10/14 09:37:16" [ref=e375]
+                  - cell [ref=e376]:
+                    - button "详情" [ref=e377] [cursor=pointer]
+            - generic [ref=e379]:
+              - generic [ref=e380]:
+                - paragraph [ref=e381]: 显示 1 至 12 共 12 条结果
+                - generic [ref=e382]:
+                  - generic [ref=e383]: "每页:"
+                  - button "Select option" [ref=e386] [cursor=pointer]:
+                    - generic [ref=e387]: "20"
+                - generic [ref=e391]:
+                  - generic [ref=e392]: 跳转页
+                  - spinbutton "页码" [ref=e393]
+                  - button "跳转" [ref=e394] [cursor=pointer]
+              - navigation "Pagination" [ref=e395]:
+                - button "上一页" [disabled] [ref=e396]
+                - button "跳转到第 1 页" [ref=e399] [cursor=pointer]: "1"
+                - button "下一页" [disabled] [ref=e400]
+  - dialog [ref=e406]:
+    - generic [ref=e407]:
+      - generic [ref=e408]:
+        - heading "媒体任务详情" [level=3] [ref=e409]
+        - button "Close modal" [active] [ref=e410] [cursor=pointer]
+      - generic [ref=e414]:
+        - paragraph [ref=e415]: mt_3f1f39a1-a990-4e4e-bdb7-da19506ebc10 · 2026/10/20 18:50:14
+        - generic [ref=e416]:
+          - paragraph [ref=e417]: TTseadanco2.5-720 · video · failed
+          - button "刷新详情" [ref=e418] [cursor=pointer]
+        - generic [ref=e419]:
+          - generic [ref=e420]:
+            - text: 预留
+            - paragraph [ref=e421]: $3.00000000
+          - generic [ref=e422]:
+            - text: 受理费
+            - paragraph [ref=e423]: $0.00000000
+          - generic [ref=e424]:
+            - text: 结算
+            - paragraph [ref=e425]: $0.00000000
+          - generic [ref=e426]:
+            - text: 释放
+            - paragraph [ref=e427]: $3.00000000
+          - generic [ref=e428]:
+            - text: 退款
+            - paragraph [ref=e429]: $0.00000000
+          - generic [ref=e430]:
+            - text: 最高收费
+            - paragraph [ref=e431]: $3.00000000
+        - paragraph [ref=e432]: 媒体倍率 / 分时倍率 ×1 / ×1 · released
+        - table [ref=e434]:
+          - rowgroup [ref=e435]:
+            - row [ref=e436]:
+              - columnheader "收费项" [ref=e437]
+              - columnheader "单位" [ref=e438]
+              - columnheader "原始数量" [ref=e439]
+              - columnheader "收费数量" [ref=e440]
+              - columnheader "单价 USD" [ref=e441]
+              - columnheader "金额 USD" [ref=e442]
+          - rowgroup
+        - generic [ref=e443]:
+          - generic [ref=e444]: "accepted_input_audio_duration: 0"
+          - generic [ref=e445]: "accepted_input_image_duration:"
+          - generic [ref=e446]: "accepted_input_images: 4"
+          - generic [ref=e447]: "accepted_input_video_duration: 15.084"
+          - generic [ref=e448]: "request_duration: 5"
+          - generic [ref=e449]: "task_count: 1"
+        - paragraph [ref=e450]: 价格版本 05c961871f7f88ca7d1580497fb6528ff01e4fcde4c8758584f86b74b820b1aa
+        - paragraph [ref=e451]: "Upstream rejected request: HTTP 400: invalid_request 请求参数不正确，请检查本站接口文档 (request id: 202610201050153491204148268d9d6Vou6sZye)"

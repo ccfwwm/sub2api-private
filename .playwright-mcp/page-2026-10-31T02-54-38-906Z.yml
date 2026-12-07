@@ -1,0 +1,22 @@
+- generic [active] [ref=f37e1]:
+  - banner [ref=f37e2]:
+    - button "Open navigation" [ref=f37e3]
+    - link "FoxRouter" [ref=f37e5] [cursor=pointer]:
+      - /url: /en/
+      - generic [ref=f37e7]: FoxRouter·Document
+    - button "Search docs" [ref=f37e8]: Search docs/
+    - link "中文" [ref=f37e12] [cursor=pointer]:
+      - /url: /zh/
+    - button "Toggle dark mode" [ref=f37e16]
+    - link "Console" [ref=f37e20] [cursor=pointer]:
+      - /url: https://foxrouter.org
+  - main [ref=f37e24]:
+    - generic [ref=f37e25]:
+      - paragraph [ref=f37e26]: "404"
+      - heading "Page not found" [level=1] [ref=f37e27]
+      - paragraph [ref=f37e28]: The link may have moved. Start from the home page.
+      - link "Back to home" [ref=f37e30] [cursor=pointer]:
+        - /url: /en/models/language/vendor-12/qwen3.7-max/
+    - generic [ref=f37e31]:
+      - paragraph [ref=f37e32]: FoxRouter API Reference
+      - paragraph [ref=f37e33]: Compatible with the OpenAI, Anthropic and Gemini API formats. Use only for lawfully authorized API gateway, internal management and private deployment scenarios.
