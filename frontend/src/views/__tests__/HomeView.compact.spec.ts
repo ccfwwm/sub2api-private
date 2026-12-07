@@ -33,7 +33,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-i18n')>()
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key }),
+    useI18n: () => ({ t: (key: string, params?: { site: string }) => params?.site || key }),
   }
 })
 
@@ -163,25 +163,37 @@ describe('HomeView compact mode', () => {
     expect(modelPlazaDestination(wrapper)).toBe('/model-plaza')
   })
 
-  it('shows the model plaza link in the default home header', () => {
+  it('uses the new navigation order and links orbiting models when the model plaza is public', () => {
     const wrapper = mountHome({
       model_plaza_enabled: true,
       model_plaza_require_auth: false,
     })
 
-    expect(wrapper.findAllComponents(RouterLinkStub).some((link) => link.props('to') === '/model-plaza?embedded=1')).toBe(true)
+    const navigation = wrapper.get('#landing-nav')
+    expect(navigation.text()).toBe('home.orbit.consolehome.orbit.studiohome.orbit.sciencehome.orbit.docs')
+    expect(navigation.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
+      '/dashboard',
+      '/image-studio',
+      '/docs',
+    ])
+    const orbit = wrapper.get('.hero-map')
+    expect(orbit.findAll('.satellite')).toHaveLength(9)
+    expect(orbit.findAllComponents(RouterLinkStub).filter(link => link.props('to') === '/model-plaza?embedded=1')).toHaveLength(8)
+    expect(orbit.get('.satellite.seedance').text()).toContain('Seedance')
   })
 
   it('keeps public animation and route controls free of playback buttons and example text', async () => {
     const wrapper = mountHome()
     const landing = wrapper.get('[data-testid="default-home"]')
-    expect(landing.find('.landing-motion').exists()).toBe(false)
-    expect(landing.find('.flow-summary').exists()).toBe(false)
-    expect(landing.get('.flow-hub-orbit').attributes('aria-hidden')).toBe('true')
-    expect(landing.get('.flow-hub-name').text()).toBe('Test site')
+    expect(landing.get('.hero-map').find('button').exists()).toBe(false)
+    expect(landing.get('.earth').attributes('aria-hidden')).toBe('true')
+    expect(landing.get('.flow-route strong').text()).toBe('Test site')
 
-    await landing.get('.flow-modes button:last-child').trigger('click')
-    expect(landing.get('.flow-diagram').classes()).toContain('flow-returning')
+    await landing.get('.flow-controls button:last-child').trigger('click')
+    expect(landing.get('#flow').attributes('data-direction')).toBe('response')
+    await landing.get('[data-product="studio"]').trigger('click')
+    expect(landing.get('[data-scene="studio"]').isVisible()).toBe(true)
+    expect(landing.get('[data-scene="api"]').isVisible()).toBe(false)
     wrapper.unmount()
   })
 

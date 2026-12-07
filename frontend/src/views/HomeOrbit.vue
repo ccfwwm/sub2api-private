@@ -1,0 +1,159 @@
+<template>
+  <figure ref="map" class="hero-map" :data-ready="ready ? '' : undefined" :aria-label="t('home.orbit.orbitLabel')" @pointerover="updateFocus" @pointerout="updateFocus" @focusin="updateFocus" @focusout="updateFocus">
+    <div ref="stage" class="map-stage">
+      <div class="earth" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 660px)" :srcset="mobilePoster">
+          <img class="earth-poster" :src="poster" width="770" height="770" alt="" fetchpriority="high" decoding="async">
+        </picture>
+        <canvas ref="canvas" class="earth-canvas" width="0" height="0"></canvas>
+      </div>
+      <svg class="map-orbits" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
+        <ellipse cx="500" cy="192" rx="440" ry="140" class="orbit-main"/>
+        <ellipse cx="500" cy="192" rx="471" ry="153" class="dotted-orbit"/>
+        <ellipse cx="500" cy="191" rx="393" ry="108" transform="rotate(8 500 191)"/>
+        <ellipse cx="500" cy="200" rx="351" ry="99" transform="rotate(-8 500 200)"/>
+        <ellipse cx="500" cy="203" rx="238" ry="65"/>
+      </svg>
+      <svg class="front-orbit" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M262 203a238 65 0 1 0 476 0" class="orbit-light"/>
+        <path d="M60 192a440 140 0 1 0 880 0" class="dotted-orbit"/>
+      </svg>
+      <span class="orbit-moon orbit-moon-main" aria-hidden="true"></span>
+      <span class="orbit-moon orbit-moon-inner" aria-hidden="true"></span>
+      <component
+        :is="model.id === 'seedance' || showModelPlazaEntry ? RouterLink : 'span'"
+        v-for="model in models"
+        :key="model.id"
+        class="satellite"
+        :class="model.id"
+        :data-angle="model.angle"
+        :style="model.position"
+        :to="model.id === 'seedance' ? '/media-capabilities' : showModelPlazaEntry ? '/model-plaza?embedded=1' : undefined"
+      >
+        <span class="satellite-mark" aria-hidden="true"><span class="satellite-halo"></span><span class="satellite-glyph"></span></span>
+        <span class="satellite-name">{{ model.name }}</span>
+        <span class="satellite-details">{{ t('home.orbit.models.' + model.id) }}</span>
+      </component>
+    </div>
+  </figure>
+</template>
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
+import poster from '@/assets/landing/orbit/globe-poster.webp'
+import mobilePoster from '@/assets/landing/orbit/globe-poster-mobile.webp'
+import type { Globe } from './home-orbit-renderer'
+
+defineProps<{ showModelPlazaEntry: boolean }>()
+
+const { t } = useI18n()
+const map = ref<HTMLElement | null>(null)
+const stage = ref<HTMLElement | null>(null)
+const canvas = ref<HTMLCanvasElement | null>(null)
+const ready = ref(false)
+const modelList = [
+  ['openai', 'OpenAI', 205], ['claude', 'Claude', 239], ['deepseek', 'DeepSeek', 276],
+  ['gemini', 'Gemini', 314], ['kimi', 'Kimi', 354], ['glm', 'GLM', 34],
+  ['seedance', 'Seedance', 72], ['grok', 'Grok', 116], ['qwen', 'Qwen', 161],
+] as const
+const models = modelList.map(([id, name, angle]) => {
+  const radians = angle * Math.PI / 180
+  const sine = Math.sin(radians)
+  const depth = (sine + 1) / 2
+  return {
+    id, name, angle,
+    position: {
+      '--x': (50 + 44 * Math.cos(radians)) + '%',
+      '--y': (48 + 35 * sine) + '%',
+      '--depth': .86 + depth * .23,
+      '--tone': .70 + depth * .30,
+    },
+  }
+})
+
+const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+const connection = (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection
+let globe: Globe | undefined
+let observer: IntersectionObserver | undefined
+let loading = false
+let failed = false
+let disposed = false
+let visible = false
+let held = false
+let cancelStart: (() => void) | undefined
+let focusFrame = 0
+
+function shouldRun() {
+  return visible && !disposed && !document.hidden && !preference.matches && !connection?.saveData && !held
+}
+
+function sync() {
+  const run = shouldRun()
+  map.value?.toggleAttribute('data-running', run && Boolean(globe))
+  globe?.setRunning(run)
+  if (!run || globe || loading || failed || cancelStart) return
+
+  const load = async () => {
+    cancelStart = undefined
+    if (!shouldRun() || !canvas.value || !stage.value) return
+    const target = canvas.value
+    const container = stage.value
+    loading = true
+    try {
+      const { createGlobe } = await import('./home-orbit-renderer')
+      if (disposed) return
+      const instance = await createGlobe(target, container, (available) => { ready.value = available })
+      if (disposed) instance.dispose()
+      else globe = instance
+    } catch {
+      failed = true
+    } finally {
+      loading = false
+      if (!disposed) sync()
+    }
+  }
+
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(load, { timeout: 700 })
+    cancelStart = () => window.cancelIdleCallback(id)
+  } else {
+    const id = window.setTimeout(load, 100)
+    cancelStart = () => window.clearTimeout(id)
+  }
+}
+
+function updateFocus() {
+  cancelAnimationFrame(focusFrame)
+  focusFrame = requestAnimationFrame(() => {
+    held = Boolean(stage.value?.querySelector('a.satellite:hover, a.satellite:focus'))
+    sync()
+  })
+}
+
+onMounted(() => {
+  preference.addEventListener?.('change', sync)
+  connection?.addEventListener('change', sync)
+  document.addEventListener('visibilitychange', sync)
+  if (map.value && 'IntersectionObserver' in window) {
+    observer = new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= .13
+      sync()
+    }, { threshold: .13 })
+    observer.observe(map.value)
+  }
+})
+onBeforeUnmount(() => {
+  disposed = true
+  observer?.disconnect()
+  cancelStart?.()
+  cancelAnimationFrame(focusFrame)
+  globe?.dispose()
+  preference.removeEventListener?.('change', sync)
+  connection?.removeEventListener('change', sync)
+  document.removeEventListener('visibilitychange', sync)
+})
+</script>
+
+<style scoped src="./home-orbit.css"></style>
