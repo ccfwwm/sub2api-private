@@ -33,18 +33,22 @@ type ImageStudioConfig struct {
 func LoadImageStudioConfig() ImageStudioConfig {
 	origin := strings.TrimRight(strings.TrimSpace(os.Getenv("IMAGE_STUDIO_ORIGIN")), "/")
 	secret := strings.TrimSpace(os.Getenv("IMAGE_STUDIO_SECRET"))
+	if !validImageStudioOrigin(origin, secret) {
+		return ImageStudioConfig{}
+	}
+	return ImageStudioConfig{Origin: origin, secret: secret}
+}
+
+func validImageStudioOrigin(origin, secret string) bool {
 	u, err := url.Parse(origin)
 	if len(secret) < 32 || err != nil || u.Hostname() == "" || u.User != nil ||
 		u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
 		strings.ContainsAny(origin, " ;\\\t\r\n") {
-		return ImageStudioConfig{}
+		return false
 	}
 	host := u.Hostname()
 	loopback := host == "localhost" || host == "127.0.0.1" || host == "::1"
-	if u.Scheme != "https" && !(u.Scheme == "http" && loopback) {
-		return ImageStudioConfig{}
-	}
-	return ImageStudioConfig{Origin: origin, secret: secret}
+	return u.Scheme == "https" || u.Scheme == "http" && loopback
 }
 
 type imageStudioIdentity struct {

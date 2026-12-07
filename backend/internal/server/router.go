@@ -39,6 +39,7 @@ func SetupRouter(
 ) *gin.Engine {
 	middleware2.SetIngressRejectRecorder(opsService)
 	imageStudio := routes.LoadImageStudioConfig()
+	creativeStudio := routes.LoadCreativeStudioConfig()
 	// 缓存 iframe 页面的 origin 列表，用于动态注入 CSP frame-src
 	var cachedFrameOrigins atomic.Pointer[[]string]
 	emptyOrigins := []string{}
@@ -64,11 +65,12 @@ func SetupRouter(
 	r.Use(middleware2.Logger())
 	r.Use(middleware2.CORS(cfg.CORS))
 	r.Use(middleware2.SecurityHeaders(cfg.Security.CSP, func() []string {
+		origins := []string{imageStudio.Origin, creativeStudio.Origin}
 		if p := cachedFrameOrigins.Load(); p != nil {
-			return *p
+			origins = append(origins, *p...)
 		}
-		return nil
-	}, imageStudio.Origin))
+		return origins
+	}, imageStudio.Origin, creativeStudio.Origin))
 	r.Use(middleware2.ServerTiming(cfg.Server.EnableServerTiming))
 
 	// Serve embedded frontend with settings injection if available
@@ -93,6 +95,7 @@ func SetupRouter(
 	// 注册路由
 	registerRoutes(r, handlers, jwtAuth, optionalJWTAuth, adminAuth, apiKeyAuth, auditLog, stepUpAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg, redisClient)
 	routes.RegisterImageStudioRoutes(r.Group("/api/v1"), imageStudio, jwtAuth, settingService, redisClient)
+	routes.RegisterCreativeStudioRoutes(r.Group("/api/v1"), creativeStudio, cfg, handlers, jwtAuth, settingService, apiKeyService, redisClient)
 
 	return r
 }

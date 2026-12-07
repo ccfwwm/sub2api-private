@@ -198,6 +198,14 @@ export default {
       "label": "读取全站用户资料（含联系方式）",
       "category": "用户"
     },
+    "users_dcreate": {
+      "label": "通过集成创建普通用户",
+      "category": "用户"
+    },
+    "users_dstatus": {
+      "label": "通过集成启用或停用普通用户",
+      "category": "用户"
+    },
     "users_dbalance_dread": {
       "label": "读取全站用户余额及流水",
       "category": "财务"

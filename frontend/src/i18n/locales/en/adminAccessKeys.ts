@@ -198,6 +198,14 @@ export default {
       "label": "Read all user profiles (including contact details)",
       "category": "Users"
     },
+    "users_dcreate": {
+      "label": "Create regular users through integrations",
+      "category": "Users"
+    },
+    "users_dstatus": {
+      "label": "Enable or disable regular users through integrations",
+      "category": "Users"
+    },
     "users_dbalance_dread": {
       "label": "Read all user balances and transaction history",
       "category": "Finance"

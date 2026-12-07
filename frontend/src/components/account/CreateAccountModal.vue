@@ -1514,7 +1514,7 @@
         </div>
       </div>
 
-      <MediaAccountModelsEditor v-if="form.platform === 'imagevideo'" v-model="mediaModels" :base-url="apiKeyBaseUrl" :api-key="apiKeyValue" />
+      <MediaAccountModelsEditor v-if="form.platform === 'imagevideo'" v-model="mediaModels" :group-ids="form.group_ids" :base-url="apiKeyBaseUrl" :api-key="apiKeyValue" />
       <!-- API Key input (only for apikey type, excluding Antigravity which has its own fields) -->
       <div v-if="form.type === 'apikey' && form.platform !== 'antigravity'" class="space-y-4">
         <div v-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive'">

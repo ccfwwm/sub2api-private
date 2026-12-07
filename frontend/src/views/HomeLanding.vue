@@ -11,6 +11,7 @@
           <router-link v-if="showModelPlazaEntry" to="/model-plaza?embedded=1">{{ t('nav.modelPlaza') }}</router-link>
           <a href="#gateway-flow">{{ t('home.flow.navigation') }}</a>
           <router-link to="/media-capabilities">{{ t('home.landing.media') }}</router-link>
+          <router-link to="/creative-studio">{{ t('home.landing.studio') }}</router-link>
           <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer">{{ t('home.landing.developerDocs') }}</a>
           <router-link v-else to="/docs">{{ t('nav.imagevideoDocs') }}</router-link>
           <a href="#science">ZeroWall Science</a>

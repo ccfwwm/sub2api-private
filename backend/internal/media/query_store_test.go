@@ -36,9 +36,9 @@ func TestPublicVideoTaskWaitsForDownloadableArtifact(t *testing.T) {
 				Snapshot:   Snapshot{Capability: Capability{MediaType: "video"}},
 				Quantities: map[string][]string{"upstream_progress": {"100"}},
 			}
-			rows := sqlmock.NewRows([]string{"key", "media_type", "mime_type", "size_bytes", "duration_seconds", "available", "filename"})
+			rows := sqlmock.NewRows([]string{"key", "media_type", "mime_type", "size_bytes", "duration_seconds", "available", "filename", "expires_at", "unavailable_reason"})
 			if tc.hasVideo {
-				rows.AddRow("video1", "video", "video/mp4", 1234, "15.04", tc.available, "")
+				rows.AddRow("video1", "video", "video/mp4", 1234, "15.04", tc.available, "", nil, "")
 			}
 			mock.ExpectQuery(`SELECT key,media_type,.*FROM media_artifacts`).WithArgs(stored.ID).WillReturnRows(rows)
 			mock.ExpectQuery(`SELECT details FROM media_ledger_entries`).WithArgs(stored.ID + ":finalize").WillReturnRows(sqlmock.NewRows([]string{"details"}))

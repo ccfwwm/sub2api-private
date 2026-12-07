@@ -4,11 +4,12 @@ import { mediaProtocolsAPI } from '@/api/media-protocols'
 import type { MediaConfigRecord } from '@/api/media'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
+import { mediaAPI } from '@/api/media'
 import AccountTestModal from '@/components/admin/account/AccountTestModal.vue'
 import MediaParameterRulesEditor from '@/components/media/MediaParameterRulesEditor.vue'
 import { accountMediaCapabilities, mergeDiscoveredMediaModels, newMediaCapability, type MediaCapability } from '@/types/media'
 import type { Account } from '@/types'
-const props = defineProps<{ modelValue: MediaCapability[]; accountId?: number; account?: Account; baseUrl: string; apiKey?: string }>()
+const props = defineProps<{ modelValue: MediaCapability[]; accountId?: number; account?: Account; groupIds?: number[]; baseUrl: string; apiKey?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [MediaCapability[]] }>()
 const { locale } = useI18n()
 const tr = (zh: string, en: string) => (locale?.value ?? 'zh').startsWith('zh') ? zh : en
@@ -20,6 +21,22 @@ const templates = ref<MediaConfigRecord[]>([])
 const importNotice = ref(''), bulkTemplate = ref(''), selectedModels = ref<string[]>([])
 const effectiveTemplates = ref<Record<string, string>>({})
 const effectiveTemplateState = ref<'idle' | 'loading' | 'loaded' | 'error'>('idle')
+const effectiveCatalog = ref<Record<number, Array<Record<string, unknown>>>>({})
+const pricingRows = ref<Record<number, Array<{ model: string; matched: boolean; operation: string }>>>({})
+const selectedGroup = ref<number>(Number(props.groupIds?.[0] || props.account?.group_ids?.[0] || 0))
+const groupIDs = computed(() => [...new Set((props.groupIds?.length ? props.groupIds : props.account?.group_ids || []).map(Number).filter(id => id > 0))])
+const modelDirectory = computed(() => {
+  const rows = effectiveCatalog.value[selectedGroup.value] || []
+  const prices = pricingRows.value[selectedGroup.value] || []
+  const priced = new Set(prices.filter(item => item.matched).map(item => item.model))
+  return rows.map(cap => {
+    const model = String(cap.model || ''), ref = cap.template_ref as { id?: string; version?: number } | undefined
+    const execution = cap.execution_template as { name?: string; status?: string } | undefined
+    const operations = Array.isArray(cap.operations) ? cap.operations.map(String) : []
+    const enabled = cap.enabled !== false && !!ref && execution?.status !== 'disabled' && operations.length > 0 && priced.has(model)
+    return { model, upstream: String(cap.upstream_model || model), mediaType: String(cap.media_type || ''), operations, template: ref, templateName: execution?.name || ref?.id || '', enabled, reason: !ref ? '缺少模板' : execution?.status === 'disabled' ? '模板已停用' : !operations.length ? '缺少操作' : !priced.has(model) ? '缺少有效价格' : '' }
+  }).filter(item => item.model)
+})
 onMounted(async () => {
   try {
     templates.value = await mediaProtocolsAPI.list('templates')
@@ -105,19 +122,25 @@ function templateOptions(c: MediaCapability, field: 'media_types' | 'operations'
 }
 async function loadEffectiveTemplates() {
   const accountID = props.accountId ?? props.account?.id
-  const groupIDs = [...new Set(props.account?.group_ids ?? [])]
-  if (!accountID || groupIDs.length === 0) {
+  const groupList = groupIDs.value
+  if (groupList.length === 0) {
     effectiveTemplateState.value = 'loaded'
     return
   }
   effectiveTemplateState.value = 'loading'
-  const [bindings, groups] = await Promise.all([
+  const [bindings, resolvedGroups] = await Promise.all([
     mediaProtocolsAPI.list('bindings'),
-    Promise.all(groupIDs.map(async groupID => ({
+    Promise.all(groupList.map(async groupID => ({
       groupID,
       caps: await mediaProtocolsAPI.effective(groupID) as Array<Record<string, unknown>>
     })))
   ])
+  effectiveCatalog.value = Object.fromEntries(resolvedGroups.map(({ groupID, caps }) => [groupID, caps]))
+  if (accountID) {
+    await Promise.all(groupList.map(async (groupID: number) => {
+      try { pricingRows.value[groupID] = await mediaAPI.pricingStatus(groupID, accountID) } catch { pricingRows.value[groupID] = [] }
+    }))
+  }
   const sourceFor = (cap: Record<string, unknown>, groupID: number) => {
     const versions = cap.binding_versions as Array<{ id: string; version: number }> | undefined
     const latest = versions?.at(-1)
@@ -130,11 +153,12 @@ async function loadEffectiveTemplates() {
     return tr(`分组 ${groupID} 默认绑定`, `Group ${groupID} default binding`)
   }
   for (const model of props.modelValue) {
-    const matches = groups.flatMap(({ groupID, caps }) => caps
+    const matches = resolvedGroups.flatMap(({ groupID, caps }) => caps
       .filter(cap => cap.model === model.model)
       .filter(cap => {
         const accountIDs = cap.account_ids as number[] | undefined
-        return !accountIDs?.length || accountIDs.includes(accountID)
+        if (!accountIDs?.length || accountID == null) return true
+        return accountIDs.includes(accountID)
       })
       .map(cap => {
         const ref = cap.template_ref as { id: string; version: number } | undefined
@@ -155,6 +179,15 @@ async function loadEffectiveTemplates() {
       : tr('未解析到有效模板', 'No effective template resolved')
   }
   effectiveTemplateState.value = 'loaded'
+}
+function addFromDirectory(item?: (typeof modelDirectory.value)[number]) {
+  if (!item || !item.enabled || props.modelValue.some(cap => cap.model === item.model)) return
+  const cap = newMediaCapability(item.model)
+  cap.upstream_model = item.upstream
+  cap.template_ref = item.template ? { id: item.template.id || '', version: Number(item.template.version || 0) } : undefined
+  cap.adapter = 'template'; cap.request_format = 'unified'; cap.media_type = item.mediaType
+  cap.operations = [...item.operations]; cap.duration.required = item.mediaType === 'video'; cap.enabled = false
+  emit('update:modelValue', [...props.modelValue, cap]); advanced.value = props.modelValue.length
 }
 function effectiveTemplateLabel(c: MediaCapability) {
   if (effectiveTemplateState.value === 'loading') return tr('正在解析当前生效模板', 'Resolving effective template')
@@ -189,14 +222,15 @@ function testStatus(c: MediaCapability) {
 </script>
 <template>
   <section class="space-y-3 rounded-xl border p-4 dark:border-dark-600">
-    <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-semibold">{{ tr('模型配置','Model configuration') }}</h3><div class="flex gap-2"><button class="btn btn-secondary" type="button" :disabled="loading || retryAfterRemaining > 0" @click="sync">{{ loading ? tr('同步中…','Syncing…') : retryAfterRemaining > 0 ? `${tr('等待','Wait')} ${retryAfterRemaining}s` : tr('一键拉取全部模型','Import all models') }}</button><button class="btn btn-secondary" type="button" @click="add()">{{ tr('手动添加','Add manually') }}</button></div></div>
+    <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-semibold">{{ tr('模型配置','Model configuration') }}</h3><div class="flex gap-2"><button class="btn btn-secondary" type="button" :disabled="loading || retryAfterRemaining > 0" @click="sync">{{ loading ? tr('同步中…','Syncing…') : retryAfterRemaining > 0 ? `${tr('等待','Wait')} ${retryAfterRemaining}s` : tr('一键拉取全部模型','Import all models') }}</button></div></div>
     <p class="text-xs text-gray-500">{{ tr('拉取模型后，在账号内选择协议模板、配置请求能力并保存。测试通过后启用；业务调用需要匹配分组或渠道定价。','Import models, bind a template, configure request capabilities and save this account. Test before enabling; requests require matching group or channel pricing.') }}</p>
     <p v-if="mappingConflict" class="text-xs text-amber-600">{{ tr('旧映射与媒体能力不一致：当前按本表路由，保存后统一映射。','Legacy mappings differ from capabilities. This table determines routing; saving reconciles mappings.') }}</p>
     <p v-if="!canTest" class="text-xs text-gray-500">{{ tr('测试使用已保存的账号配置，请先保存新账号或配置修改。','Tests use saved settings. Save new accounts or changes first.') }}</p>
     <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
     <p v-if="importNotice" role="status" class="text-sm text-green-700">{{ importNotice }}</p>
     <div v-if="modelValue.length" class="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-3 dark:bg-dark-800"><label class="text-sm"><input type="checkbox" :checked="selectedModels.length === modelValue.length" @change="selectedModels = ($event.target as HTMLInputElement).checked ? modelValue.map(c=>c.model) : []" /> 全选模型</label><select v-model="bulkTemplate" class="input min-w-0 sm:max-w-sm" aria-label="批量协议模板"><option value="">选择批量绑定模板</option><option v-for="row in templates.filter(row=>row.published_version)" :key="row.id" :value="row.id">{{ row.config.name }}</option></select><button type="button" class="btn btn-secondary" :disabled="!selectedModels.length || !bulkTemplate" @click="bindSelected">绑定所选（{{ selectedModels.length }}）</button><span class="text-xs text-gray-500">批量绑定后请检查请求能力，模型保持停用。</span></div>
-    <div v-if="candidates.length" class="flex flex-wrap gap-2"><select v-model="selected" class="input max-w-md"><option value="">{{ tr('选择候选模型','Select a model') }}</option><option v-for="m in candidates" :key="m">{{ m }}</option></select><button type="button" class="btn btn-secondary" :disabled="!selected" @click="add(selected)">{{ tr('添加到账号','Add to account') }}</button></div>
+    <div v-if="groupIDs.length" class="rounded-lg border border-dashed p-3 dark:border-dark-600"><div class="flex flex-wrap items-end gap-3"><label class="text-sm">{{ tr('模型分组','Model group') }}<select v-model.number="selectedGroup" class="input mt-1 min-w-56" aria-label="选择模型分组"><option v-for="id in groupIDs" :key="id" :value="id">#{{ id }}</option></select></label><label class="min-w-64 flex-1 text-sm">{{ tr('按分组添加模型','Add from group directory') }}<select class="input mt-1 w-full" aria-label="按分组选择模型" @change="addFromDirectory(modelDirectory.find(item => item.model === ($event.target as HTMLSelectElement).value)!)"><option value="">{{ modelDirectory.length ? '选择已启用且有模板和价格的模型' : '当前分组暂无可添加模型' }}</option><option v-for="item in modelDirectory" :key="item.model" :value="item.model" :disabled="!item.enabled">{{ item.model }} · {{ item.mediaType || '未分类' }} · {{ item.operations.join('/') || item.reason }}</option></select></label></div><p class="mt-2 text-xs text-gray-500">候选目录来自分组有效配置，已绑定模型会被忽略。模板、操作或价格不完整的模型会显示原因并禁止添加。</p></div>
+    <div v-if="candidates.length" class="flex flex-wrap gap-2"><select v-model="selected" class="input max-w-md"><option value="">{{ tr('选择同步候选模型','Select imported model') }}</option><option v-for="m in candidates" :key="m">{{ m }}</option></select><button type="button" class="btn btn-secondary" :disabled="!selected || modelValue.some(c => c.model === selected)" @click="add(selected)">{{ tr('添加到账号','Add to account') }}</button></div>
     <p v-if="!modelValue.length" class="text-sm text-gray-500">{{ tr('先同步候选模型或手动添加。','Discover models or add one manually.') }}</p>
     <div v-else class="space-y-4"><template v-for="(c,i) in modelValue" :key="i">
       <article class="min-w-0 rounded-xl border p-4 dark:border-dark-600">

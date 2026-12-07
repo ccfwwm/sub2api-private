@@ -35,6 +35,7 @@ function toggleOption(path: string, option: string, checked: boolean) {
 function statusLabel(status: string) { return kind.value === 'templates' ? '可用' : ({ enabled: '已发布', draft: '草稿', disabled: '已停用' } as Record<string, string>)[status] || status }
 const selected = ref<MediaConfigRecord | null>(null)
 const json = ref(''), mode = ref('form'), busy = ref(false), error = ref(''), notice = ref(''), result = ref<unknown>()
+const conflict = ref(false)
 const deleting = ref(false), bulkModels = ref('')
 const previewInput = ref('{"model":"preview","prompt":"参考素材测试","seconds":5,"images":[]}')
 const previewStage = ref<'idle' | 'preparing' | 'sending' | 'ready' | 'failed'>('idle'), previewBytes = ref(0)
@@ -53,6 +54,8 @@ let paidTaskGeneration = 0
 // Retain the key after a timeout: clicking again cannot create another paid task.
 const testKey = ref(crypto.randomUUID())
 const draft = computed<Record<string, unknown> | null>(() => { try { const value = JSON.parse(json.value); return value && !Array.isArray(value) && typeof value === 'object' ? value : null } catch { return null } })
+const savedJSON = ref('')
+const dirty = computed(() => !!json.value && json.value !== savedJSON.value)
 const accountFilter = ref(String(route.query.account_id || '')), groupFilter = ref(String(route.query.group_id || ''))
 const rows = computed(() => kind.value === 'templates' ? templates.value : bindings.value.filter(row => (!accountFilter.value || String(row.config.account_id) === accountFilter.value || (groupFilter.value && !Number(row.config.account_id))) && (!groupFilter.value || String(row.config.group_id) === groupFilter.value)))
 watch(() => route.query.account_id, value => { accountFilter.value = String(value || ''); selected.value = null; json.value = '' })
@@ -97,7 +100,14 @@ const value = (event: Event) => (event.target as HTMLInputElement).value
 function jsonField(path: string, event: Event) { try { set(path, JSON.parse(value(event))); error.value = '' } catch { error.value = `${path} 需要有效 JSON` } }
 async function action(run: () => Promise<void>, mutation = false) {
   busy.value = true; error.value = ''; notice.value = ''
-  try { if (mutation) await stepUp.run(run); else await run() } catch (cause) { if (!isStepUpCancelled(cause)) error.value = (cause as Error).message || String(cause) } finally { busy.value = false }
+  try { if (mutation) await stepUp.run(run); else await run() } catch (cause) {
+    if (!isStepUpCancelled(cause)) {
+      const failure = cause as { status?: number; response?: { status?: number }; message?: string }
+      const status = failure.response?.status || failure.status
+      conflict.value = status === 409 || String(failure.message || '').includes('version_conflict')
+      error.value = conflict.value ? '模板已被其他修改覆盖。请刷新原模板，或将当前草稿另存为副本。' : failure.message || String(cause)
+    }
+  } finally { busy.value = false }
 }
 async function refresh() {
   const results = await Promise.allSettled([api.list('templates'), api.list('bindings')])
@@ -106,13 +116,20 @@ async function refresh() {
   if (results[1].status === 'fulfilled') bindings.value = results[1].value; else failures.push('绑定：' + String(results[1].reason?.message || results[1].reason))
   error.value = failures.join('；')
 }
-async function select(row: MediaConfigRecord) { selected.value = row; const object = { ...row.config }; delete object.version; delete object.status; delete object.builtin_revision; json.value = JSON.stringify(object, null, 2); deleting.value = false }
+async function select(row: MediaConfigRecord) { selected.value = row; const object = { ...row.config }; delete object.version; delete object.status; delete object.builtin_revision; json.value = JSON.stringify(object, null, 2); savedJSON.value = json.value; deleting.value = false; conflict.value = false }
+async function selectRow(row: MediaConfigRecord) {
+  if (dirty.value && !window.confirm('当前有未保存修改，切换模板会丢失这些修改。继续吗？')) return
+  await select(row)
+}
 function create() {
-  selected.value = null; deleting.value = false; mode.value = 'form'; error.value = ''; notice.value = ''
+  selected.value = null; deleting.value = false; mode.value = 'form'; error.value = ''; notice.value = ''; conflict.value = false
   const object = kind.value === 'templates' ? { id: `custom-${crypto.randomUUID()}`, name: '自定义协议模板', description: '', schema_version: 1, media_types: ['video'], operations: ['video'], mode: 'async', auth: { mode: 'bearer' }, submit: { method: 'POST', path: '/v1/videos', encoding: 'json' }, query: { method: 'GET', path: '/v1/videos/{task_id}' }, response: { task_id: ['id'], status: ['status'], states: { queued: 'in_progress', completed: 'completed', failed: 'failed' }, urls: ['url'] }, poll_seconds: 10, materials: [], rules: [] } : { id: `binding-${crypto.randomUUID()}`, group_id: Number(groupFilter.value || 0), account_id: Number(accountFilter.value || 0), model: '', upstream_model: '', rules: [] }
   json.value = JSON.stringify(object, null, 2)
+  savedJSON.value = ''
 }
-onBeforeUnmount(() => { paidTaskGeneration++; if (paidTaskTimer) clearTimeout(paidTaskTimer) })
+function leaveGuard(event: BeforeUnloadEvent) { if (!dirty.value) return; event.preventDefault(); event.returnValue = '' }
+onMounted(() => window.addEventListener('beforeunload', leaveGuard))
+onBeforeUnmount(() => { paidTaskGeneration++; if (paidTaskTimer) clearTimeout(paidTaskTimer); window.removeEventListener('beforeunload', leaveGuard) })
 function newTest() { if (paidTaskPending.value || paidSubmitState.value === 'sending') return; if (paidTaskTimer) clearTimeout(paidTaskTimer); paidTask.value=null; paidTaskReview.value=null; paidTaskError.value=''; paidArtifactAccess.value={}; paidArtifactErrors.value={}; paidRecoveryBody.value=null; paidSubmitState.value='idle'; testKey.value=crypto.randomUUID();paid.value=false }
 function schedulePaidTaskRefresh(id: string) {
   if (paidTaskTimer) clearTimeout(paidTaskTimer)
@@ -183,7 +200,7 @@ function copy() {
   if (!draft.value) return
   const object: Record<string, unknown> = { ...draft.value, id: `custom-${crypto.randomUUID()}`, name: `${draft.value.name || '协议模板'}（副本）` }
   delete object.version; delete object.status
-  selected.value = null; deleting.value = false; json.value = JSON.stringify(object, null, 2)
+  selected.value = null; deleting.value = false; conflict.value = false; json.value = JSON.stringify(object, null, 2); savedJSON.value = ''
   notice.value = '已复制为新模板，可修改名称和介绍后保存。'
 }
 async function save() {
@@ -196,11 +213,18 @@ async function save() {
     : await api.save(kind.value, { id, expected_version: existing?.version || 0, config: draft.value, publish: true })
   await refresh(); await select(row); notice.value = '已保存，绑定模型使用当前模板。'
 }
+async function refreshConflict() {
+  conflict.value = false
+  const row = (await api.list(kind.value)).find(item => item.id === selected.value?.id)
+  if (!row) throw new Error('原模板已不存在，请将当前内容另存为副本。')
+  await select(row)
+  notice.value = '已刷新原模板，当前草稿已丢弃。'
+}
 async function remove() {
   if (!selected.value) return
   if (kind.value === 'templates') await api.updateTemplate({id:selected.value.id,expected_version:selected.value.version,expected_config:selected.value.config,delete:true})
   else await api.archive(kind.value,selected.value.id,selected.value.version)
-  selected.value = null; json.value = ''; deleting.value = false
+    selected.value = null; json.value = ''; savedJSON.value = ''; deleting.value = false
   await refresh(); notice.value = '已删除。'
 }
 async function download() {
@@ -272,10 +296,10 @@ onMounted(() => action(refresh))
         <label class="relative block"><span class="sr-only">搜索模板</span><input v-model="search" class="input w-full" aria-label="搜索模板" placeholder="搜索名称或 ID" /></label>
         <div class="my-3 grid gap-2" :class="kind === 'bindings' ? 'grid-cols-2' : 'grid-cols-1'"><select v-model="mediaFilter" class="input w-full" aria-label="模板媒体类型"><option value="">全部类型</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option></select><select v-if="kind === 'bindings'" v-model="statusFilter" class="input w-full" aria-label="绑定状态"><option value="">全部状态</option><option value="enabled">已发布</option><option value="draft">草稿</option><option value="disabled">已停用</option></select></div>
         <p class="mb-2 text-xs text-gray-500">{{ visibleRows.length }} {{ kind === 'bindings' ? '个绑定' : '个模板' }}</p>
-        <div class="max-h-[650px] overflow-auto"><p v-if="!visibleRows.length" class="border border-dashed p-4 text-sm text-gray-500">{{ rows.length ? '没有符合筛选的模板。' : '暂无协议模板，点击新建或导入。' }}</p><button v-for="row in visibleRows" :key="row.id" class="block w-full border-b px-3 py-3 text-left text-sm transition-colors dark:border-dark-600" :class="selected?.id === row.id ? 'border-l-2 border-l-primary-500 bg-primary-50 dark:bg-primary-950' : 'hover:bg-gray-50 dark:hover:bg-dark-700'" :aria-pressed="selected?.id === row.id" @click="action(() => select(row))"><span class="flex items-start justify-between gap-2"><strong class="min-w-0 break-words">{{ row.config.name || row.config.model || row.id }}</strong><span class="shrink-0 rounded px-1.5 py-0.5 text-xs" :class="row.published_version ? 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'">{{ statusLabel(row.status) }}</span></span><span class="mt-1 block truncate text-xs text-gray-400" :title="row.id">{{ row.id }}</span><span class="mt-2 block text-xs text-gray-500">{{ (row.config.media_types as string[] || []).join(' / ') }} · {{ row.config.description || '未填写介绍' }}</span></button></div>
+        <div class="max-h-[650px] overflow-auto"><p v-if="!visibleRows.length" class="border border-dashed p-4 text-sm text-gray-500">{{ rows.length ? '没有符合筛选的模板。' : '暂无协议模板，点击新建或导入。' }}</p><button v-for="row in visibleRows" :key="row.id" class="block w-full border-b px-3 py-3 text-left text-sm transition-colors dark:border-dark-600" :class="selected?.id === row.id ? 'border-l-2 border-l-primary-500 bg-primary-50 dark:bg-primary-950' : 'hover:bg-gray-50 dark:hover:bg-dark-700'" :aria-pressed="selected?.id === row.id" @click="action(() => selectRow(row))"><span class="flex items-start justify-between gap-2"><strong class="min-w-0 break-words">{{ row.config.name || row.config.model || row.id }}</strong><span class="shrink-0 rounded px-1.5 py-0.5 text-xs" :class="row.published_version ? 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'">{{ statusLabel(row.status) }}</span></span><span class="mt-1 block truncate text-xs text-gray-400" :title="row.id">{{ row.id }}</span><span class="mt-2 block text-xs text-gray-500">{{ (row.config.media_types as string[] || []).join(' / ') }}</span></button></div>
       </aside>
       <div v-if="json" class="min-w-0 space-y-4 pb-20">
-        <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-semibold">{{ draft?.name || '新模板' }}</h3><p class="text-xs text-gray-500">{{ selected ? '编辑当前协议模板' : '新模板 · 尚未保存' }}</p></div><div class="flex gap-2"><div class="flex rounded-lg border p-1 dark:border-dark-600"><button class="rounded px-3 py-1 text-sm" :class="mode === 'form' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'form'">表单</button><button class="rounded px-3 py-1 text-sm" :class="mode === 'json' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'json'">JSON</button></div><button class="btn btn-secondary" @click="copy">复制模板</button><button v-if="selected" class="btn btn-secondary" @click="action(download)">导出模板</button></div></div>
+        <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-semibold">{{ draft?.name || '新模板' }}</h3><p class="text-xs text-gray-500">{{ selected ? '编辑当前协议模板' : '新模板 · 尚未保存' }}<span v-if="dirty" class="ml-2 text-amber-600">· 有未保存修改</span></p></div><div class="flex gap-2"><div class="flex rounded-lg border p-1 dark:border-dark-600"><button class="rounded px-3 py-1 text-sm" :class="mode === 'form' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'form'">表单</button><button class="rounded px-3 py-1 text-sm" :class="mode === 'json' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'json'">JSON</button></div><button class="btn btn-secondary" @click="copy">复制模板</button><button v-if="selected" class="btn btn-secondary" @click="action(download)">导出模板</button></div></div>
         <div v-if="mode === 'form' && draft" class="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <h4 class="border-t pt-4 font-semibold sm:col-span-2 xl:col-span-3 dark:border-dark-600">基础信息</h4>
           <p class="text-xs leading-relaxed text-gray-500 sm:col-span-2 xl:col-span-3">先确认模板用途、媒体类型和操作范围。保存后供账号模型和分组直接使用。可复制模板创建另一套独立配置。</p>
@@ -295,6 +319,7 @@ onMounted(() => action(refresh))
             <label class="text-sm">认证头 / 查询参数名称<input class="input w-full" placeholder="例如 X-API-Key" :value="field('auth.name')" @change="set('auth.name', value($event))" /></label>
             <label class="text-sm">认证前缀<input class="input w-full" placeholder="例如 Bearer " :value="field('auth.prefix')" @change="set('auth.prefix', value($event))" /></label>
             <label class="text-sm" title="异步模式查询任务的间隔秒数">轮询间隔（秒）<input type="number" min="1" max="300" class="input w-full" :value="field('poll_seconds')" @change="set('poll_seconds', Number(value($event)))" /></label>
+            <label class="text-sm" title="非公开素材转为上游可访问的 R2 URL">素材存储<select class="input w-full" :value="field('material_storage.mode') || 'preserve'" @change="set('material_storage.mode', value($event) === 'r2_private' ? 'r2_private' : 'preserve')"><option value="preserve">保持原始素材</option><option value="r2_private">非公开素材转 R2</option></select><span class="mt-1 block text-xs text-gray-500">仅当前模板生效，公开 HTTP/HTTPS 链接保持原地址。</span></label>
             <h4 class="border-t pt-4 font-semibold sm:col-span-2 xl:col-span-3 dark:border-dark-600">参数规则</h4>
             <MediaParameterRulesEditor class="sm:col-span-2 xl:col-span-3" :model-value="(field('rules') as Record<string,unknown>[]) || []" @update:model-value="set('rules',$event)" />
             <label class="text-sm" title="上游模型字段路径；填 - 表示只把模型放进 URL 路径">模型写入目标<input class="input w-full" placeholder="model 或 model_id；仅路径填 -" :value="field('model_target')" @change="set('model_target', value($event))" /></label>
@@ -320,6 +345,11 @@ onMounted(() => action(refresh))
           <button class="btn btn-primary" :disabled="busy || !draft" @click="action(save, true)">{{ busy ? '处理中…' : '保存模板' }}</button>
           <button v-if="selected" class="btn btn-secondary text-red-600" :disabled="busy" @click="deleting = true">删除模板</button>
           <span class="text-xs text-gray-500">保存后直接生效，已有任务继续使用提交时的配置。</span>
+        </div>
+        <div v-if="conflict" class="flex flex-wrap items-center gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200" role="alert">
+          <span>原模板已更新，当前输入仍保留。</span>
+          <button class="btn btn-secondary" :disabled="busy" @click="action(refreshConflict)">刷新原模板</button>
+          <button class="btn btn-secondary" :disabled="busy" @click="copy">另存为副本</button>
         </div>
         <div v-if="deleting" role="alertdialog" aria-label="确认删除模板" class="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:bg-red-950">
           <p class="text-sm">确认删除“{{ selected?.config.name || selected?.id }}”？使用此模板的模型将解除绑定并停用，需重新配置后启用。已有任务不受影响。</p>

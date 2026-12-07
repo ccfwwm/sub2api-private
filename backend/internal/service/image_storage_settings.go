@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Wei-Shaw/sub2api/internal/media"
+
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"go.uber.org/zap"
@@ -80,6 +82,27 @@ func NewImageStorageSettingService(
 	}
 }
 
+// Validate implements media.MaterialExternalizer without freezing the
+// runtime storage configuration. Admin updates therefore take effect for the
+// next request without restarting the media engine.
+func (s *ImageStorageSettingService) Validate(ctx context.Context) error {
+	uploader, enabled := s.resolve()
+	if !enabled || uploader == nil {
+		return errors.New("image storage is not configured")
+	}
+	return uploader.Validate(ctx)
+}
+
+func (s *ImageStorageSettingService) Externalize(ctx context.Context, kind, raw, mimeHint string) (string, string, error) {
+	uploader, enabled := s.resolve()
+	if !enabled || uploader == nil {
+		return "", "", errors.New("image storage is not configured")
+	}
+	return uploader.Externalize(ctx, kind, raw, mimeHint)
+}
+
+var _ media.MaterialExternalizer = (*ImageStorageSettingService)(nil)
+
 // Resolver 返回可注入 ImageTaskService 的解析函数。
 func (s *ImageStorageSettingService) Resolver() ImageStorageResolver {
 	return func() (*ImageResultUploader, bool) {
@@ -120,7 +143,7 @@ func (s *ImageStorageSettingService) resolve() (*ImageResultUploader, bool) {
 		logger.L().Error("image_storage.client_build_failed; async image tasks stay disabled", zap.Error(err))
 		return nil, false
 	}
-	s.uploader = NewImageResultUploader(storage, cfg.Prefix, cfg.MaxDownloadByte, nil)
+	s.uploader = NewImageResultUploader(storage, cfg.Prefix, cfg.MaxDownloadByte, nil, cfg.PublicBaseURL)
 	s.enabled = true
 	return s.uploader, true
 }

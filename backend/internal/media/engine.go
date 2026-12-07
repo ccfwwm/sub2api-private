@@ -32,14 +32,15 @@ const (
 )
 
 type Engine struct {
-	PlatformActive atomic.Bool
-	Config         func(context.Context, int64) ([]Capability, []PriceCard, error)
-	Store          *Store
-	Blobs          *BlobStore
-	Adapter        *Adapter
-	Lookup         AccountLookup
-	Invalidate     CacheInvalidate
-	Routes         *RoutePolicy
+	PlatformActive       atomic.Bool
+	Config               func(context.Context, int64) ([]Capability, []PriceCard, error)
+	Store                *Store
+	Blobs                *BlobStore
+	Adapter              *Adapter
+	MaterialExternalizer MaterialExternalizer
+	Lookup               AccountLookup
+	Invalidate           CacheInvalidate
+	Routes               *RoutePolicy
 	// BackgroundWorkers bounds simultaneous polls, recovery and artifact work.
 	// New submissions use the account budget and never wait for this pool.
 	BackgroundWorkers int
@@ -348,13 +349,68 @@ func (e *Engine) PrepareRequest(ctx context.Context, cap Capability, operation s
 	}
 	req.Quantities["task_count"] = []string{"1"}
 	if cap.Template != nil {
-		wire, err := BuildTemplateRequest(ctx, e.Adapter.Client, cap, req)
+		wire, err := BuildTemplateRequestWithExternalizer(ctx, e.Adapter.Client, cap, req, e.MaterialExternalizer)
 		if err != nil {
 			return req, err
 		}
 		req.Wire = &wire
 	}
 	return req, nil
+}
+
+func (e *Engine) externalizeRequest(ctx context.Context, cap Capability, req *Request) error {
+	if cap.Template == nil || cap.Template.MaterialStorage.Mode != "r2_private" {
+		return nil
+	}
+	if e.MaterialExternalizer == nil {
+		return fail(503, "material_storage_unavailable", "R2 material storage is not configured")
+	}
+	if err := e.MaterialExternalizer.Validate(ctx); err != nil {
+		return fail(422, "material_storage_unavailable", err.Error())
+	}
+	for kind, refs := range req.MaterialRefs {
+		for index, ref := range refs {
+			raw, _, err := refString(ref)
+			if err != nil {
+				return err
+			}
+			url, source, err := e.MaterialExternalizer.Externalize(ctx, kind, raw, referenceMIME(ref))
+			if err != nil {
+				return fail(422, "material_externalization_failed", err.Error())
+			}
+			if req.MaterialSources == nil {
+				req.MaterialSources = map[string][]string{}
+			}
+			sources := req.MaterialSources[kind]
+			for len(sources) <= index {
+				sources = append(sources, "")
+			}
+			sources[index] = source
+			req.MaterialSources[kind] = sources
+			if req.MaterialDispatch == nil {
+				req.MaterialDispatch = map[string][]MaterialDispatch{}
+			}
+			dispatch := req.MaterialDispatch[kind]
+			for len(dispatch) <= index {
+				dispatch = append(dispatch, MaterialDispatch{})
+			}
+			dispatch[index] = MaterialDispatch{URL: url, Source: source}
+			req.MaterialDispatch[kind] = dispatch
+			if source == "public_url" {
+				continue
+			}
+			if object, ok := ref.(map[string]any); ok {
+				copy := cloneMaterialObject(object)
+				delete(copy, "b64_json")
+				copy["url"] = url
+				refs[index] = copy
+			} else {
+				refs[index] = url
+			}
+		}
+		req.MaterialRefs[kind] = refs
+	}
+	return nil
 }
 
 func (e *Engine) Create(ctx context.Context, cap Capability, operation string, p map[string]any, uploads []Upload, identity Identity, idem string) (StoredTask, error) {
@@ -387,6 +443,16 @@ func (e *Engine) Create(ctx context.Context, cap Capability, operation string, p
 	if err != nil {
 		return StoredTask{}, err
 	}
+	if err = e.externalizeRequest(ctx, cap, &req); err != nil {
+		return StoredTask{}, err
+	}
+	if cap.Template != nil {
+		wire, wireErr := BuildTemplateRequestWithExternalizer(ctx, e.Adapter.Client, cap, req, e.MaterialExternalizer)
+		if wireErr != nil {
+			return StoredTask{}, wireErr
+		}
+		req.Wire = &wire
+	}
 	snapshot, accountID, _, err := e.Snapshot(ctx, cap, req, identity)
 	if err != nil {
 		return StoredTask{}, err
@@ -404,6 +470,7 @@ func (e *Engine) persistTask(ctx context.Context, id, blob string, snapshot Snap
 	snapshot.Request.Incoming = nil
 	snapshot.Request.Uploads = nil
 	snapshot.Request.MaterialRefs = nil
+	snapshot.Request.MaterialDispatch = req.MaterialDispatch
 	snapshot.Request.Wire = nil
 	// Persist the frozen request, reservation and queued task before returning.
 	// The durable worker will submit it independently of the client connection.

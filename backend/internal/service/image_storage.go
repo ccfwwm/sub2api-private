@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -41,21 +42,208 @@ type ImageResultUploader struct {
 	httpClient       *http.Client
 	prefix           string
 	maxDownloadBytes int64
+	publicBaseURL    string
+	materialURLs     sync.Map
+	materialUploadMu sync.Mutex
+}
+
+func (u *ImageResultUploader) Validate(context.Context) error {
+	if u == nil || u.storage == nil {
+		return errors.New("image storage is not configured")
+	}
+	if u.publicBaseURL == "" {
+		return errors.New("public_base_url is required for r2_private material storage")
+	}
+	return nil
 }
 
 // NewImageResultUploader 构造一个 uploader；storage 为 nil 时 Rewrite 直接透传。
-func NewImageResultUploader(storage ImageStorage, prefix string, maxDownloadBytes int64, httpClient *http.Client) *ImageResultUploader {
+func NewImageResultUploader(storage ImageStorage, prefix string, maxDownloadBytes int64, httpClient *http.Client, publicBaseURL ...string) *ImageResultUploader {
 	if httpClient == nil {
 		httpClient = defaultImageDownloadHTTPClient()
 	}
 	if maxDownloadBytes <= 0 {
 		maxDownloadBytes = defaultImageMaxDownloadBytes
 	}
+	baseURL := ""
+	if len(publicBaseURL) > 0 {
+		baseURL = strings.TrimRight(strings.TrimSpace(publicBaseURL[0]), "/")
+	}
 	return &ImageResultUploader{
 		storage:          storage,
 		httpClient:       httpClient,
 		prefix:           prefix,
 		maxDownloadBytes: maxDownloadBytes,
+		publicBaseURL:    baseURL,
+	}
+}
+
+// Externalize stores non-public media inputs for providers that only accept
+// publicly reachable URLs. Public HTTPS references are left untouched.
+func (u *ImageResultUploader) Externalize(ctx context.Context, kind, raw, mimeHint string) (string, string, error) {
+	if u == nil || u.storage == nil {
+		return "", "", errors.New("media storage is unavailable")
+	}
+	if u.publicBaseURL == "" {
+		return "", "", errors.New("public_base_url is required for r2_private material storage")
+	}
+	if strings.HasPrefix(strings.ToLower(raw), "https://") || strings.HasPrefix(strings.ToLower(raw), "http://") {
+		public, err := isPublicMaterialURL(ctx, raw)
+		if err != nil {
+			return "", "", err
+		}
+		if public {
+			return raw, "public_url", nil
+		}
+		data, contentType, err := u.downloadMaterial(ctx, raw, kind, mimeHint)
+		if err != nil {
+			return "", "", err
+		}
+		return u.storeMaterial(ctx, kind, data, contentType)
+	}
+	data, contentType, err := u.fetchMaterialBytes(ctx, kind, raw, mimeHint)
+	if err != nil {
+		return "", "", err
+	}
+	return u.storeMaterial(ctx, kind, data, contentType)
+}
+
+func (u *ImageResultUploader) storeMaterial(ctx context.Context, kind string, data []byte, contentType string) (string, string, error) {
+	hash := fmt.Sprintf("%x", sha256.Sum256(data))
+	cacheKey := kind + ":" + hash
+	u.materialUploadMu.Lock()
+	defer u.materialUploadMu.Unlock()
+	if cached, ok := u.materialURLs.Load(cacheKey); ok {
+		return cached.(string), "r2_private", nil
+	}
+	key := u.prefix + "materials/" + kind + "/" + hash + extensionForMediaContentType(contentType, kind)
+	stored, err := u.storage.Save(ctx, key, contentType, data)
+	if err != nil {
+		return "", "", fmt.Errorf("upload material: %w", err)
+	}
+	if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(stored)), "http://") && !strings.HasPrefix(strings.ToLower(strings.TrimSpace(stored)), "https://") {
+		return "", "", errors.New("object storage returned an invalid public URL")
+	}
+	u.materialURLs.Store(cacheKey, stored)
+	return stored, "r2_private", nil
+}
+
+func isPublicMaterialURL(ctx context.Context, raw string) (bool, error) {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed == nil || parsed.Hostname() == "" || parsed.User != nil {
+		return false, errors.New("material URL must be a valid HTTP(S) URL without embedded credentials")
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return false, errors.New("material URL must use HTTP or HTTPS")
+	}
+	host := parsed.Hostname()
+	if isBlockedImageDownloadHost(host) {
+		return false, errors.New("material URL host is not publicly reachable")
+	}
+	private, err := isPrivateOrLoopbackHost(ctx, host)
+	if err != nil {
+		return false, fmt.Errorf("resolve material URL host: %w", err)
+	}
+	if private {
+		return false, errors.New("material URL host is not publicly reachable")
+	}
+	return true, nil
+}
+
+func (u *ImageResultUploader) fetchMaterialBytes(ctx context.Context, kind, raw, mimeHint string) ([]byte, string, error) {
+	var data []byte
+	var contentType string
+	var err error
+	if strings.HasPrefix(raw, "data:") {
+		header, payload, ok := strings.Cut(raw[len("data:"):], ",")
+		if !ok || !strings.HasSuffix(strings.ToLower(strings.TrimSpace(header)), ";base64") {
+			return nil, "", errors.New("media data URL must use base64")
+		}
+		contentType = canonicalMediaContentType(strings.TrimSpace(strings.TrimSuffix(header, ";base64")))
+		data, err = io.ReadAll(io.LimitReader(base64.NewDecoder(base64.StdEncoding, strings.NewReader(payload)), u.maxDownloadBytes+1))
+	} else {
+		data, err = base64.StdEncoding.DecodeString(raw)
+		contentType = canonicalMediaContentType(mimeHint)
+	}
+	if err != nil {
+		return nil, "", fmt.Errorf("decode material: %w", err)
+	}
+	if len(data) == 0 || int64(len(data)) > u.maxDownloadBytes {
+		return nil, "", fmt.Errorf("material exceeds %d bytes", u.maxDownloadBytes)
+	}
+	if contentType == "" || contentType == "application/octet-stream" {
+		contentType = strings.Split(http.DetectContentType(data), ";")[0]
+	}
+	if !strings.HasPrefix(contentType, kind+"/") && !(kind == "mask" && strings.HasPrefix(contentType, "image/")) {
+		return nil, "", fmt.Errorf("material MIME %s does not match %s", contentType, kind)
+	}
+	return data, contentType, nil
+}
+
+func (u *ImageResultUploader) downloadMaterial(ctx context.Context, rawURL, kind, mimeHint string) ([]byte, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, "", fmt.Errorf("build material download request: %w", err)
+	}
+	resp, err := u.httpClient.Do(req)
+	if err != nil {
+		return nil, "", fmt.Errorf("download material: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return nil, "", fmt.Errorf("download material: unexpected status %d", resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, u.maxDownloadBytes+1))
+	if err != nil {
+		return nil, "", fmt.Errorf("read material body: %w", err)
+	}
+	if len(data) == 0 || int64(len(data)) > u.maxDownloadBytes {
+		return nil, "", fmt.Errorf("downloaded material exceeds %d bytes", u.maxDownloadBytes)
+	}
+	contentType := canonicalMediaContentType(resp.Header.Get("Content-Type"))
+	if contentType == "" || contentType == "application/octet-stream" || !strings.HasPrefix(contentType, kind+"/") {
+		contentType = strings.Split(http.DetectContentType(data), ";")[0]
+	}
+	if (contentType == "" || contentType == "application/octet-stream") && mimeHint != "" {
+		contentType = canonicalMediaContentType(mimeHint)
+	}
+	if !strings.HasPrefix(contentType, kind+"/") && !(kind == "mask" && strings.HasPrefix(contentType, "image/")) {
+		return nil, "", fmt.Errorf("downloaded material MIME %s does not match %s", contentType, kind)
+	}
+	return data, contentType, nil
+}
+
+func canonicalMediaContentType(value string) string {
+	value = strings.ToLower(strings.TrimSpace(strings.Split(value, ";")[0]))
+	switch value {
+	case "image/jpg":
+		return "image/jpeg"
+	case "audio/mp3":
+		return "audio/mpeg"
+	case "audio/x-wav", "audio/wave", "audio/vnd.wave":
+		return "audio/wav"
+	default:
+		return value
+	}
+}
+
+func extensionForMediaContentType(contentType, kind string) string {
+	contentType = canonicalMediaContentType(contentType)
+	switch contentType {
+	case "image/jpeg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	case "audio/mpeg":
+		return ".mp3"
+	case "audio/wav":
+		return ".wav"
+	case "video/mp4":
+		return ".mp4"
+	default:
+		return "." + strings.TrimPrefix(kind, ".")
 	}
 }
 

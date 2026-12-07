@@ -332,7 +332,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	batchImageCleanupService := service.ProvideBatchImageCleanupService(batchImageRepository, accountRepository, configConfig)
 	batchImageHandler := handler.ProvideBatchImageHandler(batchImagePublicService, batchImageDownloadService, batchImageCleanupService, openAIGatewayHandler)
 	routeHealth := repository.NewMediaRouteHealth(redisClient)
-	mediaHandler, err := handler.NewMediaHandler(db, configConfig, accountRepository, apiKeyService, billingCacheService, openAIGatewayService, openAIGatewayHandler, groupRepository, channelService, accountTestService, channelMonitorService, routeHealth)
+	mediaHandler, err := handler.NewMediaHandler(db, configConfig, accountRepository, apiKeyService, billingCacheService, openAIGatewayService, openAIGatewayHandler, groupRepository, channelService, accountTestService, channelMonitorService, routeHealth, imageStorageSettingService)
 	if err != nil {
 		return nil, err
 	}

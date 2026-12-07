@@ -149,6 +149,16 @@ func (e *Engine) createRoutedTask(ctx context.Context, cap Capability, operation
 	if err != nil {
 		return StoredTask{}, err
 	}
+	if err = e.externalizeRequest(ctx, cap, &req); err != nil {
+		return StoredTask{}, err
+	}
+	if cap.Template != nil {
+		wire, wireErr := BuildTemplateRequestWithExternalizer(ctx, e.Adapter.Client, cap, req, e.MaterialExternalizer)
+		if wireErr != nil {
+			return StoredTask{}, wireErr
+		}
+		req.Wire = &wire
+	}
 	req.Incoming, req.Uploads = cloneObject(input), uploads
 	now := time.Now()
 	var primary Account
@@ -280,8 +290,18 @@ func (e *Engine) prepareSubmissionRoute(ctx context.Context, original Request, c
 	if err != nil {
 		return next, err
 	}
+	// The primary request may already contain R2 URLs. Route failover must
+	// reuse those frozen references instead of rebuilding the request from the
+	// original private data and potentially sending a different payload.
+	next.MaterialRefs = cloneMaterialRefs(original.MaterialRefs)
+	next.MaterialSources = cloneMaterialSources(original.MaterialSources)
+	for _, kind := range []string{"image", "video", "audio", "mask"} {
+		if refs := next.MaterialRefs[kind]; len(refs) > 0 {
+			next.Parameters[kind+"s"] = refs
+		}
+	}
 	if route.Capability.Template != nil {
-		wire, err := BuildTemplateRequest(ctx, e.Adapter.Client, route.Capability, next)
+		wire, err := BuildTemplateRequestWithExternalizer(ctx, e.Adapter.Client, route.Capability, next, e.MaterialExternalizer)
 		if err != nil {
 			return next, err
 		}
@@ -289,6 +309,25 @@ func (e *Engine) prepareSubmissionRoute(ctx context.Context, original Request, c
 	}
 	next.Incoming, next.Uploads = original.Incoming, original.Uploads
 	return next, nil
+}
+
+func cloneMaterialRefs(input map[string][]any) map[string][]any {
+	if input == nil { return nil }
+	out := make(map[string][]any, len(input))
+	for kind, refs := range input {
+		out[kind] = make([]any, len(refs))
+		for i, ref := range refs {
+			if object, ok := ref.(map[string]any); ok { out[kind][i] = cloneMaterialObject(object) } else { out[kind][i] = ref }
+		}
+	}
+	return out
+}
+
+func cloneMaterialSources(input map[string][]string) map[string][]string {
+	if input == nil { return nil }
+	out := make(map[string][]string, len(input))
+	for kind, sources := range input { out[kind] = append([]string(nil), sources...) }
+	return out
 }
 
 func mediaAdmissionFailure(err error) bool {

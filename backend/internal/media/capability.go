@@ -175,6 +175,9 @@ func refString(v any) (string, string, error) {
 	}
 	return "", "", fail(400, "invalid_reference", "URL string or object required")
 }
+func isRemoteMediaURL(raw string) bool {
+	return strings.HasPrefix(raw, "https://") || strings.HasPrefix(raw, "http://")
+}
 func referenceFormat(raw, form string) (string, error) {
 	if strings.HasPrefix(raw, "data:") {
 		pos := strings.Index(raw, ",")
@@ -189,7 +192,7 @@ func referenceFormat(raw, form string) (string, error) {
 		}
 		return "data_url", nil
 	}
-	if strings.HasPrefix(raw, "https://") {
+	if isRemoteMediaURL(raw) {
 		u, e := url.Parse(raw)
 		if e != nil {
 			return "", fail(400, "invalid_reference", "Invalid public URL")
@@ -209,7 +212,7 @@ func referenceFormat(raw, form string) (string, error) {
 		}
 		return "base64", nil
 	}
-	return "", fail(400, "invalid_reference", "HTTPS URL, validated Data URL or Base64 required")
+	return "", fail(400, "invalid_reference", "HTTP(S) URL, validated Data URL or Base64 required")
 }
 
 // Normalize rejects billing-sensitive mistakes before price resolution or holds.

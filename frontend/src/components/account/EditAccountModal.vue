@@ -40,7 +40,7 @@
         <p class="input-hint">{{ t('admin.accounts.notesHint') }}</p>
       </div>
 
-      <MediaAccountModelsEditor v-if="account.platform === 'imagevideo'" v-model="mediaModels" :account-id="account.id" :base-url="editBaseUrl" :api-key="editApiKey" :account="account" />
+      <MediaAccountModelsEditor v-if="account.platform === 'imagevideo'" v-model="mediaModels" :account-id="account.id" :group-ids="form.group_ids" :base-url="editBaseUrl" :api-key="editApiKey" :account="account" />
       <!-- API Key fields (only for apikey type) -->
       <div v-if="account.type === 'apikey'" class="space-y-4">
         <div v-if="!isCNApiKeyAccount || editApiProtocol !== 'adaptive'">

@@ -51,6 +51,89 @@ func (f *fakeImageStorage) Save(_ context.Context, key, contentType string, data
 	return "https://cdn.test/" + key, nil
 }
 
+func TestImageResultUploaderExternalizeKeepsPublicURL(t *testing.T) {
+	storage := &fakeImageStorage{}
+	uploader := NewImageResultUploader(storage, "media/", 0, nil, "https://cdn.test")
+
+	got, source, err := uploader.Externalize(context.Background(), "image", "https://8.8.8.8/reference.png", "image/png")
+	require.NoError(t, err)
+	require.Equal(t, "https://8.8.8.8/reference.png", got)
+	require.Equal(t, "public_url", source)
+	require.Empty(t, storage.saved)
+}
+
+func TestImageResultUploaderExternalizeRejectsPrivateURL(t *testing.T) {
+	storage := &fakeImageStorage{}
+	uploader := NewImageResultUploader(storage, "media/", 0, nil, "https://cdn.test")
+	_, _, err := uploader.Externalize(context.Background(), "image", "http://127.0.0.1/private.png", "image/png")
+	require.ErrorContains(t, err, "not publicly reachable")
+	require.Empty(t, storage.saved)
+}
+
+func TestImageResultUploaderExternalizeRejectsMissingPublicBaseURL(t *testing.T) {
+	uploader := NewImageResultUploader(&fakeImageStorage{}, "media/", 0, nil)
+	_, _, err := uploader.Externalize(context.Background(), "image", "data:image/png;base64,"+base64.StdEncoding.EncodeToString(pngBytes), "")
+	require.ErrorContains(t, err, "public_base_url is required")
+}
+
+func TestImageResultUploaderExternalizeDataURLForAllMediaKinds(t *testing.T) {
+	tests := []struct {
+		name string
+		kind string
+		mime string
+		data []byte
+	}{
+		{name: "image", kind: "image", mime: "image/png", data: pngBytes},
+		{name: "audio", kind: "audio", mime: "audio/wav", data: []byte("RIFFfake-wav")},
+		{name: "video", kind: "video", mime: "video/mp4", data: []byte("ftypfake-video")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			storage := &fakeImageStorage{}
+			uploader := NewImageResultUploader(storage, "media/", 0, nil, "https://cdn.test")
+			raw := "data:" + tt.mime + ";base64," + base64.StdEncoding.EncodeToString(tt.data)
+			got, source, err := uploader.Externalize(context.Background(), tt.kind, raw, "")
+			require.NoError(t, err)
+			require.Equal(t, "r2_private", source)
+			require.Equal(t, "https://cdn.test/"+storage.saved[0].key, got)
+			require.Len(t, storage.saved, 1)
+			require.Equal(t, tt.mime, storage.saved[0].contentType)
+			require.Equal(t, tt.data, storage.saved[0].data)
+		})
+	}
+}
+
+func TestImageResultUploaderExternalizeBase64AndContentHashDeduplication(t *testing.T) {
+	storage := &fakeImageStorage{}
+	uploader := NewImageResultUploader(storage, "media/", 0, nil, "https://cdn.test")
+	b64 := base64.StdEncoding.EncodeToString(pngBytes)
+
+	first, source, err := uploader.Externalize(context.Background(), "image", b64, "image/png")
+	require.NoError(t, err)
+	require.Equal(t, "r2_private", source)
+	second, source, err := uploader.Externalize(context.Background(), "image", b64, "image/png")
+	require.NoError(t, err)
+	require.Equal(t, "r2_private", source)
+	require.Equal(t, first, second)
+	require.Len(t, storage.saved, 1)
+}
+
+func TestImageResultUploaderExternalizeRejectsMismatchedMIME(t *testing.T) {
+	uploader := NewImageResultUploader(&fakeImageStorage{}, "media/", 0, nil, "https://cdn.test")
+	raw := "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBytes)
+	_, _, err := uploader.Externalize(context.Background(), "audio", raw, "")
+	require.ErrorContains(t, err, "does not match audio")
+}
+
+func TestImageResultUploaderExternalizePropagatesStorageFailure(t *testing.T) {
+	storage := &fakeImageStorage{err: errors.New("r2 unavailable")}
+	uploader := NewImageResultUploader(storage, "media/", 0, nil, "https://cdn.test")
+	raw := "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngBytes)
+	_, _, err := uploader.Externalize(context.Background(), "image", raw, "")
+	require.ErrorContains(t, err, "upload material")
+	require.Empty(t, storage.saved)
+}
+
 func TestImageResultUploaderRewritesB64JSON(t *testing.T) {
 	storage := &fakeImageStorage{}
 	uploader := NewImageResultUploader(storage, "images/", 0, nil)

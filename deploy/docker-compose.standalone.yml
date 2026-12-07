@@ -62,6 +62,9 @@ services:
       - SUB2API_MEDIA_WORKERS=${SUB2API_MEDIA_WORKERS:-128}
       - IMAGE_STUDIO_ORIGIN=${IMAGE_STUDIO_ORIGIN:-}
       - IMAGE_STUDIO_SECRET=${IMAGE_STUDIO_SECRET:-}
+      - CREATIVE_STUDIO_ORIGIN=${CREATIVE_STUDIO_ORIGIN:-https://canvas.aicodeme.xyz}
+      - CREATIVE_STUDIO_SECRET=${CREATIVE_STUDIO_SECRET:-}
+      - CREATIVE_STUDIO_KEY_SECRET=${CREATIVE_STUDIO_KEY_SECRET:-}
 
       # =======================================================================
       # Redis Configuration - Required

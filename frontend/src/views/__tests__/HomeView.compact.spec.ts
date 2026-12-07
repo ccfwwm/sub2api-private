@@ -165,37 +165,29 @@ describe('HomeView compact mode', () => {
     expect(modelPlazaDestination(wrapper)).toBe('/model-plaza')
   })
 
-  it('uses the new navigation order and links orbiting models when the model plaza is public', () => {
+  it('links the public model plaza and current landing sections from navigation', () => {
     const wrapper = mountHome({
       model_plaza_enabled: true,
       model_plaza_require_auth: false,
     })
 
-    const navigation = wrapper.get('#landing-nav')
-    expect(navigation.text()).toBe('home.orbit.consolehome.orbit.studiohome.orbit.sciencehome.orbit.docs')
+    const navigation = wrapper.get('.landing-nav')
+    expect(navigation.attributes('aria-label')).toBe('home.landing.navigation')
     expect(navigation.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
-      '/dashboard',
-      '/image-studio',
+      '/model-plaza?embedded=1',
+      '/media-capabilities',
+      '/creative-studio',
       '/docs',
     ])
-    const orbit = wrapper.get('.hero-map')
-    expect(orbit.findAll('.satellite')).toHaveLength(9)
-    expect(orbit.findAllComponents(RouterLinkStub).filter(link => link.props('to') === '/model-plaza?embedded=1')).toHaveLength(8)
-    expect(orbit.get('.satellite.seedance').text()).toContain('Seedance')
+    expect(navigation.get('a[href="#gateway-flow"]').exists()).toBe(true)
+    expect(navigation.get('a[href="#science"]').exists()).toBe(true)
   })
 
-  it('keeps public animation and route controls free of playback buttons and example text', async () => {
+  it('keeps landing section links inside the current navigation', () => {
     const wrapper = mountHome()
     const landing = wrapper.get('[data-testid="default-home"]')
-    expect(landing.get('.hero-map').find('button').exists()).toBe(false)
-    expect(landing.get('.earth').attributes('aria-hidden')).toBe('true')
-    expect(landing.get('.flow-route strong').text()).toBe('Test site')
-
-    await landing.get('.flow-controls button:last-child').trigger('click')
-    expect(landing.get('#flow').attributes('data-direction')).toBe('response')
-    await landing.get('[data-product="studio"]').trigger('click')
-    expect(landing.get('[data-scene="studio"]').isVisible()).toBe(true)
-    expect(landing.get('[data-scene="api"]').isVisible()).toBe(false)
+    expect(landing.get('.landing-nav a[href="#gateway-flow"]').exists()).toBe(true)
+    expect(landing.get('.landing-nav a[href="#science"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
@@ -208,13 +200,11 @@ describe('HomeView compact mode', () => {
     await router.push('/home')
     const wrapper = mountHome({ doc_url: docUrl, model_plaza_enabled: false }, router)
 
-    const links = wrapper.findAll('a').filter(link => [
-      'home.orbit.docs',
-      'home.orbit.readDocs',
-      'home.orbit.footerDocs',
-    ].includes(link.text()))
-    expect(links.map(link => link.attributes('href'))).toEqual(Array(3).fill(docUrl || '/docs'))
-    expect(links.map(link => link.attributes('target'))).toEqual(Array(3).fill(docUrl ? '_blank' : undefined))
+    const navigationDocs = wrapper.get('.landing-nav').findAll('a').filter(link => link.attributes('href') === (docUrl || '/docs'))
+    const footerDocs = wrapper.get('.landing-footer nav').findAll('a[href="/docs"]')
+    expect(navigationDocs).toHaveLength(1)
+    expect(navigationDocs[0].attributes('target')).toBe(docUrl ? '_blank' : undefined)
+    expect(footerDocs).toHaveLength(1)
     wrapper.unmount()
   })
 

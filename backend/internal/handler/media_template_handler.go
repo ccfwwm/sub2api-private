@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -356,11 +357,28 @@ func (h *MediaHandler) AdminProtocolPreview(c *gin.Context) {
 		mediaError(c, err)
 		return
 	}
+	inputs, err := media.PreviewInputs(req)
+	if err != nil {
+		mediaError(c, err)
+		return
+	}
 	var wire media.PreparedMediaRequest
+	var client *http.Client
+	var externalizer media.MaterialExternalizer
+	if h.Engine != nil {
+		externalizer = h.Engine.MaterialExternalizer
+		if h.Engine.Adapter != nil {
+			client = h.Engine.Adapter.Client
+		}
+	}
 	if body.Measure {
-		wire, err = media.BuildTemplateRequest(c.Request.Context(), h.Engine.Adapter.Client, cap, req)
+		if client == nil {
+			response.Error(c, http.StatusServiceUnavailable, "Media preview engine is unavailable")
+			return
+		}
+		wire, err = media.BuildTemplateRequestWithExternalizer(c.Request.Context(), client, cap, req, externalizer)
 	} else {
-		wire, err = media.BuildTemplateRequest(c.Request.Context(), nil, cap, req)
+		wire, err = media.BuildTemplateRequestWithExternalizer(c.Request.Context(), nil, cap, req, externalizer)
 	}
 	if err != nil {
 		mediaError(c, err)
@@ -368,7 +386,7 @@ func (h *MediaHandler) AdminProtocolPreview(c *gin.Context) {
 	}
 	raw, _ := json.Marshal(wire.Body)
 	receipt := media.NewSubmission(wire.Path, raw, wire.Body, req.MaterialRefs, "")
-	result := gin.H{"normalized": media.SafeReviewValue(req.Parameters, nil, 0), "request": receipt, "quantities": req.Quantities, "online_media_get": body.Measure, "paid_submission": false}
+	result := gin.H{"normalized": media.SafeReviewValue(req.Parameters, nil, 0), "request": receipt, "quantities": req.Quantities, "inputs": inputs, "material_plan": media.MaterialPreviewPlan(cap, inputs), "online_media_get": body.Measure, "paid_submission": false}
 	if body.Sample != nil {
 		parsed := media.ParseTemplateResponse(body.Sample, cap)
 		result["parsed_response"] = media.SafeReviewValue(gin.H{"task_id": parsed.ID, "status": parsed.Status, "artifacts": parsed.Artifacts, "error": parsed.Diagnostic}, nil, 0)

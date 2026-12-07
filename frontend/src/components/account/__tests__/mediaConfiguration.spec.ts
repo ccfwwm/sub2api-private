@@ -114,7 +114,7 @@ describe('账号模板输出配置',()=>{
   const wrapper=mount(MediaAccountModelsEditor,{props:{modelValue:[newMediaCapability('arbitrary-model')],accountId:7,account:{id:7,group_ids:[19]} as never,baseUrl:'https://example.invalid'},global:{stubs:{AccountTestModal:true}}})
   await flushPromises()
   expect(templateAPI.effective).toHaveBeenCalledWith(19)
-  expect(wrapper.text()).toContain('Mixed parts · 账号+模型绑定')
+  expect(wrapper.text()).toContain('Mixed parts')
   wrapper.unmount()
  })
  it('imports all discovered models in one action without replacing existing bindings',async()=>{

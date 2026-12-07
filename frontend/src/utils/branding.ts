@@ -11,6 +11,8 @@ export function gatewayBrandLogo(siteName: string, siteOrigin: string, configure
   return isCiyuanBrand(siteName, siteOrigin) ? ciyuanLogo : configuredLogo || ciyuanLogo
 }
 
+export const consoleBrandLogo = gatewayBrandLogo
+
 export function updateFavicon(logoUrl: string): void {
   const sanitizedLogoUrl = sanitizeUrl(logoUrl, {
     allowRelative: true,

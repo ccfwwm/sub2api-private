@@ -33,15 +33,17 @@ export const categories = [
   { id:'gpt-image', title:'OpenAI协议生图', sections:['gpt-text','gpt-edit','gpt-result'], ops:['image','image_edit'] },
   { id:'gemini-image', title:'Gemini协议生图', sections:['gemini','gemini-result'], ops:['gemini_image'] },
   { id:'video', title:'视频生成', sections:['grok-video-submit','grok-video-image','grok-video-result','omni-video-submit','omni-video-result','veo-text','veo-result','other-video','video-reference'], ops:['video'] },
-  { id:'audio', title:'音乐与语音', sections:['audio-chat','audio-submit','audio-compat','audio-task-flow','audio-speech'], ops:['audio','chat_music','speech'] },
+  { id:'audio', title:'音频接口', sections:['audio-chat','audio-submit','audio-compat','audio-task-flow','audio-speech'], ops:['audio','chat_music','speech'] },
   { id:'tasks', title:'任务查询与错误处理', sections:['start','tasks','errors','clients'], ops:[] },
 ]
 export const navigationGroups = [
   { title:'快速上手', sections:['guide'] },
   { title:'客户端配置', sections:['cc-switch-config','nodejs-environment','codex-config','codex-cli','codex-desktop','codex-import','claude-code-config','claude-code-usage','gemini-api-cli','cursor-openai-compatible','cline-roo-config','trae-solo-config','workbuddy-config','openclaw-config','hermes-agent-config'] },
-  { title:'文本与图片接口', sections:['text-api','openai-compatible','image-api','gpt-text','gpt-edit','gpt-result','banana-image-api','gemini','gemini-result'] },
-  { title:'多媒体接口', sections:['start','grok-video-submit','grok-video-image','grok-video-result','omni-video-submit','omni-video-result','veo-text','veo-result','other-video','video-reference','audio-chat','audio-submit','audio-compat','audio-task-flow','audio-speech'] },
-  { title:'任务、用量与示例', sections:['tasks','balance-query','clients'] },
+  { title:'文本接口', sections:['text-api','openai-compatible'] },
+  { title:'图片接口', sections:['image-api','gpt-text','gpt-edit','gpt-result','banana-image-api','gemini','gemini-result'] },
+  { title:'音频接口', sections:['audio-chat','audio-submit','audio-compat','audio-task-flow','audio-speech'] },
+  { title:'视频接口', sections:['grok-video-submit','grok-video-image','grok-video-result','omni-video-submit','omni-video-result','veo-text','veo-result','other-video','video-reference'] },
+  { title:'任务查询与错误处理', sections:['start','tasks','balance-query','clients'] },
   { title:'使用场景与选型', sections:['claude-api-cn','chatgpt-cn','api-relay-selection','why-aicodeme','about-aicodeme'] },
   { title:'常见报错与故障排查', sections:['api-errors','api-key-401','api-404-html','model-not-exist','chatgpt-model-not-found','errors'] },
 ]

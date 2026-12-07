@@ -18,6 +18,19 @@ type PreviewMeasurement struct {
 	Reason string `json:"reason"`
 }
 
+// MaterialPreview describes the exact handling a template will apply to each
+// input reference without uploading or creating a task.
+type MaterialPreview struct {
+	Kind        string `json:"kind"`
+	Index       int    `json:"index"`
+	Source      string `json:"source"`
+	WillR2      bool   `json:"will_r2"`
+	Reason      string `json:"reason,omitempty"`
+	MIME        string `json:"mime,omitempty"`
+	Bytes       *int   `json:"bytes,omitempty"`
+	ContentHash string `json:"content_sha256,omitempty"`
+}
+
 type PreviewInput struct {
 	Kind        string `json:"kind"`
 	Index       int    `json:"index"`
@@ -44,7 +57,7 @@ func PreviewInputs(req Request) ([]PreviewInput, error) {
 			if object, ok := ref.(map[string]any); ok {
 				item.Role = SafeReviewValue(object["role"], nil, 0)
 			}
-			if strings.HasPrefix(raw, "https://") {
+			if isRemoteMediaURL(raw) {
 				item.Source, item.Measurement = "url", "not_fetched"
 				item.URL = SafeReviewValue(raw, nil, 0)
 				item.SourceHash = fmt.Sprintf("%x", sha256.Sum256([]byte(raw)))
@@ -69,6 +82,7 @@ type EffectivePreview struct {
 	RuleProvenance      any                  `json:"rule_provenance"`
 	OverrideDiff        any                  `json:"override_diff"`
 	Inputs              []PreviewInput       `json:"inputs"`
+	MaterialPlan        []MaterialPreview    `json:"material_plan"`
 	Quantities          map[string][]string  `json:"quantities"`
 	Pricing             any                  `json:"pricing,omitempty"`
 	MeasurementRequired []PreviewMeasurement `json:"measurement_required"`
@@ -179,6 +193,15 @@ func (e *Engine) PreviewEffective(ctx context.Context, operation string, input m
 	if err != nil {
 		return out, err
 	}
+	out.MaterialPlan = MaterialPreviewPlan(*cap, out.Inputs)
+	if cap.Template.MaterialStorage.Mode == "r2_private" {
+		if e.MaterialExternalizer == nil {
+			return out, fail(503, "material_storage_unavailable", "R2 material storage is not configured")
+		}
+		if err := e.MaterialExternalizer.Validate(ctx); err != nil {
+			return out, fail(422, "material_storage_unavailable", err.Error())
+		}
+	}
 	if !measure {
 		for _, material := range out.Inputs {
 			if material.Source == "url" {
@@ -187,7 +210,7 @@ func (e *Engine) PreviewEffective(ctx context.Context, operation string, input m
 		}
 	}
 	if len(out.MeasurementRequired) == 0 {
-		preparer := &Engine{Blobs: e.Blobs}
+		preparer := &Engine{Blobs: e.Blobs, MaterialExternalizer: e.MaterialExternalizer}
 		observations := map[string]*previewRemoteMetadata{}
 		if !measure {
 			// Fail closed even if a future serializer unexpectedly requests a URL.
@@ -216,7 +239,7 @@ func (e *Engine) PreviewEffective(ctx context.Context, operation string, input m
 			}
 		}
 	} else {
-		wire, buildErr := BuildTemplateRequest(ctx, nil, *cap, req)
+		wire, buildErr := BuildTemplateRequestWithExternalizer(ctx, nil, *cap, req, e.MaterialExternalizer)
 		if buildErr == nil {
 			req.Wire = &wire
 		} else if mediaErr, ok := buildErr.(*Error); !ok || mediaErr.Code != "online_measurement_required" {
@@ -249,6 +272,27 @@ func (e *Engine) PreviewEffective(ctx context.Context, operation string, input m
 		out.Pricing = map[string]any{"currency": "USD", "calculation": calculation, "maximum_charge": snapshot.Maximum, "price_version": snapshot.Sale.Version, "locks_price": false}
 	}
 	return out, nil
+}
+
+func MaterialPreviewPlan(cap Capability, inputs []PreviewInput) []MaterialPreview {
+	mode := "preserve"
+	if cap.Template != nil && cap.Template.MaterialStorage.Mode != "" {
+		mode = cap.Template.MaterialStorage.Mode
+	}
+	plan := make([]MaterialPreview, 0, len(inputs))
+	for _, input := range inputs {
+		item := MaterialPreview{Kind: input.Kind, Index: input.Index, Source: input.Source, MIME: input.MIME, Bytes: input.Bytes, ContentHash: input.ContentHash}
+		if mode == "r2_private" && input.Source != "url" {
+			item.WillR2 = true
+			item.Reason = "private_or_inline_material"
+		} else if mode == "r2_private" {
+			item.Reason = "public_url_preserved"
+		} else {
+			item.Reason = "template_preserve_mode"
+		}
+		plan = append(plan, item)
+	}
+	return plan
 }
 
 func (e *Engine) previewRuleProvenance(ctx context.Context, cap Capability, groupID int64) ([]map[string]any, error) {

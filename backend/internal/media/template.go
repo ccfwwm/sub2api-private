@@ -108,7 +108,22 @@ type ProtocolTemplate struct {
 	Materials       []MaterialRule              `json:"materials,omitempty"`
 	ModelTarget     string                      `json:"model_target,omitempty"`
 	Body            map[string]any              `json:"body,omitempty"`
+	MaterialStorage MaterialStorageConfig       `json:"material_storage,omitempty"`
 	BuiltinRevision string                      `json:"builtin_revision,omitempty"`
+}
+
+// MaterialStorageConfig controls how private input media is made available to
+// upstream providers. The zero value preserves the historical behaviour.
+type MaterialStorageConfig struct {
+	Mode string `json:"mode,omitempty"` // preserve, r2_private
+}
+
+// MaterialExternalizer is implemented by the application storage service.
+// It lives in media so protocol execution stays independent from the storage
+// provider implementation.
+type MaterialExternalizer interface {
+	Validate(ctx context.Context) error
+	Externalize(ctx context.Context, kind, raw, mimeHint string) (url, source string, err error)
 }
 type ModelBinding struct {
 	ID            string          `json:"id"`
@@ -161,6 +176,9 @@ func ValidateTemplate(t ProtocolTemplate, publish bool) error {
 	}
 	if t.PollSeconds < 1 || t.PollSeconds > 300 {
 		return fail(400, "invalid_poll_interval", "Poll interval must be 1 to 300 seconds")
+	}
+	if t.MaterialStorage.Mode != "" && !contains([]string{"preserve", "r2_private"}, t.MaterialStorage.Mode) {
+		return fail(400, "invalid_material_storage", "Material storage mode must be preserve or r2_private")
 	}
 	for _, auth := range []*TemplateAuth{&t.Auth, t.DownloadAuth} {
 		if auth == nil {
@@ -980,7 +998,7 @@ func normalizeTemplate(cap Capability, operation string, input map[string]any, u
 			if _, e = referenceFormat(raw, form); e != nil {
 				return r, e
 			}
-			if !strings.HasPrefix(raw, "https://") {
+			if !isRemoteMediaURL(raw) {
 				mime, data, e := decodeReferenceMaterial(raw, referenceMIME(ref))
 				if e != nil || !strings.HasPrefix(mime, kind+"/") && kind != "mask" || len(data) > 50<<20 {
 					return r, fail(400, "invalid_reference_mime", "Reference content must match its media kind")
@@ -1056,7 +1074,7 @@ func referenceMIME(ref any) string {
 }
 
 func decodeReferenceMaterial(raw, mimeHint string) (string, []byte, error) {
-	if mimeHint != "" && !strings.HasPrefix(raw, "https://") && !strings.HasPrefix(raw, "data:") {
+	if mimeHint != "" && !isRemoteMediaURL(raw) && !strings.HasPrefix(raw, "data:") {
 		return decodeMaterial("data:" + mimeHint + ";base64," + raw)
 	}
 	return decodeMaterial(raw)
@@ -1064,7 +1082,7 @@ func decodeReferenceMaterial(raw, mimeHint string) (string, []byte, error) {
 
 func encodeTemplateMaterial(ctx context.Context, client *http.Client, raw, encoding, mimeHint string) (string, string, error) {
 	if encoding == "preserve" {
-		if !strings.HasPrefix(raw, "https://") {
+		if !isRemoteMediaURL(raw) {
 			mime, _, err := decodeReferenceMaterial(raw, mimeHint)
 			return raw, mime, err
 		}
@@ -1073,7 +1091,7 @@ func encodeTemplateMaterial(ctx context.Context, client *http.Client, raw, encod
 	var data []byte
 	var mime string
 	var err error
-	if strings.HasPrefix(raw, "https://") {
+	if isRemoteMediaURL(raw) {
 		if client == nil {
 			return "", "", fail(422, "online_measurement_required", "Encoding this URL requires an explicit online media GET")
 		}
@@ -1134,9 +1152,23 @@ func expandTemplateEndpoint(ep TemplateEndpoint, vars map[string]string) (string
 	return path, err
 }
 func BuildTemplateRequest(ctx context.Context, client *http.Client, cap Capability, req Request) (PreparedMediaRequest, error) {
+	return BuildTemplateRequestWithExternalizer(ctx, client, cap, req, nil)
+}
+
+// BuildTemplateRequestWithExternalizer is the execution path used by the
+// gateway. The compatibility wrapper above keeps existing callers unchanged.
+func BuildTemplateRequestWithExternalizer(ctx context.Context, client *http.Client, cap Capability, req Request, externalizer MaterialExternalizer) (PreparedMediaRequest, error) {
 	t := cap.Template
 	if t == nil {
 		return PreparedMediaRequest{}, fail(422, "template_required", "Select an explicit protocol template")
+	}
+	if t.MaterialStorage.Mode == "r2_private" {
+		if externalizer == nil {
+			return PreparedMediaRequest{}, fail(503, "material_storage_unavailable", "R2 material storage is not configured")
+		}
+		if err := externalizer.Validate(ctx); err != nil {
+			return PreparedMediaRequest{}, fail(422, "material_storage_unavailable", err.Error())
+		}
 	}
 	endpoint := t.Submit
 	if configured, exists := t.OperationSubmit[req.Operation]; exists {
@@ -1227,7 +1259,7 @@ func BuildTemplateRequest(ctx context.Context, client *http.Client, cap Capabili
 				if len(props) > 0 {
 					return PreparedMediaRequest{}, fail(400, "unrepresentable_reference", "Multipart file cannot express reference attributes")
 				}
-				if strings.HasPrefix(encoded, "https://") {
+				if isRemoteMediaURL(encoded) {
 					encoded, _, e = encodeTemplateMaterial(ctx, client, encoded, "data_url", "")
 					if e != nil {
 						return PreparedMediaRequest{}, e

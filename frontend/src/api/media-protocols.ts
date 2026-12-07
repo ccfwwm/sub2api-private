@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { MediaConfigRecord } from './media'
+import type { MediaConfigRecord, MediaPricingStatus } from './media'
 import { mediaPreviewTimeoutMs } from '@/utils/mediaPreview'
 
 export { mediaPreviewTimeoutMs } from '@/utils/mediaPreview'
@@ -15,6 +15,7 @@ export interface ProtocolTemplate {
 export const mediaProtocolsAPI = {
   async updateTemplate(body: Record<string, unknown>) { return (await apiClient.post<MediaConfigRecord>('/admin/media/templates/current', body)).data },
  async effective(group_id: number) {return (await apiClient.get(`/admin/media/bindings/effective`,{params:{group_id}})).data},
+  async pricingStatus(group_id: number, account_id: number) { return (await apiClient.get<MediaPricingStatus[]>('/admin/media/pricing-status', { params: { group_id, account_id } })).data },
   async list(kind: ProtocolKind) { return (await apiClient.get<MediaConfigRecord[]>(`/admin/media/${kind}`)).data },
   async save(kind: ProtocolKind, body: Record<string, unknown>) { return (await apiClient.post<MediaConfigRecord>(`/admin/media/${kind}`, body)).data },
   async import(kind: ProtocolKind, body: Record<string, unknown>) { return (await apiClient.post<MediaConfigRecord>(`/admin/media/${kind}/import`, body)).data },
