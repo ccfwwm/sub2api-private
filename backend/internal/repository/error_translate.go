@@ -52,6 +52,11 @@ func translatePersistenceError(err error, notFound, conflict *infraerrors.Applic
 		return nil
 	}
 
+	var pgErr *pq.Error
+	if errors.As(err, &pgErr) && pgErr.Code == "23514" && pgErr.Constraint == "users_reserved_login_email" {
+		return infraerrors.BadRequest("LOGIN_EMAIL_PREFIX_RESERVED", "This email prefix is reserved")
+	}
+
 	// 兼容 Ent ORM 和标准 database/sql 的 NotFound 行为。
 	// Ent 使用自定义的 NotFoundError，而标准库使用 sql.ErrNoRows。
 	// 这里同时处理两种情况，保持业务错误映射一致。

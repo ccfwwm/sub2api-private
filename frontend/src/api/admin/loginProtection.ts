@@ -1,0 +1,51 @@
+import { apiClient } from '../client'
+
+export interface LoginProtectionSettings {
+  cooldown_enabled: boolean
+  auto_ban_enabled: boolean
+  failure_threshold: number
+  failure_retention_minutes: number
+  cooldown_minutes: number[]
+  reset_idle_minutes: number
+}
+
+export interface LoginIPBan {
+  ip: string
+  active: boolean
+  reason: string
+  banned_at: string
+  firewall_status: 'pending' | 'applied' | 'failed'
+  nginx_status: 'pending' | 'applied' | 'failed'
+}
+
+const path = '/admin/settings/login-protection'
+
+export async function getSettings() {
+  const { data } = await apiClient.get<LoginProtectionSettings>(path)
+  return data
+}
+
+export async function saveSettings(settings: LoginProtectionSettings) {
+  const { data } = await apiClient.put<LoginProtectionSettings>(path, settings)
+  return data
+}
+
+export async function listBans(page: number, pageSize: number) {
+  const { data } = await apiClient.get<{ items: LoginIPBan[]; total: number }>(`${path}/bans`, {
+    params: { page, page_size: pageSize }
+  })
+  return data
+}
+
+export async function unban(ip: string) {
+  await apiClient.delete(`${path}/bans/${encodeURIComponent(ip)}`)
+}
+
+export async function syncIP(ip: string) {
+  await apiClient.post(`${path}/bans/${encodeURIComponent(ip)}/sync`)
+}
+
+export async function retryOutstanding() {
+  const { data } = await apiClient.post<{ queued: number }>(`${path}/bans/retry`)
+  return data.queued
+}

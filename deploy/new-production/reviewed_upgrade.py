@@ -1,10 +1,11 @@
-"""Sealed, additive v1.3.26 migration set for the migrated production host.
+"""Sealed additive migration sets for the migrated production host.
 
 This module is installed separately by the operator. Release archives cannot
 change these hashes or authorize arbitrary SQL. Ordinary upgrades remain strict.
 """
 import hashlib
 import re
+from pathlib import Path
 
 VERSION = 'v1.3.26'
 SEALED = {
@@ -21,11 +22,36 @@ RETENTION_RELEASES = ('v1.3.43', 'v1.3.44')
 RETENTION_SQL = {'263_media_artifact_delivery.sql': '129a587cc1415eaa10bddebeebb46d80264addf172ea0b18be68bf2e573aaa1f'}
 
 
+LOGIN_FIREWALL_SEALED = {
+    '264_login_protection.sql': 'ac928f678c44056a2453668b622341406ffc4345dfde6830da5be20e099dde44',
+}
+
+
+def reviewed_login_firewall_release():
+    # Installed independently of release archives by the gateway operator.
+    path = Path(__file__).with_name('login-firewall-release')
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    if path.is_symlink() or stat.st_uid != 0 or stat.st_mode & 0o022:
+        raise ValueError('login firewall release receipt is not root-controlled')
+    version = path.read_text(encoding='ascii').strip()
+    if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+', version) or version == VERSION:
+        raise ValueError('invalid reviewed login firewall release version')
+    return version
+
+
 def validate(version, before, target, folder):
     if before == target:
         return []
-    inventory = RETENTION_SQL if version in RETENTION_RELEASES else SEALED
-    if version != VERSION and version not in RETENTION_RELEASES:
+    if version == VERSION:
+        inventory = SEALED
+    elif version in RETENTION_RELEASES:
+        inventory = RETENTION_SQL
+    elif version and version == reviewed_login_firewall_release():
+        inventory = LOGIN_FIREWALL_SEALED
+    else:
         raise ValueError('new migrations require an explicitly reviewed release')
     missing = set(target) - set(before)
     if not missing or not missing <= inventory.keys():
@@ -49,7 +75,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if (SEALED | RETENTION_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):
@@ -67,4 +93,6 @@ def apply(files, execute, query, app_role):
             ownership = ''
             if name == '258_mcp_oauth.sql':
                 ownership = '\n'.join(f'ALTER TABLE {table} OWNER TO "{app_role}";' for table in ('mcp_oauth_grants', 'mcp_oauth_codes', 'mcp_oauth_credentials'))
+            if name == '264_login_protection.sql':
+                ownership = f'ALTER TABLE login_ip_bans OWNER TO "{app_role}";'
             execute('', "BEGIN; SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='60s';\n" + sql + '\n' + ownership + '\n' + record + '\nCOMMIT;')

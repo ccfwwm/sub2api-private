@@ -240,6 +240,7 @@ export default {
     signInToAccount: 'Sign in to your account to continue',
     signIn: 'Sign In',
     signingIn: 'Signing in...',
+    loginCooldown: 'Too many attempts. Try again in {minutes}m {seconds}s.',
     passkeySignIn: 'Sign in with a passkey',
     passkeySigningIn: 'Waiting for passkey...',
     passkeyCancelled: 'Passkey sign-in was cancelled.',

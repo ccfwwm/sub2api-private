@@ -648,6 +648,12 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpA
 		// 面板 API 限流配置
 		adminSettings.GET("/panel-rate-limit", h.Admin.Setting.GetPanelRateLimitSettings)
 		adminSettings.PUT("/panel-rate-limit", h.Admin.Setting.UpdatePanelRateLimitSettings)
+		adminSettings.GET("/login-protection", h.Admin.Setting.GetLoginProtection)
+		adminSettings.PUT("/login-protection", h.Admin.Setting.UpdateLoginProtection)
+		adminSettings.GET("/login-protection/bans", h.Admin.Setting.ListLoginIPBans)
+		adminSettings.DELETE("/login-protection/bans/:ip", h.Admin.Setting.UnbanLoginIP)
+		adminSettings.POST("/login-protection/bans/:ip/sync", h.Admin.Setting.SyncLoginIP)
+		adminSettings.POST("/login-protection/bans/retry", h.Admin.Setting.RetryLoginIPBans)
 		// 流超时处理配置
 		adminSettings.GET("/stream-timeout", h.Admin.Setting.GetStreamTimeoutSettings)
 		adminSettings.PUT("/stream-timeout", h.Admin.Setting.UpdateStreamTimeoutSettings)

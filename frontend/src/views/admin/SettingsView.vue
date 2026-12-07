@@ -1805,6 +1805,7 @@
             </div>
           </div>
 
+          <LoginProtectionSettings v-if="activeTab === 'security'" />
           <!-- Panel API Rate Limit Settings -->
           <div class="card">
             <div
@@ -9014,6 +9015,7 @@ import {
   stepUpBlockReason,
 } from "@/composables/useStepUp";
 import AdminAccessKeysSettings from "@/components/admin/settings/AdminAccessKeysSettings.vue";
+import LoginProtectionSettings from "@/components/admin/settings/LoginProtectionSettings.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import { affiliatesAPI, type AffiliateAdminEntry, type SimpleUser as AffiliateSimpleUser } from "@/api/admin/affiliates";
 import { extractApiErrorMessage, extractI18nErrorMessage } from "@/utils/apiError";

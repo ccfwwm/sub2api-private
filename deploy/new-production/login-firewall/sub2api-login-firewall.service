@@ -1,0 +1,20 @@
+[Unit]
+Description=Sub2API incremental login firewall
+Wants=network-online.target
+After=network-online.target docker.service nginx.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/sub2api-login-firewall.env
+ExecStart=/usr/local/sbin/sub2api-login-firewall
+Restart=on-failure
+RestartSec=3s
+StateDirectory=sub2api-login-firewall
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=full
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

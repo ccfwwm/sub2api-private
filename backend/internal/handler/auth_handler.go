@@ -2,12 +2,17 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"log/slog"
+	"net/netip"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
+	"github.com/Wei-Shaw/sub2api/internal/loginprotection"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
@@ -15,6 +20,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/binding"
 )
 
 // AuthHandler handles authentication-related requests
@@ -27,6 +33,9 @@ type AuthHandler struct {
 	redeemService        *service.RedeemService
 	totpService          *service.TotpService
 	userAttributeService *service.UserAttributeService
+	loginProtection      *loginprotection.Store
+	loginCooldown        *loginprotection.Cooldown
+	loginBanAddresses    *loginprotection.AddressPolicy
 
 	dingTalkClientInstance *DingTalkClient
 	dingTalkClientMu       sync.Mutex
@@ -116,34 +125,38 @@ func (h *AuthHandler) respondWithTokenPair(c *gin.Context, user *service.User) {
 }
 
 func respondWithTokenPair(c *gin.Context, authService *service.AuthService, user *service.User) {
+	result, err := buildLoginResponse(c.Request.Context(), authService, user)
+	if !response.ErrorFrom(c, err) {
+		response.Success(c, result)
+	}
+}
+
+func buildLoginResponse(ctx context.Context, authService *service.AuthService, user *service.User) (AuthResponse, error) {
 	if err := ensureLoginUserActive(user); err != nil {
-		response.ErrorFrom(c, err)
-		return
+		return AuthResponse{}, err
 	}
 
-	tokenPair, err := authService.GenerateTokenPair(c.Request.Context(), user, "")
+	tokenPair, err := authService.GenerateTokenPair(ctx, user, "")
 	if err != nil {
 		slog.Error("failed to generate token pair", "error", err, "user_id", user.ID)
 		// 回退到只返回Access Token
-		token, tokenErr := authService.GenerateToken(c.Request.Context(), user)
+		token, tokenErr := authService.GenerateToken(ctx, user)
 		if tokenErr != nil {
-			response.InternalError(c, "Failed to generate token")
-			return
+			return AuthResponse{}, infraerrors.InternalServer("LOGIN_TOKEN_FAILED", "Failed to generate token").WithCause(tokenErr)
 		}
-		response.Success(c, AuthResponse{
+		return AuthResponse{
 			AccessToken: token,
 			TokenType:   "Bearer",
 			User:        dto.UserFromService(user),
-		})
-		return
+		}, nil
 	}
-	response.Success(c, AuthResponse{
+	return AuthResponse{
 		AccessToken:  tokenPair.AccessToken,
 		RefreshToken: tokenPair.RefreshToken,
 		ExpiresIn:    tokenPair.ExpiresIn,
 		TokenType:    "Bearer",
 		User:         dto.UserFromService(user),
-	})
+	}, nil
 }
 
 func (h *AuthHandler) ensureBackendModeAllowsUser(ctx context.Context, user *service.User) error {
@@ -237,24 +250,90 @@ func (h *AuthHandler) SendVerifyCode(c *gin.Context) {
 // Login handles user login
 // POST /api/v1/auth/login
 func (h *AuthHandler) Login(c *gin.Context) {
+	ctx := c.Request.Context()
 	var req LoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil {
+		response.BadRequest(c, "Invalid login request")
+		return
+	}
+	req.Email = loginprotection.NormalizeEmail(req.Email)
+	if err := binding.Validator.ValidateStruct(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
 		return
 	}
 
+	var settings loginprotection.Settings
+	addr, _ := netip.ParseAddr(ip.GetTrustedClientIP(c))
+	if h.loginProtection != nil {
+		var err error
+		settings, err = h.loginProtection.Settings(ctx)
+		if err != nil {
+			loginProtectionUnavailable(c, err)
+			return
+		}
+		if h.loginBanAddresses.AllowsBan(addr) {
+			blocked, err := h.loginProtection.Blocked(ctx, addr.Unmap())
+			if err != nil {
+				loginProtectionUnavailable(c, err)
+				return
+			}
+			if blocked {
+				response.Forbidden(c, "Login request denied")
+				return
+			}
+		}
+	}
+
 	proof := captchaProof(req.TurnstileToken, req.TencentCaptchaTicket, req.TencentCaptchaRandstr)
-	if err := h.authService.VerifyCaptcha(c.Request.Context(), proof, ip.GetClientIP(c)); err != nil {
+	if err := h.authService.VerifyCaptcha(ctx, proof, ip.GetClientIP(c)); err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
 
-	token, user, err := h.authService.Login(c.Request.Context(), req.Email, req.Password)
+	var attempt loginprotection.Attempt
+	if settings.CooldownEnabled {
+		key := h.loginCooldown.Key(req.Email, addr)
+		reservation, wait, err := h.loginCooldown.Begin(ctx, key)
+		if err != nil {
+			loginProtectionUnavailable(c, err)
+			return
+		}
+		if wait > 0 {
+			respondLoginCooldown(c, wait)
+			return
+		}
+		attempt = reservation
+	}
+	finish := func(outcome loginprotection.Outcome) (wait time.Duration, reset *loginprotection.ResetToken, err error) {
+		if attempt.Key == "" {
+			return 0, nil, nil
+		}
+		writeCtx, cancel := loginProtectionWriteContext(c)
+		defer cancel()
+		wait, reset, err = h.loginCooldown.Finish(writeCtx, attempt, outcome, settings)
+		if err == nil {
+			attempt = loginprotection.Attempt{}
+		}
+		return wait, reset, err
+	}
+	defer func() { _, _, _ = finish(loginprotection.ReleaseAttempt) }()
+
+	_, user, err := h.authService.Login(ctx, req.Email, req.Password)
 	if err != nil {
+		if errors.Is(err, service.ErrInvalidCredentials) {
+			wait, _, finishErr := finish(loginprotection.PasswordFailure)
+			if finishErr != nil {
+				loginProtectionUnavailable(c, finishErr)
+				return
+			}
+			if wait > 0 {
+				respondLoginCooldown(c, wait)
+				return
+			}
+		}
 		response.ErrorFrom(c, err)
 		return
 	}
-	_ = token // token 由 authService.Login 返回但此处由 respondWithTokenPair 重新生成
 
 	if err := h.ensureBackendModeAllowsUser(c.Request.Context(), user); err != nil {
 		response.ErrorFrom(c, err)
@@ -264,7 +343,12 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	// Check if TOTP 2FA is enabled for this user
 	if h.totpService != nil && h.settingSvc.IsTotpEnabled(c.Request.Context()) && user.TotpEnabled {
 		// Create a temporary login session for 2FA
-		tempToken, err := h.totpService.CreateLoginSession(c.Request.Context(), user.ID, user.Email)
+		_, reset, err := finish(loginprotection.TwoFactorPending)
+		if err != nil {
+			loginProtectionUnavailable(c, err)
+			return
+		}
+		tempToken, err := h.totpService.CreateProtectedLoginSession(ctx, user.ID, user.Email, reset)
 		if err != nil {
 			response.InternalError(c, "Failed to create 2FA session")
 			return
@@ -278,9 +362,16 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	h.authService.RecordSuccessfulLogin(c.Request.Context(), user.ID)
-
-	h.respondWithTokenPair(c, user)
+	result, err := buildLoginResponse(ctx, h.authService, user)
+	if response.ErrorFrom(c, err) {
+		return
+	}
+	if _, _, err := finish(loginprotection.LoginSuccess); err != nil {
+		loginProtectionUnavailable(c, err)
+		return
+	}
+	h.authService.RecordSuccessfulLogin(ctx, user.ID)
+	response.Success(c, result)
 }
 
 // TotpLoginResponse represents the response when 2FA is required
@@ -409,6 +500,19 @@ func (h *AuthHandler) Login2FA(c *gin.Context) {
 		}
 	}
 
+	result, err := buildLoginResponse(c.Request.Context(), h.authService, user)
+	if response.ErrorFrom(c, err) {
+		return
+	}
+	if session.CooldownReset != nil && h.loginCooldown != nil {
+		writeCtx, cancel := loginProtectionWriteContext(c)
+		err := h.loginCooldown.ResetAfterTwoFactor(writeCtx, session.CooldownReset)
+		cancel()
+		if err != nil {
+			loginProtectionUnavailable(c, err)
+			return
+		}
+	}
 	// Delete the login session (only after all checks pass)
 	_ = h.totpService.DeleteLoginSession(c.Request.Context(), req.TempToken)
 
@@ -416,7 +520,7 @@ func (h *AuthHandler) Login2FA(c *gin.Context) {
 		h.authService.RecordSuccessfulLogin(c.Request.Context(), user.ID)
 	}
 
-	h.respondWithTokenPair(c, user)
+	response.Success(c, result)
 }
 
 // GetCurrentUser handles getting current authenticated user

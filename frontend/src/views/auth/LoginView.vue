@@ -104,7 +104,7 @@
         <!-- Submit Button -->
         <button
           type="submit"
-          :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)"
+          :disabled="authActionDisabled || cooldownSeconds > 0 || (turnstileEnabled && !turnstileToken)"
           class="btn btn-primary w-full"
         >
           <svg
@@ -130,6 +130,9 @@
           <Icon v-else name="login" size="md" class="mr-2" />
           {{ isLoading ? t('auth.signingIn') : t('auth.signIn') }}
         </button>
+        <p v-if="cooldownSeconds > 0" role="status" class="text-sm text-amber-700 dark:text-amber-300">
+          {{ t('auth.loginCooldown', { minutes: Math.floor(cooldownSeconds / 60), seconds: cooldownSeconds % 60 }) }}
+        </p>
 
         <LoginAgreementPrompt
           v-if="loginAgreementEnabled"
@@ -226,7 +229,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, onMounted, watch } from 'vue'
+import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
@@ -272,6 +275,9 @@ const passkeyLoading = ref<boolean>(false)
 const errorMessage = ref<string>('')
 const showPassword = ref<boolean>(false)
 const publicSettingsLoaded = ref<boolean>(false)
+const cooldowns = reactive(new Map<string, number>())
+const cooldownNow = ref(Date.now())
+let cooldownTimer: number | undefined
 
 // Public settings
 const registrationEnabled = ref<boolean>(false)
@@ -333,6 +339,35 @@ const formData = reactive({
   email: '',
   password: ''
 })
+
+function normalizeEmail(email: string) {
+  return email.trim().toLowerCase()
+}
+
+const cooldownSeconds = computed(() => {
+  const deadline = cooldowns.get(normalizeEmail(formData.email))
+  return deadline ? Math.max(0, Math.ceil((deadline - cooldownNow.value) / 1000)) : 0
+})
+
+function stopCooldownTimer() {
+  if (cooldownTimer !== undefined) window.clearInterval(cooldownTimer)
+  cooldownTimer = undefined
+}
+
+function showCooldown(email: string, seconds: number) {
+  cooldownNow.value = Date.now()
+  cooldowns.set(email, cooldownNow.value + seconds * 1000)
+  if (cooldownTimer !== undefined) return
+  cooldownTimer = window.setInterval(() => {
+    cooldownNow.value = Date.now()
+    for (const [email, deadline] of cooldowns) {
+      if (deadline <= cooldownNow.value) cooldowns.delete(email)
+    }
+    if (cooldowns.size === 0) stopCooldownTimer()
+  }, 1000)
+}
+
+onUnmounted(stopCooldownTimer)
 
 const errors = reactive({
   email: '',
@@ -565,6 +600,7 @@ function validateForm(): boolean {
 // ==================== Form Handlers ====================
 
 async function handleLogin(): Promise<void> {
+  if (cooldownSeconds.value > 0) return
   // Clear previous error
   errorMessage.value = ''
 
@@ -578,11 +614,12 @@ async function handleLogin(): Promise<void> {
   }
 
   isLoading.value = true
+  const email = normalizeEmail(formData.email)
 
   try {
     // Call auth store login（阿里云 captchaVerifyParam 复用 turnstile_token 字段）
     const response = await authStore.login({
-      email: formData.email,
+      email,
       password: formData.password,
       turnstile_token:
         turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,
@@ -610,6 +647,12 @@ async function handleLogin(): Promise<void> {
     const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
     await router.push(redirectTo)
   } catch (error: unknown) {
+    const details = error as { reason?: string; retryAfterSeconds?: number } | null
+    const retryAfter = details?.retryAfterSeconds ?? 0
+    if (details?.reason === 'LOGIN_COOLDOWN' && Number.isFinite(retryAfter) && retryAfter > 0) {
+      showCooldown(email, retryAfter)
+      return
+    }
     errorMessage.value = extractI18nErrorMessage(error, t, 'auth.errors', t('auth.loginFailed'))
 
     // Also show error toast

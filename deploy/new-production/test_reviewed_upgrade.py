@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import reviewed_upgrade as upgrade
 
 
@@ -55,6 +56,24 @@ class ReviewedUpgradeTests(unittest.TestCase):
     def test_invalid_application_role_cannot_reach_sql(self):
         with self.assertRaises(ValueError):
             upgrade.apply([], lambda *args: self.fail('executed SQL'), lambda _: '', 'app; DROP TABLE users;')
+
+    def test_login_firewall_release_requires_explicit_review_and_preserves_inventory(self):
+        before = {**self.target, '263_media_artifact_delivery.sql': 'b' * 64}
+        target = {**before, **upgrade.LOGIN_FIREWALL_SEALED}
+        with patch.object(upgrade, 'reviewed_login_firewall_release', return_value=None):
+            with self.assertRaises(ValueError):
+                upgrade.validate('v1.3.56', before, target, self.sql)
+        with patch.object(upgrade, 'reviewed_login_firewall_release', return_value='v1.3.56'):
+            files = upgrade.validate('v1.3.56', before, target, self.sql)
+            self.assertEqual(['264_login_protection.sql'], [item[0] for item in files])
+            with self.assertRaises(ValueError):
+                upgrade.validate('v1.3.57', before, target, self.sql)
+            incomplete = {k: v for k, v in target.items() if k != '263_media_artifact_delivery.sql'}
+            with self.assertRaises(ValueError):
+                upgrade.validate('v1.3.56', before, incomplete, self.sql)
+        calls = []
+        upgrade.apply(files, lambda settings, sql: calls.append((settings, sql)), lambda _: '', 'sub2api_app')
+        self.assertIn('ALTER TABLE login_ip_bans OWNER TO "sub2api_app";', calls[0][1])
 
 
 if __name__ == '__main__':

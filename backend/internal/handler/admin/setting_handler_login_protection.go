@@ -1,0 +1,117 @@
+package admin
+
+import (
+	"errors"
+	"net/netip"
+
+	"github.com/Wei-Shaw/sub2api/internal/loginprotection"
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
+	middleware "github.com/Wei-Shaw/sub2api/internal/server/middleware"
+	"github.com/gin-gonic/gin"
+)
+
+func (h *SettingHandler) SetLoginProtection(store *loginprotection.Store, firewallConfigured bool) {
+	h.loginProtection, h.loginFirewallConfigured = store, firewallConfigured
+}
+
+func (h *SettingHandler) loginProtectionAccess(c *gin.Context, write bool) bool {
+	if reason, machine := middleware.MachineCredentialReason(c); machine {
+		response.ErrorFrom(c, infraerrors.Forbidden(reason, "An administrator browser session is required"))
+		return false
+	}
+	if h.loginProtection == nil {
+		response.ErrorFrom(c, infraerrors.ServiceUnavailable("LOGIN_PROTECTION_UNAVAILABLE", "Login protection is unavailable"))
+		return false
+	}
+	return !write || middleware.EnforceStepUp(c, h.totpService, h.userService, h.settingService)
+}
+
+func (h *SettingHandler) GetLoginProtection(c *gin.Context) {
+	if !h.loginProtectionAccess(c, false) {
+		return
+	}
+	settings, err := h.loginProtection.Settings(c.Request.Context())
+	if !response.ErrorFrom(c, err) {
+		response.Success(c, settings)
+	}
+}
+
+func (h *SettingHandler) UpdateLoginProtection(c *gin.Context) {
+	if !h.loginProtectionAccess(c, true) {
+		return
+	}
+	var settings loginprotection.Settings
+	if err := c.ShouldBindJSON(&settings); err != nil {
+		response.BadRequest(c, "Invalid login protection settings")
+		return
+	}
+	if err := settings.Validate(); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	if settings.AutoBanEnabled && !h.loginFirewallConfigured {
+		response.BadRequest(c, "Protected firewall networks are invalid")
+		return
+	}
+	err := h.loginProtection.SaveSettings(c.Request.Context(), settings)
+	if errors.Is(err, loginprotection.ErrReservedEmailInUse) {
+		err = infraerrors.Conflict("LOGIN_EMAIL_PREFIX_IN_USE", err.Error())
+	}
+	if !response.ErrorFrom(c, err) {
+		middleware.SetAuditExtra(c, map[string]any{"enabled": settings.CooldownEnabled, "blocking_enabled": settings.AutoBanEnabled})
+		response.Success(c, settings)
+	}
+}
+
+func (h *SettingHandler) ListLoginIPBans(c *gin.Context) {
+	if !h.loginProtectionAccess(c, false) {
+		return
+	}
+	page, size := response.ParsePagination(c)
+	items, total, err := h.loginProtection.List(c.Request.Context(), page, size)
+	if !response.ErrorFrom(c, err) {
+		response.Paginated(c, items, int64(total), page, size)
+	}
+}
+
+func (h *SettingHandler) UnbanLoginIP(c *gin.Context) {
+	h.updateLoginIP(c, false)
+}
+
+func (h *SettingHandler) SyncLoginIP(c *gin.Context) {
+	h.updateLoginIP(c, true)
+}
+
+func (h *SettingHandler) updateLoginIP(c *gin.Context, sync bool) {
+	if !h.loginProtectionAccess(c, true) {
+		return
+	}
+	addr, err := netip.ParseAddr(c.Param("ip"))
+	if err != nil || addr.Zone() != "" {
+		response.BadRequest(c, "Invalid IP address")
+		return
+	}
+	addr = addr.Unmap()
+	var changed bool
+	if sync {
+		changed, err = h.loginProtection.Resync(c.Request.Context(), addr)
+	} else {
+		changed, err = h.loginProtection.Unban(c.Request.Context(), addr)
+	}
+	if !response.ErrorFrom(c, err) {
+		middleware.SetAuditExtra(c, map[string]any{"target_ip": addr.String()})
+		response.Accepted(c, gin.H{"queued": changed})
+	}
+}
+
+func (h *SettingHandler) RetryLoginIPBans(c *gin.Context) {
+	if !h.loginProtectionAccess(c, true) {
+		return
+	}
+	count, err := h.loginProtection.RetryOutstanding(c.Request.Context())
+	if !response.ErrorFrom(c, err) {
+		middleware.SetAuditExtra(c, map[string]any{"requested_count": count})
+		response.Accepted(c, gin.H{"queued": count})
+	}
+}
