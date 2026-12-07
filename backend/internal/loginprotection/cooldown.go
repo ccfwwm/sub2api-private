@@ -29,7 +29,7 @@ func (c *Cooldown) Key(email string, addr netip.Addr) string {
 		source = netip.PrefixFrom(addr, 64).Masked().String()
 	}
 	hash := hmac.New(sha256.New, c.key)
-	hash.Write([]byte("sub2api login cooldown\x00" + NormalizeEmail(email) + "\x00" + source))
+	_, _ = hash.Write([]byte("sub2api login cooldown\x00" + NormalizeEmail(email) + "\x00" + source))
 	return "login_protection:{" + hex.EncodeToString(hash.Sum(nil)) + "}"
 }
 

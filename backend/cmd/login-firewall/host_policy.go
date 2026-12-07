@@ -39,7 +39,7 @@ func openHostPolicy(geo string, allowed *loginprotection.AddressPolicy) (*hostPo
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	entries := make(map[netip.Addr]struct{})
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
@@ -168,7 +168,7 @@ func (p *hostPolicy) updateNginx(ctx context.Context, desired map[netip.Addr]str
 		return err
 	}
 	var buffer bytes.Buffer
-	buffer.WriteString("# Managed Sub2API login firewall rules.\n")
+	_, _ = buffer.WriteString("# Managed Sub2API login firewall rules.\n")
 	for _, addr := range sortedAddresses(desired) {
 		fmt.Fprintf(&buffer, "%s 1;\n", addr)
 	}
@@ -205,13 +205,13 @@ func replaceFile(path string, content []byte) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(temp.Name())
+	defer func() { _ = os.Remove(temp.Name()) }()
 	if _, err := temp.Write(content); err != nil {
-		temp.Close()
+		_ = temp.Close()
 		return err
 	}
 	if err := temp.Sync(); err != nil {
-		temp.Close()
+		_ = temp.Close()
 		return err
 	}
 	if err := temp.Close(); err != nil {
@@ -224,6 +224,6 @@ func replaceFile(path string, content []byte) error {
 	if err != nil {
 		return err
 	}
-	defer dir.Close()
+	defer func() { _ = dir.Close() }()
 	return dir.Sync()
 }

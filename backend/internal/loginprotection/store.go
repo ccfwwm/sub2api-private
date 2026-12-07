@@ -113,7 +113,7 @@ func (s *Store) SaveSettings(ctx context.Context, settings Settings) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(13327, 264)"); err != nil {
 		return err
 	}
@@ -230,7 +230,7 @@ func (s *Store) queryBans(ctx context.Context, query string, args ...any) ([]Ban
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	bans := make([]Ban, 0)
 	for rows.Next() {
 		b, err := scanBan(rows)

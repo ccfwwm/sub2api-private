@@ -100,7 +100,11 @@ func reservedLoginJSON(raw []byte) (bool, error) {
 		if err := decoder.Decode(&rawValue); err != nil {
 			return false, err
 		}
-		if !strings.EqualFold(key.(string), "email") {
+		field, ok := key.(string)
+		if !ok {
+			return false, errors.New("invalid login field")
+		}
+		if !strings.EqualFold(field, "email") {
 			continue
 		}
 		if seenEmail {

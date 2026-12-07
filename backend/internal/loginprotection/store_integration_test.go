@@ -23,7 +23,7 @@ func TestPostgresBanTransitions(t *testing.T) {
 	defer cancel()
 	db, err := sql.Open("postgres", dsn)
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	_, err = db.ExecContext(ctx, `CREATE TABLE users (email text NOT NULL, deleted_at timestamptz);
 		CREATE TABLE settings (key text PRIMARY KEY, value text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());
 		INSERT INTO settings (key,value) VALUES ('example', 'plain text');`)
@@ -49,7 +49,7 @@ func TestPostgresBanTransitions(t *testing.T) {
 	require.Equal(t, "users_reserved_login_email", pgErr.Constraint)
 
 	listener := pq.NewListener(dsn, time.Second, time.Second, nil)
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	require.NoError(t, listener.Listen(NotifyChannel))
 	ip := netip.MustParseAddr("2001:db8:1234::10")
 	event := func() {

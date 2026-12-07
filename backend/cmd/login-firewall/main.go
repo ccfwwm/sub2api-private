@@ -47,7 +47,7 @@ func main() {
 	if err != nil {
 		log.Fatal("invalid PostgreSQL connection settings")
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(2)
 	store := loginprotection.NewStore(db)
 	listener := pq.NewListener(dsn, time.Second, 20*time.Second, func(event pq.ListenerEventType, err error) {
@@ -55,7 +55,7 @@ func main() {
 			log.Printf("PostgreSQL firewall listener event %d", event)
 		}
 	})
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	// Listen before draining the outstanding index. A commit during startup
 	// is either visible to the drain or arrives through this subscription.
 	listenDone := make(chan error, 1)
@@ -86,7 +86,6 @@ func run(ctx context.Context, store *loginprotection.Store, edge *hostPolicy, no
 					continue
 				}
 			}
-			recoverOutstanding = false
 		}
 
 		var first *pq.Notification
