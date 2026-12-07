@@ -1,6 +1,6 @@
-.hero-map { position: relative; width: min(1330px, calc(100% - 128px)); margin: 9px auto 6px; }
+.hero-map { position: relative; width: min(1330px, calc(100% - 128px)); margin: 9px auto 6px; -webkit-user-select: none; user-select: none; }
 .map-stage { position: relative; isolation: isolate; height: clamp(366px, 32vw, 492px); }
-.earth { position: absolute; z-index: 2; width: min(43%, 472px); aspect-ratio: 1; inset: 50% auto auto 50%; transform: translate(-50%, -50%); }
+.earth { position: absolute; z-index: 2; width: min(43%, 472px); aspect-ratio: 1; inset: 50% auto auto 50%; transform: translate(-50%, -50%); clip-path: circle(50%); }
 .earth-poster, .earth-canvas { position: absolute; width: 100%; height: 100%; inset: 0; }
 .earth-canvas { opacity: 0; transition: opacity .24s ease; }
 .hero-map[data-ready] .earth-canvas { opacity: 1; }
@@ -27,7 +27,7 @@
   text-shadow: 0 2px 5px #020914, 0 0 10px #040912;
   transition: filter .18s ease;
 }
-a.satellite:is(:hover,:focus-visible) { opacity: 1; z-index: 12 !important; filter: brightness(1.22); }
+a.satellite:is(:hover,:focus-visible) { opacity: 1; filter: brightness(1.22); }
 .satellite-mark { position: relative; display: grid; place-items: center; width: var(--icon-size); height: var(--icon-size); margin-bottom: 4px; }
 .satellite-halo {
   position: absolute; inset: 35% -20% 22%; border: 1px solid var(--satellite-outline); border-radius: 50%;

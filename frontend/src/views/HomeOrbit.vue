@@ -4,7 +4,7 @@
       <div class="earth" aria-hidden="true">
         <picture>
           <source media="(max-width: 660px)" :srcset="mobilePoster">
-          <img class="earth-poster" :src="poster" width="770" height="770" alt="" fetchpriority="high" decoding="async">
+          <img class="earth-poster" :src="poster" width="770" height="770" alt="" draggable="false" fetchpriority="high" decoding="async">
         </picture>
         <canvas ref="canvas" class="earth-canvas" width="0" height="0"></canvas>
       </div>
@@ -69,6 +69,7 @@ const models = modelList.map(([id, name, angle]) => {
       '--y': (48 + 35 * sine) + '%',
       '--depth': .86 + depth * .23,
       '--tone': .70 + depth * .30,
+      zIndex: sine < 0 ? 1 : 4 + Math.round(depth * 5),
     },
   }
 })

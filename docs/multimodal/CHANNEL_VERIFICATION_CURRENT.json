@@ -1,5 +1,5 @@
 {
-  "version": "v1.3.59",
+  "version": "v1.3.60",
   "status": "recorded",
   "acceptance_state": "Creative Studio authorization and account isolation were verified in staging. The live v1.3.44 model gateway separately returned DeepSeek SSE, generated and edited GPT Image results, and delivered a settled Seedance MP4. The audio task entered manual review and is excluded from launch.",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
@@ -9,7 +9,7 @@
   "credentials_recorded": false,
   "environment": "Isolated integration environment plus one ordinary account on the live model gateway.",
   "source_release": "v1.3.48",
-  "reuse_scope": "Carries forward the v1.3.58 verification record for a homepage link fix. v1.3.59 adds no paid channel submissions.",
+  "reuse_scope": "Carries forward the v1.3.58 verification record for homepage rendering and documentation link fixes. v1.3.60 adds no paid channel submissions.",
   "prior_cases_source_release": "v1.3.19",
   "reused_for_release": true,
   "cases": [

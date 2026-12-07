@@ -29,6 +29,10 @@ const fragment = `
   void main() {
     vec2 v = (screen + vec2(0., .01)) / .872;
     float radius = length(v);
+    if (radius >= 1.12) {
+      gl_FragColor = vec4(0.);
+      return;
+    }
     float z = sqrt(max(0., 1. - dot(v, v)));
     vec3 n = vec3(v, z);
     vec2 a = mat2(.967, -.255, .255, .967) * v;
@@ -51,7 +55,10 @@ const fragment = `
     float disk = 1. - smoothstep(1. - feather, 1. + feather, radius);
     vec3 rgb = mix(dusk, lit, shadow) + atmosphere;
     float glow = exp(-max(0., radius - 1.) * 27.) * (.17 + .38 * max(0., dot(normalize(v + .0001), sun.xy)));
-    gl_FragColor = vec4(mix(vec3(.19, .45, .73), rgb, disk), max(disk, glow * (1. - disk)));
+    glow *= 1. - smoothstep(1.07, 1.12, radius);
+    float alpha = disk + glow * (1. - disk);
+    vec3 premultiplied = rgb * disk + vec3(.19, .45, .73) * (alpha - disk);
+    gl_FragColor = vec4(premultiplied, alpha);
   }
 `;
 
@@ -73,7 +80,7 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
 }
 
 async function createPlanet(canvas: HTMLCanvasElement) {
-  const context = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: false });
+  const context = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!context) return null;
   const gl = context;
   const assets = await Promise.all([loadImage(dayMap), loadImage(cloudMap)]);
@@ -116,7 +123,7 @@ async function createPlanet(canvas: HTMLCanvasElement) {
     gl.uniform1f(soften, 2.1 / pixels);
   }
   const paint = (elapsed: number) => {
-    const spin = (initialLongitude / tau + elapsed / 79000) % 1;
+    const spin = (initialLongitude / tau + elapsed / 58000) % 1;
     gl.uniform2f(rotation, spin, (spin + elapsed / 310000) % 1);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
@@ -150,7 +157,7 @@ function makeOrbit(stage: HTMLElement) {
     element.style.setProperty('--dy', y.toFixed(2) + 'px');
   };
   function draw(elapsed: number) {
-    const phase = elapsed * tau / 154000;
+    const phase = elapsed * tau / 112000;
     for (const { element, angle, x, y } of satellites) {
       const heading = angle + phase;
       const vertical = Math.sin(heading);
@@ -158,12 +165,13 @@ function makeOrbit(stage: HTMLElement) {
       offset(element, (Math.cos(heading) - x) * width * .44, (vertical - y) * height * .35);
       element.style.setProperty('--depth', (.86 + depth * .23).toFixed(3));
       element.style.setProperty('--tone', (.70 + depth * .30).toFixed(3));
-      element.style.zIndex = String(4 + Math.round(depth * 5));
+        element.style.zIndex = vertical < 0 ? '1' : String(4 + Math.round(depth * 5));
     }
     moons.forEach((moon, index) => {
-      const angle = elapsed * tau / (index ? 28000 : 42000) + (index ? 2.55 : .59);
-      offset(moon, Math.cos(angle) * width * (index ? .238 : .44), Math.sin(angle) * height * (index ? .1625 : .35));
-      moon.style.visibility = Math.sin(angle) < 0 && Math.abs(Math.cos(angle)) < .54 ? 'hidden' : 'visible';
+      const angle = elapsed * tau / (index ? 24000 : 34000) + (index ? 2.55 : .59);
+        const vertical = Math.sin(angle);
+        offset(moon, Math.cos(angle) * width * (index ? .238 : .44), vertical * height * (index ? .1625 : .35));
+        moon.style.zIndex = vertical < 0 ? '1' : '4';
     });
   }
   return { draw, dispose: () => resize?.disconnect() };
