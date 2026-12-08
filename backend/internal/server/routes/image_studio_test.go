@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -13,6 +15,21 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 )
+
+func TestImageStudioLoadsHostConfig(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("DATA_DIR", dir)
+	t.Setenv("IMAGE_STUDIO_ORIGIN", "")
+	t.Setenv("IMAGE_STUDIO_SECRET", "")
+	path := filepath.Join(dir, ".image-studio.json")
+	secret := strings.Repeat("s", 32)
+	payload, err := json.Marshal(map[string]string{"origin": "https://image.example.test/", "secret": secret})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, payload, 0o600))
+	require.Equal(t, ImageStudioConfig{Origin: "https://image.example.test", secret: secret}, LoadImageStudioConfig())
+	t.Setenv("IMAGE_STUDIO_ORIGIN", "https://partial.example.test")
+	require.Empty(t, LoadImageStudioConfig().Origin)
+}
 
 func TestImageStudioHandoffAndExchange(t *testing.T) {
 	server := miniredis.RunT(t)

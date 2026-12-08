@@ -31,8 +31,30 @@ type ImageStudioConfig struct {
 }
 
 func LoadImageStudioConfig() ImageStudioConfig {
-	origin := strings.TrimRight(strings.TrimSpace(os.Getenv("IMAGE_STUDIO_ORIGIN")), "/")
+	origin := strings.TrimSpace(os.Getenv("IMAGE_STUDIO_ORIGIN"))
 	secret := strings.TrimSpace(os.Getenv("IMAGE_STUDIO_SECRET"))
+	if origin == "" && secret == "" {
+		dataDir := strings.TrimSpace(os.Getenv("DATA_DIR"))
+		if dataDir == "" {
+			dataDir = "/app/data"
+		}
+		var settings struct {
+			Origin string `json:"origin"`
+			Secret string `json:"secret"`
+		}
+		root, err := os.OpenRoot(dataDir)
+		if err != nil {
+			return ImageStudioConfig{}
+		}
+		defer func() { _ = root.Close() }()
+		data, err := root.ReadFile(".image-studio.json")
+		if err != nil || json.Unmarshal(data, &settings) != nil {
+			return ImageStudioConfig{}
+		}
+		origin = strings.TrimSpace(settings.Origin)
+		secret = strings.TrimSpace(settings.Secret)
+	}
+	origin = strings.TrimRight(origin, "/")
 	if !validImageStudioOrigin(origin, secret) {
 		return ImageStudioConfig{}
 	}
@@ -48,7 +70,7 @@ func validImageStudioOrigin(origin, secret string) bool {
 	}
 	host := u.Hostname()
 	loopback := host == "localhost" || host == "127.0.0.1" || host == "::1"
-	return u.Scheme == "https" || u.Scheme == "http" && loopback
+	return u.Scheme == "https" || (u.Scheme == "http" && loopback)
 }
 
 type imageStudioIdentity struct {

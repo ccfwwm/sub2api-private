@@ -135,7 +135,8 @@ class SafetyTests(unittest.TestCase):
             overlay={'services':{'sub2api':{'cpuset':'1,3'},'postgres':{'cpuset':'1,3'},'redis':{'cpuset':'1,3'}}}
             numa.save(directory/'candidate-compose.json',overlay)
             manifest={'observe_start':0,'observe_end':86400,'original':[], 'target_cpus':'1,3','fingerprint':{}}
-            with patch.object(numa,'STATE',root),patch.object(numa,'operations_lock',contextlib.nullcontext),\
+            with patch.object(numa,'STATE',root),patch.object(numa,'PRODUCTION',root),\
+                 patch.object(numa,'operations_lock',contextlib.nullcontext),\
                  patch.object(numa,'metrics',return_value={}),patch.object(numa,'evaluate',return_value={'keep':True}),\
                  patch.object(numa,'verify'),patch.object(numa,'fingerprint',return_value={}),\
                  patch.object(numa,'inventory',return_value=[]),patch.object(numa,'command') as run:
