@@ -2,7 +2,6 @@ package service
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -15,21 +14,6 @@ import (
 )
 
 const monitorStreamMaxBytes = 256 << 10
-
-func openMonitorResponse(ctx context.Context, client *http.Client, method, fullURL string, payload []byte, headers map[string]string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, method, fullURL, bytes.NewReader(payload))
-	if err != nil { return nil, fmt.Errorf("build request: %w", err) }
-	if len(payload) > 0 { req.Header.Set("Content-Type", "application/json") }
-	req.Header.Set("Accept", "application/json, text/event-stream")
-	for key, value := range headers { req.Header.Set(key, value) }
-	resp, err := client.Do(req)
-	if err != nil { return nil, fmt.Errorf("do request: %w", err) }
-	return resp, nil
-}
-
-func readMonitorResponse(reader io.Reader, maxBytes int64) ([]byte, error) {
-	return readUpstreamResponseBodyLimited(reader, maxBytes)
-}
 
 func doMonitorStreamRequest(ctx context.Context, fullURL string, payload []byte, headers map[string]string, provider, apiMode string) (string, string, int, error) {
 	resp, err := openMonitorResponse(ctx, monitorHTTPClient, http.MethodPost, fullURL, payload, headers)
