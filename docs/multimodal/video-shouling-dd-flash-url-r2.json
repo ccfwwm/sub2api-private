@@ -1,0 +1,171 @@
+{
+  "id": "video-shouling-dd-flash-url-r2",
+  "version": "3",
+  "status": "enabled",
+  "schema_version": 1,
+  "name": "视频 · 首领 AI · DD Flash 素材数组（R2）",
+  "description": "适用于首领 DD Flash 720p 和 1080p。按生产转发契约发送 images、videos 和 audios 数组。公网 HTTPS 链接原样转发，内联素材经 R2 转为公开 HTTPS 链接。输出分辨率由上游模型决定。",
+  "media_types": [
+    "video"
+  ],
+  "operations": [
+    "video"
+  ],
+  "mode": "async",
+  "auth": {
+    "mode": "bearer"
+  },
+  "discovery": {
+    "method": "GET",
+    "path": "/v1/models"
+  },
+  "model_ids": [
+    "data[].id"
+  ],
+  "submit": {
+    "method": "POST",
+    "path": "/v1/videos",
+    "encoding": "json"
+  },
+  "query": {
+    "method": "GET",
+    "path": "/v1/videos/{task_id}"
+  },
+  "content_path": "/v1/videos/{task_id}/content",
+  "download_auth": {
+    "mode": "bearer"
+  },
+  "response": {
+    "task_id": [
+      "id",
+      "task_id",
+      "data.id"
+    ],
+    "status": [
+      "status",
+      "state",
+      "data.status"
+    ],
+    "progress": [
+      "progress",
+      "data.progress"
+    ],
+    "errors": [
+      "error.message",
+      "error.code",
+      "message"
+    ],
+    "states": {
+      "queued": "in_progress",
+      "pending": "in_progress",
+      "submitted": "in_progress",
+      "running": "in_progress",
+      "processing": "in_progress",
+      "in_progress": "in_progress",
+      "completed": "completed",
+      "success": "completed",
+      "succeeded": "completed",
+      "failed": "failed",
+      "error": "failed",
+      "cancelled": "failed",
+      "canceled": "failed",
+      "unknown": "unknown"
+    },
+    "mime": "video/mp4"
+  },
+  "poll_seconds": 10,
+  "rules": [
+    {
+      "phase": "semantic",
+      "op": "rename",
+      "source": "duration_seconds",
+      "target": "seconds"
+    },
+    {
+      "phase": "wire",
+      "op": "rename",
+      "source": "ratio",
+      "target": "aspect_ratio"
+    },
+    {
+      "phase": "wire",
+      "op": "allow",
+      "fields": [
+        "prompt",
+        "seconds",
+        "aspect_ratio",
+        "resolution"
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "kind": "image",
+      "target": "images",
+      "shape": "string",
+      "encoding": "preserve",
+      "max_count": 10,
+      "drop_properties": {
+        "mime_type": [
+          "image/png",
+          "image/jpeg",
+          "image/webp",
+          "image/gif"
+        ],
+        "mimeType": [
+          "image/png",
+          "image/jpeg",
+          "image/webp",
+          "image/gif"
+        ]
+      }
+    },
+    {
+      "kind": "video",
+      "target": "videos",
+      "shape": "string",
+      "encoding": "preserve",
+      "max_count": 5,
+      "drop_properties": {
+        "mime_type": [
+          "video/mp4",
+          "video/webm",
+          "video/quicktime"
+        ],
+        "mimeType": [
+          "video/mp4",
+          "video/webm",
+          "video/quicktime"
+        ]
+      }
+    },
+    {
+      "kind": "audio",
+      "target": "audios",
+      "shape": "string",
+      "encoding": "preserve",
+      "max_count": 5,
+      "drop_properties": {
+        "mime_type": [
+          "audio/mpeg",
+          "audio/wav",
+          "audio/ogg",
+          "audio/aac",
+          "audio/mp4",
+          "audio/flac"
+        ],
+        "mimeType": [
+          "audio/mpeg",
+          "audio/wav",
+          "audio/ogg",
+          "audio/aac",
+          "audio/mp4",
+          "audio/flac"
+        ]
+      }
+    }
+  ],
+  "material_storage": {
+    "mode": "r2_private"
+  }
+}
