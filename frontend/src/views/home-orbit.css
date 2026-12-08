@@ -1,7 +1,15 @@
 .hero-map { position: relative; width: min(1330px, calc(100% - 128px)); margin: 9px auto 6px; -webkit-user-select: none; user-select: none; }
 .map-stage { position: relative; isolation: isolate; height: clamp(366px, 32vw, 492px); }
 .earth { position: absolute; z-index: 2; width: min(43%, 472px); aspect-ratio: 1; inset: 50% auto auto 50%; transform: translate(-50%, -50%); clip-path: circle(50%); }
+.hero-map[data-ready] .earth { cursor: grab; touch-action: pan-y; }
+.hero-map[data-ready] .earth[data-dragging] { cursor: grabbing; }
+.earth:focus-visible { outline: none; }
+.earth:focus-visible::after {
+  position: absolute; content: ""; inset: 1px; border-radius: 50%;
+  border: 2px solid var(--accent); pointer-events: none;
+}
 .earth-poster, .earth-canvas { position: absolute; width: 100%; height: 100%; inset: 0; }
+.earth-poster, .earth-canvas { pointer-events: none; }
 .earth-canvas { opacity: 0; transition: opacity .24s ease; }
 .hero-map[data-ready] .earth-canvas { opacity: 1; }
 .hero-map[data-ready] .earth-poster { visibility: hidden; transition: visibility 0s linear .24s; }
@@ -9,9 +17,9 @@
 .map-orbits, .front-orbit { fill: none; }
 .map-orbits { z-index: 0; }
 .front-orbit { z-index: 3; }
-.map-orbits ellipse, .front-orbit path { stroke: #c9d0c0; stroke-opacity: .30; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.map-orbits .orbit-main { stroke: #b0c1d4; stroke-opacity: .50; }
-.front-orbit .orbit-light { stroke: #d9cba8; stroke-opacity: .74; stroke-width: 1.4; }
+.map-orbits ellipse, .front-orbit path { stroke: var(--muted); stroke-opacity: .38; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map-orbits .orbit-main { stroke: var(--accent); stroke-opacity: .50; }
+.front-orbit .orbit-light { stroke: var(--accent); stroke-opacity: .74; stroke-width: 1.4; }
 .front-orbit .dotted-orbit { stroke-opacity: .40; }
 .dotted-orbit { stroke-dasharray: 1 5; }
 .satellite {
@@ -47,6 +55,16 @@ a.satellite:is(:hover,:focus-visible) { opacity: 1; filter: brightness(1.22); }
 .orbit-moon-inner { top: 50.75%; width: 6px; background: #c2e6ff; box-shadow: 0 0 13px #80caff; }
 .hero-map:not([data-running]) .orbit-moon-main:not([style]) { left: 86.53%; top: 67.47%; }
 .hero-map:not([data-running]) .orbit-moon-inner:not([style]) { left: 30.24%; top: 59.81%; }
+.orbit-controls {
+  display: flex; justify-content: center; align-items: center; flex-wrap: wrap;
+  min-height: 44px; gap: 4px 13px; color: var(--muted); font-size: 12px;
+}
+.hero-map:not([data-ready]) .orbit-controls { visibility: hidden; }
+.orbit-controls button {
+  min-height: 44px; padding-inline: 9px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--accent); text-decoration: underline; text-underline-offset: 3px;
+}
+.orbit-controls button:hover { background: var(--mist); color: var(--ink); }
 
 .satellite.openai { --glyph: url('../assets/landing/logos/openai.svg'); }
 .satellite.claude { --glyph: url('../assets/landing/logos/claude.svg'); }

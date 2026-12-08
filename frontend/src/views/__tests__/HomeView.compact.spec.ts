@@ -183,19 +183,19 @@ describe('HomeView compact mode', () => {
     expect(wrapper.findAllComponents(RouterLinkStub).filter(link => link.props('to') === '/creative-studio')).toHaveLength(2)
   })
 
-  it('keeps landing motion controls usable', async () => {
+  it('shows all three product sections and keeps the API example expandable', async () => {
     const wrapper = mountHome()
     const landing = wrapper.get('[data-testid="default-home"]')
 
-    expect(landing.get('.hero-map').find('button').exists()).toBe(false)
     expect(landing.get('.earth').attributes('aria-hidden')).toBe('true')
-    expect(landing.get('.flow-route strong').text()).toBe('Test site')
-
-    await landing.get('.flow-controls button:last-child').trigger('click')
-    expect(landing.get('#flow').attributes('data-direction')).toBe('response')
-    await landing.get('[data-product="studio"]').trigger('click')
-    expect(landing.get('[data-scene="studio"]').isVisible()).toBe(true)
-    expect(landing.get('[data-scene="api"]').isVisible()).toBe(false)
+    expect(landing.findAll('.product-chapter h2').map(heading => heading.text())).toEqual([
+      'home.orbit.gateway', 'home.orbit.studio', 'home.orbit.science',
+    ])
+    expect(landing.findAll('.product-chapter img')).toHaveLength(3)
+    expect(landing.get('#quickstart details').attributes('open')).toBeUndefined()
+    await landing.get('#quickstart summary').trigger('click')
+    expect(landing.get('#quickstart details').attributes('open')).toBeDefined()
+    expect(landing.get('#quickstart pre').text()).toContain('/v1/models')
     wrapper.unmount()
   })
 

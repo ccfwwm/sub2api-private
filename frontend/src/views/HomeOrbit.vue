@@ -1,12 +1,25 @@
 <template>
   <figure ref="map" class="hero-map" :data-ready="ready ? '' : undefined" :aria-label="t('home.orbit.orbitLabel')" @pointerover="updateFocus" @pointerout="updateFocus" @focusin="updateFocus" @focusout="updateFocus">
     <div ref="stage" class="map-stage">
-      <div class="earth" aria-hidden="true">
+      <div
+        class="earth"
+        :data-dragging="dragging ? '' : undefined"
+        :aria-hidden="ready ? undefined : true"
+        :tabindex="ready ? 0 : undefined"
+        :role="ready ? 'group' : undefined"
+        :aria-label="ready ? t('home.orbit.globeKeyboard') : undefined"
+        @pointerdown="startDrag"
+        @pointermove="moveDrag"
+        @pointerup="endDrag"
+        @pointercancel="endDrag"
+        @lostpointercapture="endDrag"
+        @keydown="turnWithKeys"
+      >
         <picture>
           <source media="(max-width: 660px)" :srcset="mobilePoster">
           <img class="earth-poster" :src="poster" width="770" height="770" alt="" draggable="false" fetchpriority="high" decoding="async">
         </picture>
-        <canvas ref="canvas" class="earth-canvas" width="0" height="0"></canvas>
+        <canvas ref="canvas" class="earth-canvas" width="0" height="0" aria-hidden="true"></canvas>
       </div>
       <svg class="map-orbits" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
         <ellipse cx="500" cy="192" rx="440" ry="140" class="orbit-main"/>
@@ -36,6 +49,12 @@
         <span class="satellite-details">{{ t('home.orbit.models.' + model.id) }}</span>
       </component>
     </div>
+    <figcaption class="orbit-controls" :aria-hidden="ready ? undefined : true">
+      <span>{{ t('home.orbit.dragGlobe') }}</span>
+      <button v-if="ready && autoMotion" type="button" @click="toggleMotion">
+        {{ t(paused ? 'home.orbit.resumeMotion' : 'home.orbit.pauseMotion') }}
+      </button>
+    </figcaption>
   </figure>
 </template>
 <script setup lang="ts">
@@ -53,6 +72,9 @@ const map = ref<HTMLElement | null>(null)
 const stage = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const ready = ref(false)
+const dragging = ref(false)
+const paused = ref(false)
+const autoMotion = ref(false)
 const modelList = [
   ['openai', 'OpenAI', 205], ['claude', 'Claude', 239], ['deepseek', 'DeepSeek', 276],
   ['gemini', 'Gemini', 314], ['kimi', 'Kimi', 354], ['glm', 'GLM', 34],
@@ -85,27 +107,30 @@ let visible = false
 let held = false
 let cancelStart: (() => void) | undefined
 let focusFrame = 0
-
-function shouldRun() {
-  return visible && !disposed && !document.hidden && !preference.matches && !connection?.saveData && !held
-}
+let pointer: { id: number; x: number; y: number; sensitivity: number } | undefined
 
 function sync() {
-  const run = shouldRun()
-  map.value?.toggleAttribute('data-running', run && Boolean(globe))
+  const available = visible && !disposed && !document.hidden && !connection?.saveData
+  autoMotion.value = !preference.matches && !connection?.saveData
+  const run = available && ready.value && autoMotion.value && !paused.value && !held && !dragging.value
+  map.value?.toggleAttribute('data-running', run)
   globe?.setRunning(run)
-  if (!run || globe || loading || failed || cancelStart) return
+  if (!available || globe || loading || failed || cancelStart) return
 
   const load = async () => {
     cancelStart = undefined
-    if (!shouldRun() || !canvas.value || !stage.value) return
+    if (disposed || !visible || document.hidden || connection?.saveData || !canvas.value || !stage.value) return
     const target = canvas.value
     const container = stage.value
     loading = true
     try {
       const { createGlobe } = await import('./home-orbit-renderer')
       if (disposed) return
-      const instance = await createGlobe(target, container, (available) => { ready.value = available })
+      const instance = await createGlobe(target, container, (canRender) => {
+        if (disposed) return
+        ready.value = canRender
+        sync()
+      })
       if (disposed) instance.dispose()
       else globe = instance
     } catch {
@@ -125,6 +150,44 @@ function sync() {
   }
 }
 
+function startDrag(event: PointerEvent) {
+  if (!ready.value || pointer || !event.isPrimary || event.button !== 0) return
+  const target = event.currentTarget as HTMLElement
+  target.setPointerCapture(event.pointerId)
+  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, sensitivity: 3 / target.clientWidth }
+  dragging.value = true
+  sync()
+}
+
+function moveDrag(event: PointerEvent) {
+  if (!pointer || event.pointerId !== pointer.id) return
+  const yaw = (event.clientX - pointer.x) * pointer.sensitivity
+  const pitch = (event.clientY - pointer.y) * pointer.sensitivity
+  pointer.x = event.clientX
+  pointer.y = event.clientY
+  globe?.turn(yaw, pitch)
+}
+
+function endDrag(event: PointerEvent) {
+  if (event.pointerId !== pointer?.id) return
+  pointer = undefined
+  dragging.value = false
+  sync()
+}
+
+function turnWithKeys(event: KeyboardEvent) {
+  const yaw = event.key === 'ArrowRight' ? .16 : event.key === 'ArrowLeft' ? -.16 : 0
+  const pitch = event.key === 'ArrowDown' ? .16 : event.key === 'ArrowUp' ? -.16 : 0
+  if (!yaw && !pitch) return
+  event.preventDefault()
+  globe?.turn(yaw, pitch)
+}
+
+function toggleMotion() {
+  paused.value = !paused.value
+  sync()
+}
+
 function updateFocus() {
   cancelAnimationFrame(focusFrame)
   focusFrame = requestAnimationFrame(() => {
@@ -134,16 +197,19 @@ function updateFocus() {
 }
 
 onMounted(() => {
+  visible = true
   preference.addEventListener?.('change', sync)
   connection?.addEventListener('change', sync)
   document.addEventListener('visibilitychange', sync)
   if (map.value && 'IntersectionObserver' in window) {
+    visible = false
     observer = new IntersectionObserver(([entry]) => {
       visible = entry.intersectionRatio >= .13
       sync()
     }, { threshold: .13 })
     observer.observe(map.value)
   }
+  sync()
 })
 onBeforeUnmount(() => {
   disposed = true

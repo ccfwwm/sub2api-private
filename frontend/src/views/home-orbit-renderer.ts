@@ -5,6 +5,7 @@ import cloudMap from '@/assets/landing/orbit/cloud.webp'
 
 export interface Globe {
   setRunning(run: boolean): void;
+  turn(yaw: number, pitch: number): void;
   dispose(): void;
 }
 
@@ -23,7 +24,7 @@ const fragment = `
   precision mediump float;
   varying vec2 screen;
   uniform sampler2D dayMap, cloudMap;
-  uniform vec2 rotation;
+  uniform vec3 rotation;
   uniform float feather;
   const float pi = 3.14159265;
   void main() {
@@ -36,8 +37,10 @@ const fragment = `
     float z = sqrt(max(0., 1. - dot(v, v)));
     vec3 n = vec3(v, z);
     vec2 a = mat2(.967, -.255, .255, .967) * v;
-    float north = clamp(a.y * .973 + z * .230, -1., 1.);
-    float longitude = atan(a.x, .973 * z - .230 * a.y);
+    float cosPitch = cos(rotation.z);
+    float sinPitch = sin(rotation.z);
+    float north = clamp(a.y * cosPitch + z * sinPitch, -1., 1.);
+    float longitude = atan(a.x, cosPitch * z - sinPitch * a.y);
     vec2 uv = vec2(.5 + longitude / (2. * pi), .5 - asin(north) / pi);
     vec3 sun = normalize(vec3(-.63, .46, .74));
     float irradiance = max(dot(n, sun), 0.);
@@ -122,9 +125,9 @@ async function createPlanet(canvas: HTMLCanvasElement) {
     gl.viewport(0, 0, pixels, pixels);
     gl.uniform1f(soften, 2.1 / pixels);
   }
-  const paint = (elapsed: number) => {
-    const spin = (initialLongitude / tau + elapsed / 58000) % 1;
-    gl.uniform2f(rotation, spin, (spin + elapsed / 310000) % 1);
+  const paint = (elapsed: number, yaw = 0, pitch = 0) => {
+    const spin = ((initialLongitude - yaw) / tau + elapsed / 58000) % 1;
+    gl.uniform3f(rotation, spin, (spin + elapsed / 310000) % 1, 13.3 * radians + pitch);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   resize();
@@ -189,12 +192,15 @@ export async function createGlobe(
   let nextDraw = 0;
   let active = false;
   let frame = 0;
+  let turnFrame = 0;
+  let yaw = 0;
+  let pitch = 0;
   const rate = window.matchMedia('(max-width: 660px)');
   const container = canvas.parentElement;
   const resize = typeof ResizeObserver !== 'undefined' && container
     ? new ResizeObserver(() => {
         planet?.resize();
-        planet?.paint(elapsed);
+        planet?.paint(elapsed, yaw, pitch);
       })
     : undefined;
   if (container) resize?.observe(container);
@@ -214,7 +220,7 @@ export async function createGlobe(
     if (time + .75 >= nextDraw) {
       const framePeriod = 1000 / (rate.matches ? 30 : 60);
       orbit.draw(elapsed);
-      planet?.paint(elapsed);
+      planet?.paint(elapsed, yaw, pitch);
       nextDraw = time - ((time - nextDraw) % framePeriod) + framePeriod;
     }
     frame = requestAnimationFrame(step);
@@ -231,9 +237,20 @@ export async function createGlobe(
         cancelAnimationFrame(frame);
       }
     },
+    turn(deltaYaw, deltaPitch) {
+      if (!planet) return;
+      yaw = (yaw + deltaYaw) % tau;
+      pitch = Math.max(-1.10, Math.min(.82, pitch + deltaPitch));
+      if (turnFrame) return;
+      turnFrame = requestAnimationFrame(() => {
+        turnFrame = 0;
+        planet?.paint(elapsed, yaw, pitch);
+      });
+    },
     dispose() {
       active = false;
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(turnFrame);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       resize?.disconnect();
       orbit.dispose();
