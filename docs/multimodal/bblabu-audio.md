@@ -36,4 +36,15 @@ BBlabu 语音账号 #2356 和音乐音效账号 #2357 的生产基址为 `https:
 
 异步模板通过 `POST /v1/music` 提交，使用 `GET /v1/music/{task_id}` 查询，并尝试从 `music_url` 数组读取成品。语音模板使用 `POST /v1/audio/speech` 并接收二进制音频。本目录的四个 BBlabu 模板 JSON 对应保留的生产配置。生产中三个模板的中文名称和说明已修复。
 
-MiniMax HD 复测任务 `mt_8f9caba7-94c5-469e-ad6f-9142dd016671` 进入人工核对，实际扣费为零。相同请求未再次提交。上游目录另有 `voice-clone-tts`，但该账号的音色查询为空，该模型需要先登记音色。目前分组没有已验收的文字转语音路由。 [BBlabu 音频文档](https://api.bblabu.ai/docs?category=audio) · [MiniMax 系统音色](https://platform.minimax.cn/docs/faq/system-voice-id)
+MiniMax HD 复测任务 `mt_8f9caba7-94c5-469e-ad6f-9142dd016671` 进入人工核对，实际扣费为零。相同请求未再次提交。 [MiniMax 系统音色](https://platform.minimax.cn/docs/faq/system-voice-id)
+
+## 同组文字转语音补测
+
+2026 年 12 月 9 日检查分组 #66 的九个活动账号。八个账号返回模型目录，Shouling 的目录请求返回 HTTP 403。可读取的目录中，其他两款文字转语音候选均来自 BBlabu 语音账号 #2356。
+
+| 候选 | 实测结果 |
+| --- | --- |
+| `elevenlabs-dialogue` | 使用文档中的 Rachel 和 Adam 双人对白格式直连现有上游，返回 HTTP 502，错误码 `bad_response_body`。 |
+| `voice-clone-tts` | 使用电脑合成的样本登记音色，返回 HTTP 201，随后查询列表确认已登记。Qwen3 和 Chatterbox 的短句请求均返回 HTTP 502，错误码 `bad_response_body`。 |
+
+两个候选均未交付音频，未加入公开目录。测试上传的 R2 样本已删除，公开地址复查返回 HTTP 404。测试音色登记记录仍可在上游查到。生产分组的公开音频目录目前提供上表的两款音乐模型。 [BBlabu 音频文档](https://api.bblabu.ai/docs?category=audio) · [生产媒体目录](https://code.aicodeme.xyz/api/v1/public/media/catalog)
