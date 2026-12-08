@@ -43,7 +43,7 @@ type ImageResultUploader struct {
 	prefix           string
 	maxDownloadBytes int64
 	publicBaseURL    string
-	materialURLs     sync.Map
+	materialURLs     map[string]string
 	materialUploadMu sync.Mutex
 }
 
@@ -75,6 +75,7 @@ func NewImageResultUploader(storage ImageStorage, prefix string, maxDownloadByte
 		prefix:           prefix,
 		maxDownloadBytes: maxDownloadBytes,
 		publicBaseURL:    baseURL,
+		materialURLs:     make(map[string]string),
 	}
 }
 
@@ -113,8 +114,8 @@ func (u *ImageResultUploader) storeMaterial(ctx context.Context, kind string, da
 	cacheKey := kind + ":" + hash
 	u.materialUploadMu.Lock()
 	defer u.materialUploadMu.Unlock()
-	if cached, ok := u.materialURLs.Load(cacheKey); ok {
-		return cached.(string), "r2_private", nil
+	if cached, ok := u.materialURLs[cacheKey]; ok {
+		return cached, "r2_private", nil
 	}
 	key := u.prefix + "materials/" + kind + "/" + hash + extensionForMediaContentType(contentType, kind)
 	stored, err := u.storage.Save(ctx, key, contentType, data)
@@ -124,7 +125,7 @@ func (u *ImageResultUploader) storeMaterial(ctx context.Context, kind string, da
 	if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(stored)), "http://") && !strings.HasPrefix(strings.ToLower(strings.TrimSpace(stored)), "https://") {
 		return "", "", errors.New("object storage returned an invalid public URL")
 	}
-	u.materialURLs.Store(cacheKey, stored)
+	u.materialURLs[cacheKey] = stored
 	return stored, "r2_private", nil
 }
 
@@ -174,13 +175,19 @@ func (u *ImageResultUploader) fetchMaterialBytes(ctx context.Context, kind, raw,
 	if contentType == "" || contentType == "application/octet-stream" {
 		contentType = strings.Split(http.DetectContentType(data), ";")[0]
 	}
-	if !strings.HasPrefix(contentType, kind+"/") && !(kind == "mask" && strings.HasPrefix(contentType, "image/")) {
+	if kind == "mask" {
+		kind = "image"
+	}
+	if !strings.HasPrefix(contentType, kind+"/") {
 		return nil, "", fmt.Errorf("material MIME %s does not match %s", contentType, kind)
 	}
 	return data, contentType, nil
 }
 
 func (u *ImageResultUploader) downloadMaterial(ctx context.Context, rawURL, kind, mimeHint string) ([]byte, string, error) {
+	if kind == "mask" {
+		kind = "image"
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, "", fmt.Errorf("build material download request: %w", err)
@@ -207,7 +214,7 @@ func (u *ImageResultUploader) downloadMaterial(ctx context.Context, rawURL, kind
 	if (contentType == "" || contentType == "application/octet-stream") && mimeHint != "" {
 		contentType = canonicalMediaContentType(mimeHint)
 	}
-	if !strings.HasPrefix(contentType, kind+"/") && !(kind == "mask" && strings.HasPrefix(contentType, "image/")) {
+	if !strings.HasPrefix(contentType, kind+"/") {
 		return nil, "", fmt.Errorf("downloaded material MIME %s does not match %s", contentType, kind)
 	}
 	return data, contentType, nil

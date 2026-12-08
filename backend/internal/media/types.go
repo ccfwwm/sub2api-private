@@ -159,14 +159,14 @@ type Request struct {
 	// operator diagnosis while the original request remains in the encrypted
 	// blob.
 	MaterialDispatch map[string][]MaterialDispatch `json:"material_dispatch,omitempty"`
-	Uploads         []Upload              `json:"uploads,omitempty"`
-	Operation       string                `json:"operation"`
-	Parameters      map[string]any        `json:"request"`
-	Model           string                `json:"model"`
-	Duration        string                `json:"duration"`
-	Conditions      map[string]any        `json:"conditions"`
-	Quantities      map[string][]string   `json:"quantities"`
-	InputImages     int                   `json:"input_images"`
+	Uploads          []Upload                      `json:"uploads,omitempty"`
+	Operation        string                        `json:"operation"`
+	Parameters       map[string]any                `json:"request"`
+	Model            string                        `json:"model"`
+	Duration         string                        `json:"duration"`
+	Conditions       map[string]any                `json:"conditions"`
+	Quantities       map[string][]string           `json:"quantities"`
+	InputImages      int                           `json:"input_images"`
 }
 type MaterialDispatch struct {
 	URL    string `json:"url"`

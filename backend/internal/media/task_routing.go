@@ -312,21 +312,31 @@ func (e *Engine) prepareSubmissionRoute(ctx context.Context, original Request, c
 }
 
 func cloneMaterialRefs(input map[string][]any) map[string][]any {
-	if input == nil { return nil }
+	if input == nil {
+		return nil
+	}
 	out := make(map[string][]any, len(input))
 	for kind, refs := range input {
 		out[kind] = make([]any, len(refs))
 		for i, ref := range refs {
-			if object, ok := ref.(map[string]any); ok { out[kind][i] = cloneMaterialObject(object) } else { out[kind][i] = ref }
+			if object, ok := ref.(map[string]any); ok {
+				out[kind][i] = cloneMaterialObject(object)
+			} else {
+				out[kind][i] = ref
+			}
 		}
 	}
 	return out
 }
 
 func cloneMaterialSources(input map[string][]string) map[string][]string {
-	if input == nil { return nil }
+	if input == nil {
+		return nil
+	}
 	out := make(map[string][]string, len(input))
-	for kind, sources := range input { out[kind] = append([]string(nil), sources...) }
+	for kind, sources := range input {
+		out[kind] = append([]string(nil), sources...)
+	}
 	return out
 }
 
