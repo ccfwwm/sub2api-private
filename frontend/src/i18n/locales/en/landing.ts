@@ -63,6 +63,7 @@ export default {
       response: 'Response',
       scienceTitle: 'From research question to results.',
       scienceDescription: 'Keep literature, analysis tools and execution records together. Check the evidence as your project progresses.',
+      scienceImageAlt: 'ZeroWallScience research workspace interface',
       scienceVisit: 'Visit the research workspace',
       footerDocs: 'Developer docs',
       openMenu: 'Open menu',

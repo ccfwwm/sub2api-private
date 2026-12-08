@@ -1,155 +1,193 @@
 <template>
-  <div class="landing" data-testid="default-home">
-    <a href="#landing-main" class="landing-skip">{{ t('home.landing.skip') }}</a>
-    <header class="landing-header">
-      <div class="landing-shell landing-header-inner">
-        <router-link to="/" class="landing-brand">
-          <img :src="siteLogo" alt="" width="34" height="34" />
+  <div ref="landing" class="landing" data-testid="default-home">
+    <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="landing-icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+      <symbol id="landing-icon-external" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+      <symbol id="landing-icon-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 3 3m-6 0 2 2"/></symbol>
+      <symbol id="landing-icon-terminal" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5m8 0h6"/></symbol>
+      <symbol id="landing-icon-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+      <symbol id="landing-icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="landing-icon-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+      <symbol id="landing-icon-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></symbol>
+      <symbol id="landing-icon-science-icon" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v8l-5 7a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-7V3M8 15h8"/></symbol>
+      <symbol id="landing-icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+      <symbol id="landing-icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="landing-icon-book" viewBox="0 0 24 24"><path d="M12 5v15m0-15c-2-2-5-2-9-1v14c4-1 7-1 9 2 2-3 5-3 9-2V4c-4-1-7-1-9 1Z"/></symbol>
+    </svg>
+    <a class="skip" href="#landing-main">{{ t('home.orbit.skip') }}</a>
+
+    <header ref="header" class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="#landing-top" @click="menuOpen = false">
+          <img class="brand-mark" :src="siteLogo" alt="" width="36" height="36">
           <span>{{ siteName }}</span>
-        </router-link>
-        <nav class="landing-nav" :aria-label="t('home.landing.navigation')">
-          <router-link v-if="showModelPlazaEntry" to="/model-plaza?embedded=1">{{ t('nav.modelPlaza') }}</router-link>
-          <a href="#gateway-flow">{{ t('home.flow.navigation') }}</a>
-          <router-link to="/media-capabilities">{{ t('home.landing.media') }}</router-link>
-          <router-link to="/creative-studio">{{ t('home.landing.studio') }}</router-link>
-          <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer">{{ t('home.landing.developerDocs') }}</a>
-          <router-link v-else to="/docs">{{ t('nav.imagevideoDocs') }}</router-link>
-          <a href="#science">ZeroWall Science</a>
+        </a>
+        <button type="button" class="icon-button menu-toggle" ref="menuToggle" :aria-expanded="menuOpen" aria-controls="landing-nav" :aria-label="t(menuOpen ? 'home.orbit.closeMenu' : 'home.orbit.openMenu')" @click="toggleMenu">
+          <svg aria-hidden="true"><use :href="menuOpen ? '#landing-icon-close' : '#landing-icon-menu'"/></svg>
+        </button>
+        <nav class="nav" id="landing-nav" ref="nav" :inert="menuNarrow && !menuOpen" :data-open="menuOpen ? '' : undefined" :aria-label="t('home.landing.navigation')" @click="closeOnLink">
+          <RouterLink :to="dashboardPath">{{ t('home.orbit.console') }}</RouterLink>
+          <RouterLink to="/creative-studio">{{ t('home.orbit.studio') }}</RouterLink>
+          <a :href="scienceUrl">{{ t('home.orbit.science') }}</a>
+          <component :is="docUrl ? 'a' : RouterLink" v-bind="docsLink" class="nav-docs">
+            <svg aria-hidden="true"><use href="#landing-icon-book"/></svg><span>{{ t('home.orbit.docs') }}</span>
+          </component>
         </nav>
-        <div class="landing-header-actions">
+        <div class="header-actions">
           <ThemeToggle />
           <LocaleSwitcher :show-flags="false" class="landing-locale" />
-          <router-link :to="isAuthenticated ? dashboardPath : '/login'" class="landing-button landing-button-outline landing-login">
-            {{ t(isAuthenticated ? 'home.dashboard' : 'home.login') }}
-            <Icon name="arrowRight" size="xs" aria-hidden="true" />
-          </router-link>
+          <RouterLink class="login" :to="isAuthenticated ? dashboardPath : '/login'">
+            {{ t(isAuthenticated ? 'home.dashboard' : 'home.login') }}<svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg>
+          </RouterLink>
         </div>
       </div>
     </header>
 
     <main id="landing-main" tabindex="-1">
-      <section class="landing-hero" aria-labelledby="gateway-title">
-        <OrbitArtwork class="landing-hero-art" />
-        <div class="landing-shell landing-hero-inner">
-          <p class="landing-label"><span class="landing-signal"></span>{{ t('home.landing.gatewayLabel') }}</p>
-          <h1 id="gateway-title">
-            {{ t('home.landing.heroFirst') }}
-            <span>{{ t('home.landing.heroSecond') }}</span>
-          </h1>
-          <p class="landing-hero-description">{{ t('home.landing.heroDescription') }}</p>
-          <div class="landing-actions">
-            <router-link to="/keys" class="landing-button landing-button-primary">
-              <Icon name="key" size="sm" aria-hidden="true" />
-              {{ t('home.landing.getKey') }}
-              <Icon name="arrowRight" size="sm" aria-hidden="true" />
-            </router-link>
-            <a href="#quickstart" class="landing-button landing-button-outline">
-              <Icon name="terminal" size="sm" aria-hidden="true" />
-              {{ t('home.landing.quickstart') }}
-            </a>
+      <div id="landing-top"></div>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-content shell">
+          <p class="eyebrow"><span class="eyebrow-mark"></span><span>{{ t('home.orbit.gatewayLabel') }}</span></p>
+          <h1 id="hero-title"><span>{{ t('home.orbit.heroFirst') }}</span><span class="accent">{{ t('home.orbit.heroSecond') }}</span></h1>
+          <p class="hero-lead">{{ t('home.orbit.heroDescription') }}</p>
+        </div>
+
+        <HomeOrbit :show-model-plaza-entry="showModelPlazaEntry" />
+        <div class="shell hero-bottom">
+          <div class="hero-actions">
+            <RouterLink class="button primary" to="/keys"><svg aria-hidden="true"><use href="#landing-icon-key"/></svg><span>{{ t('home.orbit.getKey') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg></RouterLink>
+            <a class="button secondary" href="#quickstart"><svg aria-hidden="true"><use href="#landing-icon-terminal"/></svg><span>{{ t('home.orbit.quickstart') }}</span></a>
           </div>
         </div>
       </section>
 
-      <GatewayFlow class="landing-shell" :site-name="siteName" :site-logo="siteLogo"
-        :show-model-plaza-entry="showModelPlazaEntry" />
-
-      <section id="capabilities" class="landing-shell landing-section" aria-labelledby="capabilities-title">
-        <p class="landing-label">{{ t('home.landing.capabilitiesLabel') }}</p>
-        <h2 id="capabilities-title">{{ t('home.landing.capabilitiesTitle') }}</h2>
-        <div class="landing-cards">
-          <router-link v-for="card in gatewayCards" :key="card.key" :to="card.to" class="landing-card">
-            <GatewayCapabilityArt :kind="card.key" :site-logo="siteLogo" />
-            <h3>{{ t(`home.landing.cards.${card.key}.title`) }} <Icon name="arrowRight" size="sm" aria-hidden="true" /></h3>
-            <p>{{ t(`home.landing.cards.${card.key}.description`) }}</p>
-          </router-link>
+      <section class="products" id="products" aria-labelledby="products-title">
+        <div class="shell">
+          <div class="section-heading">
+            <h2 id="products-title">{{ t('home.orbit.products') }}</h2>
+          </div>
+          <div class="product-showcase" data-motion-region>
+            <div class="product-choices"  :aria-label="t('home.orbit.chooseProduct')" role="group">
+              <button type="button" data-product="api" :aria-pressed="product === 'api'" @click="product = 'api'"><span class="product-icon model-icon"><svg aria-hidden="true"><use href="#landing-icon-layers"/></svg></span><span>{{ t('home.orbit.console') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg></button>
+              <button type="button" data-product="studio" :aria-pressed="product === 'studio'" @click="product = 'studio'"><span class="product-icon media-icon"><svg aria-hidden="true"><use href="#landing-icon-film"/></svg></span><span>{{ t('home.orbit.studio') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg></button>
+              <button type="button" data-product="research" :aria-pressed="product === 'research'" @click="product = 'research'"><span class="product-icon science-icon"><svg aria-hidden="true"><use href="#landing-icon-science-icon"/></svg></span><span>{{ t('home.orbit.science') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg></button>
+            </div>
+            <div class="product-display">
+              <article class="product-scene" data-scene="api" v-show="product === 'api'">
+                <div class="scene-copy">
+                  <h3>{{ t('home.orbit.consoleTitle') }}</h3>
+                  <p>{{ t('home.orbit.consoleDescription') }}</p>
+                  <RouterLink class="product-link" :to="dashboardPath"><span>{{ t('home.orbit.openConsole') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg></RouterLink>
+                </div>
+                <div class="scene-visual api-visual" aria-hidden="true">
+                  <div class="scene-orbit"></div>
+                  <span class="scene-node node-key"><svg aria-hidden="true"><use href="#landing-icon-key"/></svg><span>{{ t('home.orbit.apiKey') }}</span></span>
+                  <span class="scene-node node-model"><svg aria-hidden="true"><use href="#landing-icon-layers"/></svg><span>{{ t('home.orbit.modelAccess') }}</span></span>
+                  <span class="scene-node node-log"><svg aria-hidden="true"><use href="#landing-icon-terminal"/></svg><span>{{ t('home.orbit.usage') }}</span></span>
+                  <span class="scene-core"><svg aria-hidden="true"><use href="#landing-icon-terminal"/></svg></span>
+                </div>
+              </article>
+              <article class="product-scene" data-scene="studio" v-show="product === 'studio'">
+                <div class="scene-copy">
+                  <h3>{{ t('home.orbit.studioTitle') }}</h3>
+                  <p>{{ t('home.orbit.studioDescription') }}</p>
+                  <RouterLink class="product-link" to="/creative-studio"><span>{{ t('home.orbit.openStudio') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg></RouterLink>
+                </div>
+                <div class="scene-visual studio-visual" aria-hidden="true">
+                  <div class="studio-sheet studio-back"></div><div class="studio-sheet studio-middle"></div>
+                  <div class="studio-sheet studio-front"><svg aria-hidden="true"><use href="#landing-icon-film"/></svg></div>
+                </div>
+              </article>
+              <article class="product-scene" data-scene="research" v-show="product === 'research'">
+                <div class="scene-copy">
+                  <h3>{{ t('home.orbit.researchTitle') }}</h3>
+                  <p>{{ t('home.orbit.researchDescription') }}</p>
+                  <a class="product-link" href="#science"><span>{{ t('home.orbit.openResearch') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg></a>
+                </div>
+                <div class="scene-visual research-visual" aria-hidden="true">
+                  <div class="research-ring"></div><div class="research-ring"></div><div class="research-ring"></div>
+                  <span class="scene-core"><svg aria-hidden="true"><use href="#landing-icon-science-icon"/></svg></span>
+                </div>
+              </article>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section id="quickstart" class="landing-shell landing-quickstart" aria-labelledby="quickstart-title">
-        <LandingDataFlow variant="quickstart" />
-        <div class="landing-quickstart-copy">
-          <p class="landing-label">{{ t('home.landing.quickstart') }}</p>
-          <h2 id="quickstart-title">{{ t('home.landing.quickTitle') }}</h2>
-          <p>{{ t('home.landing.quickDescription') }}</p>
-          <router-link to="/keys" class="landing-link">
-            {{ t('home.landing.getKey') }} <Icon name="arrowRight" size="sm" aria-hidden="true" />
-          </router-link>
-        </div>
-        <div class="landing-code">
-          <div class="landing-code-header">
-            <span><Icon name="terminal" size="sm" aria-hidden="true" /> GET /v1/models</span>
-            <button type="button" class="landing-copy" @click="copyToClipboard(quickstartExample)">
-              <Icon :name="copied ? 'check' : 'clipboard'" size="sm" aria-hidden="true" />
-              {{ t(copied ? 'home.landing.copied' : 'home.landing.copy') }}
-            </button>
+      <section id="quickstart" class="shell quickstart" aria-labelledby="quick-title">
+        <div class="quick-content">
+          <p class="eyebrow"><span class="eyebrow-mark"></span><span>{{ t('home.orbit.quickstartLabel') }}</span></p>
+          <h2 id="quick-title">{{ t('home.orbit.quickTitle') }}</h2>
+          <p>{{ t('home.orbit.quickDescription') }}</p>
+          <component :is="docUrl ? 'a' : RouterLink" v-bind="docsLink" class="product-link">
+            <span>{{ t('home.orbit.readDocs') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg>
+          </component>
+          <div class="endpoint">
+            <span>{{ t('home.orbit.apiAddress') }}</span>
+            <code>{{ apiAddress }}</code>
+            <button type="button" class="icon-button copy-endpoint" @click="copyAddress(apiAddress)" :aria-label="t('home.orbit.copyAddress')" :title="t('home.orbit.copyAddress')"><svg aria-hidden="true"><use :href="addressCopied ? '#landing-icon-check' : '#landing-icon-copy'"/></svg></button>
           </div>
-          <pre aria-label="cURL"><code><span class="landing-code-accent">curl</span>{{ ' ' }}<span class="landing-code-url">'{{ quickstartEndpoint }}'</span>{{ quickstartAuthHeader }}</code></pre>
+        </div>
+        <div class="code-panel" data-motion-region>
+          <div class="code-header"><span><svg aria-hidden="true"><use href="#landing-icon-terminal"/></svg><code>GET /v1/models</code></span>
+            <button type="button" class="code-copy" @click="copyToClipboard(quickstartExample)"><svg aria-hidden="true"><use :href="copied ? '#landing-icon-check' : '#landing-icon-copy'"/></svg><span>{{ t(copied ? 'home.landing.copied' : 'home.landing.copy') }}</span></button>
+          </div>
+          <pre><code><span class="code-command">curl</span>{{ ' ' }}<span class="code-string">'{{ quickstartEndpoint }}'</span>{{ quickstartAuthHeader }}</code></pre>
+          <div class="terminal-progress" aria-hidden="true"></div>
+        </div>
+        <div id="flow" ref="flowSection" class="flow" data-motion-region :data-direction="flow">
+          <div>
+            <h3>{{ t('home.orbit.flowTitle') }}</h3>
+            <p>{{ t('home.orbit.flowDescription') }}</p>
+          </div>
+          <div class="flow-route" aria-live="polite">
+            <span>{{ t(flow === 'request' ? 'home.orbit.yourApp' : 'home.orbit.model') }}</span><i class="flow-connector" aria-hidden="true"><span></span></i>
+            <strong>{{ t('home.orbit.brandApi', { site: siteName }) }}</strong><i class="flow-connector" aria-hidden="true"><span></span></i>
+            <span>{{ t(flow === 'request' ? 'home.orbit.model' : 'home.orbit.yourApp') }}</span>
+          </div>
+          <div class="flow-controls" :aria-label="t('home.orbit.flowDirection')">
+            <button type="button" :aria-pressed="flow === 'request'" @click="sendFlow('request')">{{ t('home.orbit.request') }}</button>
+            <button type="button" :aria-pressed="flow === 'response'" @click="sendFlow('response')">{{ t('home.orbit.response') }}</button>
+          </div>
         </div>
       </section>
 
-      <section id="science" class="landing-shell landing-section landing-science" aria-labelledby="science-title">
-        <div class="landing-science-intro">
-          <LandingDataFlow variant="science" />
-          <div class="landing-science-copy">
-            <p class="landing-science-brand">
-              <img src="/zerowall-icon.png" alt="" width="36" height="36" loading="lazy" />
-              ZeroWall Science
-            </p>
-            <h2 id="science-title">{{ t('home.landing.scienceTitle') }}</h2>
-            <p class="landing-science-description">{{ t('home.landing.scienceDescription') }}</p>
-            <a :href="scienceUrl" target="_blank" rel="noopener noreferrer" class="landing-button landing-button-science">
-              {{ t('home.landing.scienceVisit') }} <Icon name="externalLink" size="sm" aria-hidden="true" />
-            </a>
+      <section id="science" class="shell science" aria-labelledby="science-title">
+        <div class="science-inner" data-motion-region>
+          <div class="science-copy">
+            <p class="eyebrow"><span class="eyebrow-mark"></span><span>{{ t('home.orbit.science') }}</span></p>
+            <h2 id="science-title" tabindex="-1">{{ t('home.orbit.scienceTitle') }}</h2>
+            <p>{{ t('home.orbit.scienceDescription') }}</p>
+            <a :href="scienceUrl" class="button secondary"><span>{{ t('home.orbit.scienceVisit') }}</span><svg aria-hidden="true"><use href="#landing-icon-external"/></svg></a>
           </div>
-          <figure class="landing-science-figure">
-            <img src="../assets/landing/science-workspace.webp" :alt="t('home.landing.scienceImageAlt')" width="1248" height="780" loading="lazy" decoding="async" />
-            <figcaption>{{ t('home.landing.scienceImageCaption') }}</figcaption>
-          </figure>
+          <div class="science-window">
+            <div class="science-window-bar" aria-hidden="true"><i></i><i></i><i></i><span>ZeroWallScience</span></div>
+            <img :src="scienceWorkspace" width="1248" height="780" loading="lazy" decoding="async" :alt="t('home.orbit.scienceImageAlt')">
+          </div>
         </div>
-        <ul class="landing-science-features">
-          <li v-for="feature in scienceFeatures" :key="feature.key">
-            <a :href="`${scienceUrl}#${feature.section}`" target="_blank" rel="noopener noreferrer">
-              <span class="landing-science-feature-mark">
-                <Icon :name="feature.icon" size="lg" aria-hidden="true" />
-                <svg viewBox="0 0 100 45" fill="none" aria-hidden="true">
-                  <path :d="feature.art" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
-                  <path class="landing-science-feature-pulse" :d="feature.art" pathLength="100" />
-                </svg>
-              </span>
-              <Icon class="landing-science-feature-arrow" name="externalLink" size="xs" aria-hidden="true" />
-              <h3>{{ t(`home.landing.scienceFeatures.${feature.key}.title`) }}</h3>
-              <p>{{ t(`home.landing.scienceFeatures.${feature.key}.description`) }}</p>
-            </a>
-          </li>
-        </ul>
       </section>
     </main>
 
-    <footer class="landing-footer">
-      <div class="landing-shell landing-footer-inner">
+    <footer class="footer">
+      <div class="shell footer-inner">
         <span>&copy; {{ currentYear }} {{ siteName }}</span>
         <nav :aria-label="t('home.landing.footerNavigation')">
-          <router-link to="/docs">{{ t('nav.imagevideoDocs') }}</router-link>
-          <a :href="scienceUrl" target="_blank" rel="noopener noreferrer">ZeroWall Science <Icon name="externalLink" size="xs" aria-hidden="true" /></a>
+          <component :is="docUrl ? 'a' : RouterLink" v-bind="docsLink">{{ t('home.orbit.footerDocs') }}</component>
         </nav>
       </div>
     </footer>
   </div>
 </template>
-
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
-import OrbitArtwork from '@/components/common/OrbitArtwork.vue'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
-import Icon from '@/components/icons/Icon.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { sanitizeUrl } from '@/utils/url'
-import GatewayCapabilityArt from './GatewayCapabilityArt.vue'
-import GatewayFlow from './GatewayFlow.vue'
-import LandingDataFlow from './LandingDataFlow.vue'
+import scienceWorkspace from '@/assets/landing/science-workspace.webp'
+import HomeOrbit from './HomeOrbit.vue'
 
 const props = defineProps<{
   siteName: string
@@ -164,31 +202,94 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const { copied, copyToClipboard } = useClipboard()
-
-
-const gatewayCards = computed(() => [
-  { key: 'models', to: props.showModelPlazaEntry ? '/model-plaza?embedded=1' : '/keys' },
-  { key: 'media', to: '/media-capabilities' },
-  { key: 'usage', to: '/usage' },
-] as const)
-
+const { copied: addressCopied, copyToClipboard: copyAddress } = useClipboard()
 const scienceUrl = 'https://zerowallscience.org/'
-const scienceFeatures = [
-  { key: 'agent', icon: 'sparkles', section: 'agent', art: 'M8 22h24m14 0h18m0 0v-12h16M64 22v12h16M8 18h8v8H8zm26-3h12v14H34zm46-9h9v8h-9zm0 24h9v8h-9z' },
-  { key: 'singleCell', icon: 'beaker', section: 'knockout', art: 'M22 14l18 16 15-19 20 9-13 15-22-5M55 11l7 24M22 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm18 16a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm35-10a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
-  { key: 'medical', icon: 'chart', section: 'medical', art: 'M9 24h18l8-10 8 17 8-23 9 26 6-10h20M19 34h65M19 14h66' },
-  { key: 'reproduction', icon: 'book', section: 'reproduce', art: 'M13 12h25v22H13zm49 0h25v22H62zM19 18h13m-13 5h11m-11 5h13m36-8 4 4 8-8M42 23h16m-5-4 5 4-5 4' },
-  { key: 'presentation', icon: 'document', section: 'presentation', art: 'M28 7h51v26H28zM22 13v26h52M34 13h39m-39 7h17m-17 5h13m12 1v-5m6 5v-8m6 8v-4' },
-] as const
+const landing = ref<HTMLElement | null>(null)
+const header = ref<HTMLElement | null>(null)
+const nav = ref<HTMLElement | null>(null)
+const menuToggle = ref<HTMLButtonElement | null>(null)
+const flowSection = ref<HTMLElement | null>(null)
+const menuOpen = ref(false)
+const menuNarrow = ref(false)
+const product = ref<'api' | 'studio' | 'research'>('api')
+const flow = ref<'request' | 'response'>('request')
+const menuBreakpoint = window.matchMedia('(max-width: 900px)')
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+let motionObserver: IntersectionObserver | undefined
 
-const quickstartEndpoint = computed(() => {
+const docsLink = computed(() => props.docUrl
+  ? { href: props.docUrl, target: '_blank', rel: 'noopener noreferrer' }
+  : { to: '/docs' })
+
+const apiAddress = computed(() => {
   const base = new URL(sanitizeUrl(props.apiBaseUrl) || window.location.origin)
-  const basePath = base.pathname.replace(/\/+$/, '')
-  const apiPath = basePath.endsWith('/v1') ? basePath : `${basePath}/v1`
-  return `${base.origin}${apiPath}/models`.replace(/'/g, '%27')
+  return base.origin + base.pathname.replace(/\/+$/, '')
 })
-const quickstartAuthHeader = ' -H "Authorization: Bearer $SUB2API_KEY"'
-const quickstartExample = computed(() => `curl '${quickstartEndpoint.value}'${quickstartAuthHeader}`)
+const quickstartEndpoint = computed(() => {
+  const address = apiAddress.value
+  return (address.endsWith('/v1') ? address + '/models' : address + '/v1/models').replace(/'/g, '%27')
+})
+const quickstartAuthHeader = ' \\\n  -H "Authorization: Bearer $SUB2API_KEY"'
+const quickstartExample = computed(() => "curl '" + quickstartEndpoint.value + "'" + quickstartAuthHeader)
+
+async function toggleMenu(event: MouseEvent) {
+  menuOpen.value = !menuOpen.value
+  if (menuOpen.value && event.detail === 0) {
+    await nextTick()
+    nav.value?.querySelector('a')?.focus()
+  }
+}
+
+function closeOnLink(event: MouseEvent) {
+  if (event.target instanceof Element && event.target.closest('a')) menuOpen.value = false
+}
+function closeOnOutside(event: PointerEvent) {
+  if (event.target instanceof Node && !header.value?.contains(event.target)) menuOpen.value = false
+}
+function closeOnEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !menuOpen.value) return
+  menuOpen.value = false
+  menuToggle.value?.focus()
+}
+function updateBreakpoint() {
+  menuNarrow.value = menuBreakpoint.matches
+  menuOpen.value = false
+}
+
+function sendFlow(direction: 'request' | 'response') {
+  flow.value = direction
+  if (motionPreference.matches) return
+  const packets = flowSection.value?.querySelectorAll<HTMLElement>('.flow-connector span')
+  packets?.forEach((packet, index) => {
+    if (typeof packet.animate !== 'function') return
+    for (const animation of packet.getAnimations()) animation.cancel()
+    packet.animate([{ translate: '0' }, { translate: 'var(--packet-travel)' }], {
+      duration: 620,
+      delay: index * 170,
+      easing: 'cubic-bezier(.22,1,.36,1)',
+      fill: 'both',
+    })
+  })
+}
+
+onMounted(() => {
+  updateBreakpoint()
+  menuBreakpoint.addEventListener?.('change', updateBreakpoint)
+  document.addEventListener('pointerdown', closeOnOutside)
+  document.addEventListener('keydown', closeOnEscape)
+  if ('IntersectionObserver' in window) {
+    motionObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.toggleAttribute('data-visible', entry.intersectionRatio >= .2)
+    }, { threshold: .2 })
+    landing.value?.querySelectorAll('[data-motion-region]').forEach(element => motionObserver?.observe(element))
+  }
+})
+onBeforeUnmount(() => {
+  menuBreakpoint.removeEventListener?.('change', updateBreakpoint)
+  document.removeEventListener('pointerdown', closeOnOutside)
+  document.removeEventListener('keydown', closeOnEscape)
+  motionObserver?.disconnect()
+})
 </script>
 
 <style scoped src="./home-landing.css"></style>

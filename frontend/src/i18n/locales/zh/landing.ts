@@ -63,6 +63,7 @@ export default {
       response: '响应',
       scienceTitle: '从研究问题到成果汇报',
       scienceDescription: '把文献、分析工具和执行记录放在同一个项目里，沿着证据推进研究。',
+      scienceImageAlt: '科研无界工作台界面',
       scienceVisit: '访问科研工作台',
       footerDocs: '开发文档',
       openMenu: '打开菜单',
