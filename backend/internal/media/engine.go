@@ -368,7 +368,17 @@ func (e *Engine) externalizeRequest(ctx context.Context, cap Capability, req *Re
 	if err := e.MaterialExternalizer.Validate(ctx); err != nil {
 		return fail(422, "material_storage_unavailable", err.Error())
 	}
+	if len(req.MaterialDispatch) > 0 {
+		return nil
+	}
 	for kind, refs := range req.MaterialRefs {
+		if len(refs) == 0 {
+			continue
+		}
+		if req.MaterialDispatch == nil {
+			req.MaterialDispatch = make(map[string][]MaterialDispatch)
+		}
+		dispatch := make([]MaterialDispatch, len(refs))
 		for index, ref := range refs {
 			raw, _, err := refString(ref)
 			if err != nil {
@@ -378,38 +388,25 @@ func (e *Engine) externalizeRequest(ctx context.Context, cap Capability, req *Re
 			if err != nil {
 				return fail(422, "material_externalization_failed", err.Error())
 			}
-			if req.MaterialSources == nil {
-				req.MaterialSources = map[string][]string{}
-			}
-			sources := req.MaterialSources[kind]
-			for len(sources) <= index {
-				sources = append(sources, "")
-			}
-			sources[index] = source
-			req.MaterialSources[kind] = sources
-			if req.MaterialDispatch == nil {
-				req.MaterialDispatch = map[string][]MaterialDispatch{}
-			}
-			dispatch := req.MaterialDispatch[kind]
-			for len(dispatch) <= index {
-				dispatch = append(dispatch, MaterialDispatch{})
-			}
 			dispatch[index] = MaterialDispatch{URL: url, Source: source}
-			req.MaterialDispatch[kind] = dispatch
-			if source == "public_url" {
-				continue
-			}
-			if object, ok := ref.(map[string]any); ok {
-				copy := cloneMaterialObject(object)
-				delete(copy, "b64_json")
-				copy["url"] = url
-				refs[index] = copy
-			} else {
-				refs[index] = url
-			}
 		}
-		req.MaterialRefs[kind] = refs
+		req.MaterialDispatch[kind] = dispatch
 	}
+	return nil
+}
+
+func (e *Engine) prepareDispatch(ctx context.Context, cap Capability, req *Request) error {
+	if cap.Template == nil {
+		return nil
+	}
+	if err := e.externalizeRequest(ctx, cap, req); err != nil {
+		return err
+	}
+	wire, err := BuildTemplateRequestWithExternalizer(ctx, e.Adapter.Client, cap, *req, e.MaterialExternalizer)
+	if err != nil {
+		return err
+	}
+	req.Wire = &wire
 	return nil
 }
 
@@ -443,15 +440,10 @@ func (e *Engine) Create(ctx context.Context, cap Capability, operation string, p
 	if err != nil {
 		return StoredTask{}, err
 	}
-	if err = e.externalizeRequest(ctx, cap, &req); err != nil {
-		return StoredTask{}, err
-	}
-	if cap.Template != nil {
-		wire, wireErr := BuildTemplateRequestWithExternalizer(ctx, e.Adapter.Client, cap, req, e.MaterialExternalizer)
-		if wireErr != nil {
-			return StoredTask{}, wireErr
+	if cap.Template != nil && cap.Template.MaterialStorage.Mode == "r2_private" {
+		if err = e.prepareDispatch(ctx, cap, &req); err != nil {
+			return StoredTask{}, err
 		}
-		req.Wire = &wire
 	}
 	snapshot, accountID, _, err := e.Snapshot(ctx, cap, req, identity)
 	if err != nil {

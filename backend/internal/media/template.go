@@ -1155,6 +1155,38 @@ func BuildTemplateRequest(ctx context.Context, client *http.Client, cap Capabili
 	return BuildTemplateRequestWithExternalizer(ctx, client, cap, req, nil)
 }
 
+func applyMaterialDispatch(req *Request) error {
+	parameters := cloneObject(req.Parameters)
+	refs := make(map[string][]any, len(req.MaterialRefs))
+	for kind, original := range req.MaterialRefs {
+		if len(original) == 0 {
+			continue
+		}
+		dispatch := req.MaterialDispatch[kind]
+		if len(dispatch) != len(original) {
+			return fail(422, "material_externalization_failed", "Incomplete R2 material references")
+		}
+		resolved := make([]any, len(original))
+		for index, ref := range original {
+			address := dispatch[index].URL
+			if !isRemoteMediaURL(address) {
+				return fail(422, "material_externalization_failed", "R2 material references must use HTTP or HTTPS")
+			}
+			if object, ok := ref.(map[string]any); ok {
+				copy := cloneMaterialObject(object)
+				delete(copy, "b64_json")
+				copy["url"] = address
+				resolved[index] = copy
+			} else {
+				resolved[index] = address
+			}
+		}
+		refs[kind], parameters[kind+"s"] = resolved, resolved
+	}
+	req.MaterialRefs, req.Parameters = refs, parameters
+	return nil
+}
+
 // BuildTemplateRequestWithExternalizer is the execution path used by the
 // gateway. The compatibility wrapper above keeps existing callers unchanged.
 func BuildTemplateRequestWithExternalizer(ctx context.Context, client *http.Client, cap Capability, req Request, externalizer MaterialExternalizer) (PreparedMediaRequest, error) {
@@ -1162,12 +1194,18 @@ func BuildTemplateRequestWithExternalizer(ctx context.Context, client *http.Clie
 	if t == nil {
 		return PreparedMediaRequest{}, fail(422, "template_required", "Select an explicit protocol template")
 	}
-	if t.MaterialStorage.Mode == "r2_private" {
+	forceMaterialURL := t.MaterialStorage.Mode == "r2_private"
+	if forceMaterialURL {
 		if externalizer == nil {
 			return PreparedMediaRequest{}, fail(503, "material_storage_unavailable", "R2 material storage is not configured")
 		}
 		if err := externalizer.Validate(ctx); err != nil {
 			return PreparedMediaRequest{}, fail(422, "material_storage_unavailable", err.Error())
+		}
+		if len(req.MaterialDispatch) > 0 {
+			if err := applyMaterialDispatch(&req); err != nil {
+				return PreparedMediaRequest{}, err
+			}
 		}
 	}
 	endpoint := t.Submit
@@ -1228,8 +1266,17 @@ func BuildTemplateRequestWithExternalizer(ctx context.Context, client *http.Clie
 			if m.Role != "" && len(props) == 0 && referenceLocator(ref) == "" {
 				continue
 			}
+			encoding := m.Encoding
+			if forceMaterialURL {
+				if endpoint.Encoding == "multipart" || m.Shape == "b64_json" || m.Shape == "data_mime" ||
+					m.Shape == "parts" || m.MapProperties["url"] == "b64_json" {
+					return PreparedMediaRequest{}, fail(422, "incompatible_material_storage", "R2 material storage requires a URL-compatible request mapping")
+				}
+				encoding = "preserve"
+				payloadTarget = "url"
+			}
 			attributes := cloneMaterialObject(props)
-			encoded, mime, e := encodeTemplateMaterial(ctx, client, raw, m.Encoding, referenceMIME(ref))
+			encoded, mime, e := encodeTemplateMaterial(ctx, client, raw, encoding, referenceMIME(ref))
 			if e != nil {
 				return PreparedMediaRequest{}, e
 			}

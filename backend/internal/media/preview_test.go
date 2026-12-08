@@ -20,6 +20,50 @@ type previewTransport func(*http.Request) (*http.Response, error)
 
 func (f previewTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+type testMaterialExternalizer struct {
+	calls int
+}
+
+func (s *testMaterialExternalizer) Validate(context.Context) error { return nil }
+
+func (s *testMaterialExternalizer) Externalize(_ context.Context, _ string, raw, _ string) (string, string, error) {
+	s.calls++
+	if isRemoteMediaURL(raw) {
+		return raw, "public_url", nil
+	}
+	return "https://storage.example.org/materials/frame.png", "r2_private", nil
+}
+
+func TestRoutedR2DispatchUsesFrozenURLsAcrossTemplates(t *testing.T) {
+	engine, primary, _ := effectivePreviewFixture(t)
+	storage := &testMaterialExternalizer{}
+	engine.MaterialExternalizer = storage
+	template := templateFixture(t, "video-reference-arrays")
+	template.MaterialStorage.Mode = "r2_private"
+	template.Materials[0].Encoding = "data_url"
+	primary.Template = &template
+	backup := primary
+	backup.ID, backup.UpstreamModel = "backup", "backup-model"
+	publicURL := "https://example.org/reference.png"
+	storedURL := "https://storage.example.org/materials/frame.png"
+	inline := "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngFixture(t))
+	input := map[string]any{"model": primary.Model, "seconds": 5, "images": []any{inline, publicURL}}
+	ctx := context.Background()
+	request, err := NormalizeUploads(primary, "video", input, nil)
+	require.NoError(t, err)
+	require.NoError(t, engine.prepareDispatch(ctx, primary, &request))
+	require.Equal(t, []any{inline, publicURL}, request.MaterialRefs["image"])
+	require.Equal(t, []any{storedURL, publicURL}, request.Wire.Body["reference_images"])
+	require.Equal(t, []MaterialDispatch{{URL: storedURL, Source: "r2_private"}, {URL: publicURL, Source: "public_url"}}, request.MaterialDispatch["image"])
+
+	alternate, err := engine.prepareSubmissionRoute(ctx, request, SubmissionRoute{AccountID: 9, Capability: primary}, SubmissionRoute{AccountID: 10, Capability: backup})
+	require.NoError(t, err)
+	require.Equal(t, "backup-model", alternate.Wire.Body["model"])
+	require.Equal(t, request.MaterialDispatch, alternate.MaterialDispatch)
+	require.Equal(t, request.Wire.Body["reference_images"], alternate.Wire.Body["reference_images"])
+	require.Equal(t, 2, storage.calls, "backup should reuse the already resolved URLs")
+}
+
 func effectivePreviewFixture(t *testing.T) (*Engine, Capability, Identity) {
 	t.Helper()
 	template := templateFixture(t, "video-arrays")

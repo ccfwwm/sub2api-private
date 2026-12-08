@@ -685,7 +685,7 @@ func (t StoredTask) canRetryAcceptedJob() bool {
 		acceptedErr == nil && accepted.IsZero() && capturedErr == nil && captured.IsZero()
 }
 
-func (s *Store) requeueOnRoute(ctx context.Context, task StoredTask, route SubmissionRoute, path string, quantities map[string][]string, result UpstreamResult) error {
+func (s *Store) requeueOnRoute(ctx context.Context, task StoredTask, route SubmissionRoute, path string, request Request, result UpstreamResult) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -731,11 +731,13 @@ func (s *Store) requeueOnRoute(ctx context.Context, task StoredTask, route Submi
 	next := current.Snapshot
 	next.Routing = task.Snapshot.Routing
 	next.Request.Parameters = map[string]any{"request_blob": path}
+	next.Request.MaterialDispatch = request.MaterialDispatch
 	route.assign(&next)
 	snapshot, err := json.Marshal(next)
 	if err != nil {
 		return err
 	}
+	quantities := request.Quantities
 	if quantities == nil {
 		quantities = map[string][]string{}
 	}
