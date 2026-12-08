@@ -24,7 +24,11 @@ revision=$1
 archive=$2
 [[ "$revision" =~ ^([0-9a-f]{40}|v(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+)$ ]]
 digest=$(sha256sum "$archive" | cut -d' ' -f1)
-"${SSH[@]}" "deploy $revision $digest" < "$archive" > "$ssh_dir/receipt.json"
+command="deploy $revision $digest"
+if [[ "${3:-}" == --immediate ]]; then
+  command+=" --immediate"
+fi
+"${SSH[@]}" "$command" < "$archive" > "$ssh_dir/receipt.json"
 job=$(python3 -c 'import json,re,sys; j=json.load(open(sys.argv[1])); assert re.fullmatch("[0-9a-f]{32}", j.get("id", "")); print(j["id"])' "$ssh_dir/receipt.json")
 echo "Submitted durable deployment job $job"
 for attempt in $(seq 1 660); do

@@ -10,6 +10,10 @@ on:
         description: 'Verify new production SSH, images and health without changing business code'
         default: false
         type: boolean
+      immediate:
+        description: 'Start graceful application shutdown as soon as deployment preparation succeeds'
+        default: false
+        type: boolean
 permissions:
   contents: read
 concurrency:
@@ -35,6 +39,7 @@ jobs:
         if: ${{ !inputs.verify_only }}
         env:
           VERSION: ${{ inputs.version }}
+          IMMEDIATE: ${{ inputs.immediate }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ccfwwm/sub2api-private
         run: |
@@ -71,4 +76,8 @@ jobs:
           mv "$RUNNER_TEMP/release/backend/migrations" "$RUNNER_TEMP/release/migrations"
           rm -rf "$RUNNER_TEMP/release/backend"
           tar -C "$RUNNER_TEMP/release" -czf "$RUNNER_TEMP/release.tar.gz" deployment.json release.json checksums.txt channel-verification.json migrations
-          bash deploy/new-production/client.sh "$VERSION" "$RUNNER_TEMP/release.tar.gz"
+          cutover=()
+          if [[ "$IMMEDIATE" == true ]]; then
+            cutover+=(--immediate)
+          fi
+          bash deploy/new-production/client.sh "$VERSION" "$RUNNER_TEMP/release.tar.gz" "${cutover[@]}"

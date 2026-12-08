@@ -149,7 +149,7 @@ def verify_allowlist(container, expected):
         raise ValueError('upstream allowlist receipt does not match the expected version')
 
 
-def deploy(version, source, prepare_only, phase):
+def deploy(version, source, prepare_only, phase, *, immediate=False):
     from controller import validate_manifest, manifest_images, PROTECTED
     manifest = read(source / 'deployment.json')
     validate_manifest(manifest, version)
@@ -258,7 +258,6 @@ def deploy(version, source, prepare_only, phase):
         atomic(source / 'migration-receipt.json', {'version': version, 'files': [f[0] for f in reviewed],
                                                  'before': before_migrations, 'after': c.migrations()})
     c.assert_migrations(manifest)
-    phase('waiting_for_idle')
     info = inspect(APP)
     env = dict(x.split('=', 1) for x in info['Config']['Env'] if '=' in x)
     if env.get('IMAGE_DEPLOY_DRAIN_FILE') != '/app/data/image-worker-drain':
@@ -266,14 +265,16 @@ def deploy(version, source, prepare_only, phase):
     marker = COMPOSE.parent / 'data/image-worker-drain'
     if marker.exists():
         raise ValueError('existing drain marker requires inspection')
-    deadline = time.monotonic() + 900
-    while time.monotonic() < deadline:
-        status = json.loads(run(['docker', 'exec', APP, 'wget', '-qO-', 'http://127.0.0.1:8080/internal/deployment/status']))
-        if not status.get('draining') and status.get('active') == 0:
-            break
-        time.sleep(2)
-    else:
-        raise ValueError('no idle window; production remains unchanged')
+    if not immediate:
+        phase('waiting_for_idle')
+        deadline = time.monotonic() + 900
+        while time.monotonic() < deadline:
+            status = json.loads(run(['docker', 'exec', APP, 'wget', '-qO-', 'http://127.0.0.1:8080/internal/deployment/status']))
+            if not status.get('draining') and status.get('active') == 0:
+                break
+            time.sleep(2)
+        else:
+            raise ValueError('no idle window; production remains unchanged')
     original = COMPOSE.read_bytes()
     target = read(COMPOSE)
     target['services']['app']['image'] = inspect(app_image)['Id']
@@ -286,13 +287,14 @@ def deploy(version, source, prepare_only, phase):
     try:
         marker.touch(mode=0o644)
         marker.chmod(0o644)
-        for _ in range(120):
-            status = json.loads(run(['docker', 'exec', APP, 'wget', '-qO-', 'http://127.0.0.1:8080/internal/deployment/status']))
-            if status.get('draining') is True and status.get('active') == 0:
-                break
-            time.sleep(1)
-        else:
-            raise ValueError('requests did not drain; application cutover cancelled')
+        if not immediate:
+            for _ in range(120):
+                status = json.loads(run(['docker', 'exec', APP, 'wget', '-qO-', 'http://127.0.0.1:8080/internal/deployment/status']))
+                if status.get('draining') is True and status.get('active') == 0:
+                    break
+                time.sleep(1)
+            else:
+                raise ValueError('requests did not drain; application cutover cancelled')
         atomic(COMPOSE, target)
         run(compose() + ['up', '-d', '--no-deps', '--pull', 'never', 'app', 'docs'])
         health('http://127.0.0.1:8081/health')

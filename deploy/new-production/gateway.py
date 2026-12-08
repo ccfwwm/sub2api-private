@@ -107,7 +107,8 @@ def worker(ident):
             phase('validating')
             source = STATE / (ident + '-source')
             extract(STATE / (ident + '.tar.gz'), source)
-            result = handler.deploy(job['revision'], source, job['prepare_only'], phase)
+            result = handler.deploy(job['revision'], source, job['prepare_only'], phase,
+                                    immediate=job.get('immediate', False))
             job.update(status='succeeded', result=result)
             phase('prepared' if job['prepare_only'] else 'online_verified')
     except Exception as error:
@@ -128,9 +129,10 @@ def dispatch(words, stream):
                 job.update(status='failed_needs_inspection', error='detached worker stopped; inspect host log')
                 atomic(STATE / (job['id'] + '.json'), job)
         return job
-    if (len(words) != 3 or words[0] not in ('deploy', 'prepare') or
+    immediate = len(words) == 4 and words[0] == 'deploy' and words[3] == '--immediate'
+    if ((len(words) != 3 and not immediate) or words[0] not in ('deploy', 'prepare') or
             not handler.valid_revision(words[1]) or not re.fullmatch('[0-9a-f]{64}', words[2])):
-        raise ValueError('allowed: verify; status JOB; deploy|prepare REVISION SHA256 < archive')
+        raise ValueError('allowed: verify; status JOB; deploy REVISION SHA256 [--immediate] < archive; prepare REVISION SHA256 < archive')
     ident = uuid.uuid4().hex
     archive = STATE / (ident + '.tar.gz')
     digest = hashlib.sha256()
@@ -145,7 +147,8 @@ def dispatch(words, stream):
                 out.write(block)
         if digest.hexdigest() != words[2]:
             raise ValueError('release archive checksum mismatch')
-        job = dict(id=ident, revision=words[1], prepare_only=words[0] == 'prepare', status='queued', phase='received', bytes=size)
+        job = dict(id=ident, revision=words[1], prepare_only=words[0] == 'prepare',
+                   immediate=immediate, status='queued', phase='received', bytes=size)
         atomic(STATE / (ident + '.json'), job)
         log = STATE / (ident + '.log')
         log.touch(mode=0o600)
