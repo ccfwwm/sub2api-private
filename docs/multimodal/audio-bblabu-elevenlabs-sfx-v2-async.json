@@ -1,0 +1,160 @@
+{
+  "id": "audio-bblabu-elevenlabs-sfx-v2-async",
+  "name": "音频 · BBlabu · ElevenLabs V2 异步音效",
+  "description": "ElevenLabs Sound Effects v2。接收 0.5 秒或 1 至 22 整秒，默认 5 秒。",
+  "version": "1",
+  "status": "enabled",
+  "schema_version": 1,
+  "media_types": [
+    "audio"
+  ],
+  "operations": [
+    "audio"
+  ],
+  "mode": "async",
+  "auth": {
+    "mode": "bearer"
+  },
+  "discovery": {
+    "method": "GET",
+    "path": "/v1/models"
+  },
+  "model_ids": [
+    "data[].id"
+  ],
+  "submit": {
+    "method": "POST",
+    "path": "/v1/music",
+    "encoding": "json"
+  },
+  "query": {
+    "method": "GET",
+    "path": "/v1/music/{task_id}"
+  },
+  "download_auth": {
+    "mode": "bearer"
+  },
+  "response": {
+    "task_id": [
+      "id"
+    ],
+    "status": [
+      "status"
+    ],
+    "errors": [
+      "error.message",
+      "error",
+      "message",
+      "fail_reason"
+    ],
+    "states": {
+      "queued": "in_progress",
+      "pending": "in_progress",
+      "running": "in_progress",
+      "in_progress": "in_progress",
+      "completed": "completed",
+      "failed": "failed",
+      "expired": "failed",
+      "cancelled": "failed"
+    },
+    "urls": [
+      "music_url[]"
+    ],
+    "mime": "audio/mpeg"
+  },
+  "poll_seconds": 10,
+  "rules": [
+    {
+      "phase": "semantic",
+      "op": "map",
+      "target": "n",
+      "values": {
+        "1": 1
+      }
+    },
+    {
+      "phase": "semantic",
+      "op": "map",
+      "target": "seconds",
+      "values": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8,
+        "9": 9,
+        "10": 10,
+        "11": 11,
+        "12": 12,
+        "13": 13,
+        "14": 14,
+        "15": 15,
+        "16": 16,
+        "17": 17,
+        "18": 18,
+        "19": 19,
+        "20": 20,
+        "21": 21,
+        "22": 22,
+        "0.5": 0.5
+      }
+    },
+    {
+      "phase": "semantic",
+      "op": "map",
+      "target": "duration",
+      "values": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8,
+        "9": 9,
+        "10": 10,
+        "11": 11,
+        "12": 12,
+        "13": 13,
+        "14": 14,
+        "15": 15,
+        "16": 16,
+        "17": 17,
+        "18": 18,
+        "19": 19,
+        "20": 20,
+        "21": 21,
+        "22": 22,
+        "0.5": 0.5
+      }
+    },
+    {
+      "phase": "wire",
+      "op": "rename",
+      "source": "seconds",
+      "target": "duration"
+    },
+    {
+      "phase": "wire",
+      "op": "rename",
+      "source": "response_format",
+      "target": "output_format"
+    },
+    {
+      "phase": "wire",
+      "op": "allow",
+      "fields": [
+        "prompt",
+        "duration",
+        "n",
+        "loop",
+        "output_format",
+        "prompt_influence"
+      ]
+    }
+  ]
+}

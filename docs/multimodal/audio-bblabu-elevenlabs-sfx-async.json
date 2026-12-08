@@ -1,0 +1,100 @@
+{
+  "id": "audio-bblabu-elevenlabs-sfx-async",
+  "name": "音频 · BBlabu · ElevenLabs 异步音效",
+  "description": "ElevenLabs Sound Effects v3。接收 0.5 秒或 1 至 30 整秒，默认 5 秒。",
+  "version": "1",
+  "status": "enabled",
+  "schema_version": 1,
+  "media_types": [
+    "audio"
+  ],
+  "operations": [
+    "audio"
+  ],
+  "mode": "async",
+  "auth": {
+    "mode": "bearer"
+  },
+  "discovery": {
+    "method": "GET",
+    "path": "/v1/models"
+  },
+  "model_ids": [
+    "data[].id"
+  ],
+  "submit": {
+    "method": "POST",
+    "path": "/v1/music",
+    "encoding": "json"
+  },
+  "query": {
+    "method": "GET",
+    "path": "/v1/music/{task_id}"
+  },
+  "download_auth": {
+    "mode": "bearer"
+  },
+  "response": {
+    "task_id": [
+      "id"
+    ],
+    "status": [
+      "status"
+    ],
+    "errors": [
+      "error.message",
+      "error",
+      "message",
+      "fail_reason"
+    ],
+    "states": {
+      "queued": "in_progress",
+      "pending": "in_progress",
+      "running": "in_progress",
+      "in_progress": "in_progress",
+      "completed": "completed",
+      "failed": "failed",
+      "expired": "failed",
+      "cancelled": "failed"
+    },
+    "urls": [
+      "music_url[]"
+    ],
+    "mime": "audio/mpeg"
+  },
+  "poll_seconds": 10,
+  "rules": [
+    {
+      "phase": "semantic",
+      "op": "map",
+      "target": "n",
+      "values": {
+        "1": 1
+      }
+    },
+    {
+      "phase": "wire",
+      "op": "rename",
+      "source": "seconds",
+      "target": "duration"
+    },
+    {
+      "phase": "wire",
+      "op": "rename",
+      "source": "response_format",
+      "target": "output_format"
+    },
+    {
+      "phase": "wire",
+      "op": "allow",
+      "fields": [
+        "prompt",
+        "duration",
+        "n",
+        "loop",
+        "output_format",
+        "prompt_influence"
+      ]
+    }
+  ]
+}

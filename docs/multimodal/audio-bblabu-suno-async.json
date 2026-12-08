@@ -1,0 +1,85 @@
+{
+  "id": "audio-bblabu-suno-async",
+  "name": "音频 · BBlabu · Suno 异步音乐",
+  "description": "Suno V6 简易模式。保留 music_url 数组中的每首成品，并逐首下载。",
+  "version": "1",
+  "status": "enabled",
+  "schema_version": 1,
+  "media_types": [
+    "audio"
+  ],
+  "operations": [
+    "audio"
+  ],
+  "mode": "async",
+  "auth": {
+    "mode": "bearer"
+  },
+  "discovery": {
+    "method": "GET",
+    "path": "/v1/models"
+  },
+  "model_ids": [
+    "data[].id"
+  ],
+  "submit": {
+    "method": "POST",
+    "path": "/v1/music",
+    "encoding": "json"
+  },
+  "query": {
+    "method": "GET",
+    "path": "/v1/music/{task_id}"
+  },
+  "download_auth": {
+    "mode": "bearer"
+  },
+  "response": {
+    "task_id": [
+      "id"
+    ],
+    "status": [
+      "status"
+    ],
+    "errors": [
+      "error.message",
+      "error",
+      "message",
+      "fail_reason"
+    ],
+    "states": {
+      "queued": "in_progress",
+      "pending": "in_progress",
+      "running": "in_progress",
+      "in_progress": "in_progress",
+      "completed": "completed",
+      "failed": "failed",
+      "expired": "failed",
+      "cancelled": "failed"
+    },
+    "urls": [
+      "music_url[]"
+    ],
+    "mime": "audio/mpeg"
+  },
+  "poll_seconds": 10,
+  "rules": [
+    {
+      "phase": "semantic",
+      "op": "map",
+      "target": "n",
+      "values": {
+        "1": 1
+      }
+    },
+    {
+      "phase": "wire",
+      "op": "allow",
+      "fields": [
+        "prompt",
+        "instrumental",
+        "n"
+      ]
+    }
+  ]
+}
