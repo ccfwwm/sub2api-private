@@ -14,8 +14,9 @@ SSH=(ssh -T -i "$ssh_dir/key" -p "$DEPLOY_PORT" -o BatchMode=yes -o IdentitiesOn
 if [[ "${1:-}" == verify ]]; then
   "${SSH[@]}" verify | tee "$ssh_dir/receipt.json"
   python3 - "$ssh_dir/receipt.json" <<'PY'
-import json,sys
-r=json.load(open(sys.argv[1])); assert r['status']=='succeeded' and r['host']=='206.82.2.46'
+import json,os,sys
+r=json.load(open(sys.argv[1]))
+assert r['status']=='succeeded' and r['host']==os.environ['DEPLOY_HOST']
 PY
   cat "$ssh_dir/receipt.json" >> "$GITHUB_STEP_SUMMARY"
   exit 0
