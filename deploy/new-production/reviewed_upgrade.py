@@ -27,6 +27,8 @@ LOGIN_FIREWALL_SEALED = {
 }
 
 OLLAMA_RELEASE = 'v1.3.67'
+GPTIMAGE_RELEASE = 'v1.3.68'
+GPTIMAGE_SQL = {'266_gptimageweb_compatibility.sql': '370e84f6bdf8c4bdabd188b3a41d5e79230203266a587959fa742ae4fbf0603c'}
 OLLAMA_SQL = {'265_ollama_cloud_channel_monitor_provider.sql': 'a93cec8b10e5ef88f350fdfa5acd5f92ef3f6457078c82654e8b83c645c01cdc'}
 
 
@@ -54,6 +56,8 @@ def validate(version, before, target, folder):
         inventory = RETENTION_SQL
     elif version == OLLAMA_RELEASE:
         inventory = OLLAMA_SQL
+    elif version == GPTIMAGE_RELEASE:
+        inventory = GPTIMAGE_SQL
     elif version and version == reviewed_login_firewall_release():
         inventory = LOGIN_FIREWALL_SEALED
     else:
@@ -80,7 +84,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):
@@ -100,4 +104,6 @@ def apply(files, execute, query, app_role):
                 ownership = '\n'.join(f'ALTER TABLE {table} OWNER TO "{app_role}";' for table in ('mcp_oauth_grants', 'mcp_oauth_codes', 'mcp_oauth_credentials'))
             if name == '264_login_protection.sql':
                 ownership = f'ALTER TABLE login_ip_bans OWNER TO "{app_role}";'
+            if name in GPTIMAGE_SQL:
+                ownership = '\n'.join(f'ALTER TABLE {table} OWNER TO "{app_role}";' for table in ('gptimage_groups', 'gptimage_keys', 'gptimage_accounts', 'gptimage_tasks'))
             execute('', "BEGIN; SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='60s';\n" + sql + '\n' + ownership + '\n' + record + '\nCOMMIT;')
