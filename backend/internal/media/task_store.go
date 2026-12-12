@@ -391,6 +391,16 @@ func (s *Store) createTask(ctx context.Context, snapshot Snapshot, accountID int
 			return StoredTask{}, e
 		}
 	}
+	if identity.LegacyImageFormat != "" {
+		var created time.Time
+		if e = tx.QueryRowContext(ctx, "SELECT created_at FROM media_tasks WHERE id=$1", id).Scan(&created); e != nil {
+			return StoredTask{}, e
+		}
+		publicID := PublicImageID(id, snapshot.Request.Operation, created)
+		if _, e = tx.ExecContext(ctx, `INSERT INTO gptimage_tasks(task_id,public_id,response_format) VALUES($1,$2,$3)`, id, publicID, identity.LegacyImageFormat); e != nil {
+			return StoredTask{}, e
+		}
+	}
 	_, e = tx.ExecContext(ctx, `INSERT INTO media_ledger_entries(operation_key,task_id,kind,amount) VALUES($1,$2,'reserve',$3)`, id+":reserve", id, snapshot.Maximum)
 	if e != nil {
 		return StoredTask{}, e

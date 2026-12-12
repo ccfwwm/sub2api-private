@@ -752,6 +752,7 @@ export interface CompositeRouteDecision {
 }
 
 export interface ApiKey {
+  digest_only?: boolean
   id: number
   user_id: number
   key: string

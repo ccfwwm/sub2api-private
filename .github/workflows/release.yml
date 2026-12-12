@@ -320,6 +320,8 @@ jobs:
           cp backend/migrations/262_channel_pricing_ultrafast_multiplier.sql ./262_channel_pricing_ultrafast_multiplier.sql
           cp backend/migrations/263_media_artifact_delivery.sql .
           cp backend/migrations/265_ollama_cloud_channel_monitor_provider.sql .
+          cp backend/migrations/266_gptimageweb_compatibility.sql .
+          sha256sum 266_gptimageweb_compatibility.sql >> checksums.txt
           sha256sum 265_ollama_cloud_channel_monitor_provider.sql >> checksums.txt
           sha256sum 263_media_artifact_delivery.sql >> checksums.txt
           sha256sum 257_add_usage_logs_api_key_cost_index_notx.sql 258_mcp_oauth.sql 259_openai_cache_write_ttl.sql 260_group_force_openai_ultrafast.sql 261_group_usage_rollup_nonblocking_build.sql 262_channel_pricing_ultrafast_multiplier.sql >> checksums.txt
@@ -362,10 +364,11 @@ jobs:
             262_channel_pricing_ultrafast_multiplier.sql
             263_media_artifact_delivery.sql
             265_ollama_cloud_channel_monitor_provider.sql
+            266_gptimageweb_compatibility.sql
             docs-image-inspect.json
   deploy:
     needs: [validate, image]
-    if: github.repository == 'ccfwwm/sub2api-private' && inputs.candidate != true && needs.validate.outputs.tag != 'v1.3.67'
+    if: github.repository == 'ccfwwm/sub2api-private' && inputs.candidate != true && needs.validate.outputs.tag != 'v1.3.67' && needs.validate.outputs.tag != 'v1.3.68'
     uses: ./.github/workflows/deploy-production.yml
     with:
       version: ${{ needs.validate.outputs.tag }}

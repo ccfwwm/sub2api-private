@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"net/http"
 	"strings"
 
@@ -18,6 +19,12 @@ func mediaProtocolGuard(c *gin.Context) {
 		path = strings.TrimPrefix(path, "/v1")
 	}
 	allowed := false
+	if key, ok := middleware.GetAPIKeyFromContext(c); ok && key.LegacyImageCompat {
+		switch path {
+		case "/images/generations/async", "/images/edits/async", "/image-tasks", "/image-tasks/:id", "/images/generations/:id", "/balance", "/key-balance":
+			allowed = true
+		}
+	}
 	switch c.Request.Method {
 	case http.MethodPost:
 		switch path {

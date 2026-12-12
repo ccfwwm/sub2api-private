@@ -27,13 +27,14 @@ import (
 )
 
 type MediaHandler struct {
-	db      *sql.DB
-	keys    *service.APIKeyService
-	groups  mediaGroupAuthorizer
-	Engine  *media.Engine
-	gateway *service.OpenAIGatewayService
-	openAI  *OpenAIGatewayHandler
-	cache   *service.BillingCacheService
+	legacyProxy http.Handler
+	db          *sql.DB
+	keys        *service.APIKeyService
+	groups      mediaGroupAuthorizer
+	Engine      *media.Engine
+	gateway     *service.OpenAIGatewayService
+	openAI      *OpenAIGatewayHandler
+	cache       *service.BillingCacheService
 }
 
 func NewMediaHandler(db *sql.DB, cfg *config.Config, accounts service.AccountRepository, keys *service.APIKeyService, cache *service.BillingCacheService, gateway *service.OpenAIGatewayService, openAI *OpenAIGatewayHandler, groups service.GroupRepository, channels *service.ChannelService, accountTests *service.AccountTestService, monitors *service.ChannelMonitorService, health media.RouteHealth, imageStorage *service.ImageStorageSettingService) (*MediaHandler, error) {
@@ -418,6 +419,30 @@ func (h *MediaHandler) TrySubmit(c *gin.Context, operation string) bool {
 		}
 		return false
 	}
+	var legacy *legacyImageOptions
+	idem := c.GetHeader("Idempotency-Key")
+	if key.LegacyImageCompat && (operation == "image" || operation == "image_edit") {
+		legacy, err = legacyImageParams(c, p, operation)
+		if err != nil {
+			mediaError(c, err)
+			return true
+		}
+		if strings.TrimSpace(legacy.clientID) != "" {
+			idem = strings.TrimSpace(legacy.clientID)
+		}
+		if idem != "" {
+			var alreadySubmitted bool
+			err = h.db.QueryRowContext(c.Request.Context(), `SELECT legacy_request_hashes ? encode(sha256(convert_to($1::text,'UTF8')),'hex') FROM gptimage_keys WHERE api_key_id=$2`, strings.TrimSpace(idem), key.ID).Scan(&alreadySubmitted)
+			if err != nil {
+				mediaError(c, err)
+				return true
+			}
+			if alreadySubmitted {
+				mediaError(c, &media.Error{Status: 409, Code: "legacy_request_already_submitted", Message: "Request already submitted before migration"})
+				return true
+			}
+		}
+	}
 	cap, err := h.Engine.SelectCapability(c.Request.Context(), fmt.Sprint(p["model"]), operation, p, files, media.Identity{GroupID: key.Group.ID})
 	if err != nil {
 		mediaError(c, err)
@@ -470,12 +495,19 @@ func (h *MediaHandler) TrySubmit(c *gin.Context, operation string) bool {
 		mediaError(c, &media.Error{Status: 413, Code: "body_too_large", Message: "Request exceeds configured model limit"})
 		return true
 	}
-	task, err := h.Engine.Create(c.Request.Context(), *cap, operation, p, files, identity, c.GetHeader("Idempotency-Key"))
+	if legacy != nil {
+		identity.LegacyImageFormat = legacy.format
+	}
+	task, err := h.Engine.Create(c.Request.Context(), *cap, operation, p, files, identity, idem)
 	if err != nil {
 		mediaError(c, err)
 		return true
 	}
 	setOpsSelectedAccount(c, task.AccountID, service.PlatformImageVideo)
+	if legacy != nil {
+		h.respondLegacyImage(c, task, *legacy)
+		return true
+	}
 	// Managed media operations always use the standard durable task protocol.
 	// HTTP 202 means this service has persisted and reserved the task; only a
 	// later status query can report whether the upstream accepted it.

@@ -37,37 +37,42 @@ type Material struct {
 	MaxDuration    *string  `json:"max_duration_seconds"`
 }
 type Capability struct {
-	TemplateRef      *TemplateRef        `json:"template_ref,omitempty"`
-	Template         *ProtocolTemplate   `json:"execution_template,omitempty"`
-	TemplateRules    []ParameterRule     `json:"template_rules,omitempty"`
-	BindingVersions  []TemplateRef       `json:"binding_versions,omitempty"`
-	ID               string              `json:"profile_id"`
-	Version          string              `json:"version"`
-	Model            string              `json:"model"`
-	UpstreamModel    string              `json:"upstream_model"`
-	Provider         string              `json:"provider"`
-	Adapter          string              `json:"adapter"`
-	RequestFormat    string              `json:"request_format,omitempty"`
-	MediaType        string              `json:"media_type"`
-	Enabled          bool                `json:"enabled"`
-	Status           string              `json:"status"`
-	ValidationStatus string              `json:"validation_status"`
-	Source           string              `json:"source"`
-	Scenarios        []string            `json:"scenarios"`
-	Operations       []string            `json:"operations"`
-	Formats          []string            `json:"formats"`
-	Duration         Duration            `json:"duration"`
-	Resolutions      []string            `json:"resolutions"`
-	Sizes            []string            `json:"sizes,omitempty"`
-	AspectRatios     []string            `json:"aspect_ratios"`
-	Qualities        []string            `json:"qualities"`
-	Backgrounds      []string            `json:"backgrounds,omitempty"`
-	OutputFormats    []string            `json:"output_formats,omitempty"`
-	ResolutionPolicy string              `json:"resolution_policy"`
-	Materials        map[string]Material `json:"materials"`
-	FieldMapping     map[string]string   `json:"field_mapping"`
-	Constraints      []map[string]any    `json:"constraints"`
-	Unverified       []string            `json:"unverified"`
+	// Opt-in for accounts with per-delivered-image pricing.
+	MaxImageOutputs  int                          `json:"max_image_outputs,omitempty"`
+	ImageTransforms  map[string]map[string]string `json:"image_transforms,omitempty"`
+	ImageQuality     map[string]string            `json:"image_quality,omitempty"`
+	ImageDisabled    []string                     `json:"image_disabled,omitempty"`
+	TemplateRef      *TemplateRef                 `json:"template_ref,omitempty"`
+	Template         *ProtocolTemplate            `json:"execution_template,omitempty"`
+	TemplateRules    []ParameterRule              `json:"template_rules,omitempty"`
+	BindingVersions  []TemplateRef                `json:"binding_versions,omitempty"`
+	ID               string                       `json:"profile_id"`
+	Version          string                       `json:"version"`
+	Model            string                       `json:"model"`
+	UpstreamModel    string                       `json:"upstream_model"`
+	Provider         string                       `json:"provider"`
+	Adapter          string                       `json:"adapter"`
+	RequestFormat    string                       `json:"request_format,omitempty"`
+	MediaType        string                       `json:"media_type"`
+	Enabled          bool                         `json:"enabled"`
+	Status           string                       `json:"status"`
+	ValidationStatus string                       `json:"validation_status"`
+	Source           string                       `json:"source"`
+	Scenarios        []string                     `json:"scenarios"`
+	Operations       []string                     `json:"operations"`
+	Formats          []string                     `json:"formats"`
+	Duration         Duration                     `json:"duration"`
+	Resolutions      []string                     `json:"resolutions"`
+	Sizes            []string                     `json:"sizes,omitempty"`
+	AspectRatios     []string                     `json:"aspect_ratios"`
+	Qualities        []string                     `json:"qualities"`
+	Backgrounds      []string                     `json:"backgrounds,omitempty"`
+	OutputFormats    []string                     `json:"output_formats,omitempty"`
+	ResolutionPolicy string                       `json:"resolution_policy"`
+	Materials        map[string]Material          `json:"materials"`
+	FieldMapping     map[string]string            `json:"field_mapping"`
+	Constraints      []map[string]any             `json:"constraints"`
+	Unverified       []string                     `json:"unverified"`
 	Delivery         struct {
 		PollSeconds int   `json:"poll_seconds"`
 		Head        *bool `json:"head"`
@@ -143,6 +148,7 @@ type PriceCard struct {
 	Notes            string `json:"notes"`
 }
 type Identity struct {
+	LegacyImageFormat                      string            `json:"legacy_image_format,omitempty"`
 	PlatformBaseline                       map[string]string `json:"platform_baseline,omitempty"`
 	UserID, KeyID, GroupID, SubscriptionID int64
 	Platform                               string
