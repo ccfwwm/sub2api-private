@@ -1,5 +1,5 @@
 {
-  "version": "v1.3.67",
+  "version": "v1.3.69",
   "status": "recorded",
   "acceptance_state": "Creative Studio authorization and account isolation were verified in staging. The live v1.3.44 model gateway separately returned DeepSeek SSE, generated and edited GPT Image results, and delivered a settled Seedance MP4. The audio task entered manual review and is excluded from launch.",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
@@ -9,7 +9,7 @@
   "credentials_recorded": false,
   "environment": "Isolated integration environment plus one ordinary account on the live model gateway.",
   "source_release": "v1.3.48",
-  "reuse_scope": "Historical evidence carried forward from v1.3.66. It records earlier live connections and media generation. No new production channel requests were performed to prepare v1.3.67. This release requires isolated migration and runtime acceptance.",
+  "reuse_scope": "Historical evidence carried forward from v1.3.67. The v1.3.68 build passed isolated integration and container tests. No new paid channel requests are claimed for this record. Live image acceptance is required before traffic moves to v1.3.69.",
   "prior_cases_source_release": "v1.3.19",
   "reused_for_release": true,
   "cases": [
