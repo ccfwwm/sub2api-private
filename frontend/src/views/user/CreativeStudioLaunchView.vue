@@ -29,7 +29,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAuthToken, getRefreshToken } from '@/api/auth'
-import { getCreativeStudioConfig, requestCreativeStudioHandoff } from '@/api/imageStudio'
+import { getCreativeStudioConfig, requestCreativeStudioHandoff } from '@/api/creativeStudio'
 import { useAuthStore } from '@/stores/auth'
 import AppLayout from '@/components/layout/AppLayout.vue'
 

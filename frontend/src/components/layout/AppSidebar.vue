@@ -192,7 +192,7 @@ import { consoleBrandLogo } from '@/utils/branding'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
-import { getCreativeStudioConfig, getImageStudioConfig } from '@/api/imageStudio'
+import { getCreativeStudioConfig } from '@/api/creativeStudio'
 
 interface NavItem {
   path: string
@@ -682,7 +682,6 @@ const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
 const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
-const imageStudioEnabled = ref(false)
 const creativeStudioEnabled = ref(false)
 const creativeStudioNavItem: NavItem = {
   path: '/creative-studio',
@@ -690,13 +689,6 @@ const creativeStudioNavItem: NavItem = {
   icon: BatchImageIcon,
   featureFlag: () => creativeStudioEnabled.value
 }
-const imageStudioNavItem = computed<NavItem>(() => ({
-  path: '/image-studio',
-  label: t('nav.imageStudio'),
-  icon: BatchImageIcon,
-  newTab: true,
-  featureFlag: () => imageStudioEnabled.value
-}))
 
 // buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"子菜单共享这组声明）。
 // withDashboard=true 时包含仪表盘（用户端），false 时不含（管理员的个人区已经有独立仪表盘入口）。
@@ -710,7 +702,6 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   }
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
-    imageStudioNavItem.value,
     creativeStudioNavItem,
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
     { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ChannelIcon, featureFlag: flagModelPlaza },
@@ -852,7 +843,6 @@ const adminNavItems = computed((): NavItem[] => {
   if (authStore.isSimpleMode) {
     const filtered = visible.filter(item => !item.hideInSimpleMode)
     filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon })
-    if (imageStudioEnabled.value) filtered.push(imageStudioNavItem.value)
     if (creativeStudioEnabled.value) filtered.push(creativeStudioNavItem)
     if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon })
     filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon })
@@ -958,11 +948,6 @@ watch(
 onMounted(() => {
   void refreshBatchImageAccess()
   void getCreativeStudioConfig().then((settings) => { creativeStudioEnabled.value = settings.enabled }).catch(() => { creativeStudioEnabled.value = false })
-  void getImageStudioConfig().then((settings) => {
-    imageStudioEnabled.value = settings.enabled
-  }).catch(() => {
-    imageStudioEnabled.value = false
-  })
   // Restore sidebar scroll position after route change re-mounts the component
   if (appStore.sidebarScrollTop > 0 && sidebarNavRef.value) {
     void nextTick(() => {
