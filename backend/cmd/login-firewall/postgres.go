@@ -14,7 +14,6 @@ import (
 // container access to the Docker socket or fall back to an old container IP.
 type postgresDialer struct {
 	container, network string
-	net.Dialer
 }
 
 func (d *postgresDialer) Dial(network, addr string) (net.Conn, error) {
@@ -28,7 +27,13 @@ func (d *postgresDialer) DialTimeout(network, addr string, timeout time.Duration
 }
 
 func (d *postgresDialer) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	var tcp net.Dialer
 	if d.container != "" {
+		// A removed bridge can leave an idle LISTEN socket open indefinitely.
+		// Detect that loss even when no more notifications reach this process.
+		tcp.KeepAliveConfig = net.KeepAliveConfig{
+			Enable: true, Idle: 10 * time.Second, Interval: 5 * time.Second, Count: 3,
+		}
 		lookup, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(lookup, "docker", "inspect", "--type", "container", "--format", "{{json .NetworkSettings.Networks}}", "--", d.container)
@@ -42,7 +47,7 @@ func (d *postgresDialer) DialContext(ctx context.Context, network, addr string) 
 			return nil, err
 		}
 	}
-	return d.Dialer.DialContext(ctx, network, addr)
+	return tcp.DialContext(ctx, network, addr)
 }
 
 func containerAddress(data []byte, network, addr string) (string, error) {

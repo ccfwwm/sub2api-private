@@ -55,6 +55,11 @@ func main() {
 	db := sql.OpenDB(connector)
 	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(2)
+	if dialer.container != "" {
+		// Retire idle connections before the next recovery pass so it can
+		// discover a replacement container even if the old socket is stale.
+		db.SetConnMaxIdleTime(20 * time.Second)
+	}
 	store := loginprotection.NewStore(db)
 	listener := pq.NewDialListener(dialer, dsn, time.Second, 20*time.Second, func(event pq.ListenerEventType, err error) {
 		if err != nil {
