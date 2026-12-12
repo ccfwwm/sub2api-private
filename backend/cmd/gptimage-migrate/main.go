@@ -42,6 +42,7 @@ type report struct {
 type sourceKey struct {
 	id, owner, provider, external, email, status, group, name, digest, value string
 	quota, used, display                                                     int64
+	requests                                                                 string
 }
 
 const sourceSQL = `WITH billed AS (
@@ -53,12 +54,17 @@ const sourceSQL = `WITH billed AS (
  JOIN platform_image_tasks t ON t.id=coalesce(d.reference_id,c.reference_id)
  WHERE c.reason IN ('image_task','image_task_refund','image_task_recovered') GROUP BY t.api_key_id
 )
+, requests AS (
+ SELECT api_key_id, jsonb_agg(distinct encode(sha256(convert_to(btrim(client_task_id),'UTF8')),'hex')) AS hashes
+ FROM platform_image_tasks WHERE nullif(btrim(client_task_id),'') IS NOT NULL AND api_key_id IS NOT NULL GROUP BY api_key_id
+)
 SELECT k.id,u.id,u.external_provider,u.external_user_id,u.email,u.status,
  CASE WHEN COALESCE(k.billing_group_id,'')='' THEN '' ELSE COALESCE(g.name,'?') END,
- k.name,k.key_hash,coalesce(k.key_value,''),k.quota_cents,k.used_cents,coalesce(b.cents,nullif(l.cents,0),k.used_cents)
+ k.name,k.key_hash,coalesce(k.key_value,''),k.quota_cents,k.used_cents,coalesce(b.cents,nullif(l.cents,0),k.used_cents),coalesce(r.hashes,'[]'::jsonb)::text
  FROM platform_api_keys k JOIN platform_users u ON u.id=k.user_id
  LEFT JOIN platform_billing_groups g ON g.id=k.billing_group_id
  LEFT JOIN billed b ON b.api_key_id=k.id LEFT JOIN ledger l ON l.api_key_id=k.id
+ LEFT JOIN requests r ON r.api_key_id=k.id
  WHERE k.enabled AND NOT EXISTS (SELECT 1 FROM platform_sub2api_key_mirrors m WHERE m.key_hash=k.key_hash)
  ORDER BY k.id`
 
@@ -138,7 +144,7 @@ func run(ctx context.Context, r *report, apply bool, percent int) error {
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var k sourceKey
-		if err = rows.Scan(&k.id, &k.owner, &k.provider, &k.external, &k.email, &k.status, &k.group, &k.name, &k.digest, &k.value, &k.quota, &k.used, &k.display); err != nil {
+		if err = rows.Scan(&k.id, &k.owner, &k.provider, &k.external, &k.email, &k.status, &k.group, &k.name, &k.digest, &k.value, &k.quota, &k.used, &k.display, &k.requests); err != nil {
 			return err
 		}
 		r.Seen++
@@ -238,6 +244,9 @@ func importKey(ctx context.Context, tx *sql.Tx, k sourceKey, group int64, percen
  ON CONFLICT(source_key_id) DO UPDATE SET source_quota_cents=excluded.source_quota_cents,source_used_cents=excluded.source_used_cents,display_used_cents=excluded.display_used_cents,activated_at=excluded.activated_at WHERE gptimage_keys.activated_at IS NULL`,
 		k.id, k.owner, k.group, id, uid, group, k.value == "", k.quota, k.used, k.display, activate)
 	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, "UPDATE gptimage_keys SET legacy_request_hashes=$1::jsonb WHERE api_key_id=$2", k.requests, id); err != nil {
 		return err
 	}
 	next := "inactive"

@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS gptimage_keys (
     source_quota_cents bigint NOT NULL,
     source_used_cents bigint NOT NULL,
     display_used_cents bigint,
+    legacy_request_hashes jsonb NOT NULL DEFAULT '[]'::jsonb,
     activated_at timestamptz,
     imported_at timestamptz NOT NULL DEFAULT now()
 );

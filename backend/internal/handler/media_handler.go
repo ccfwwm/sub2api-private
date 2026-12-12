@@ -427,8 +427,20 @@ func (h *MediaHandler) TrySubmit(c *gin.Context, operation string) bool {
 			mediaError(c, err)
 			return true
 		}
-		if idem == "" {
-			idem = legacy.clientID
+		if strings.TrimSpace(legacy.clientID) != "" {
+			idem = strings.TrimSpace(legacy.clientID)
+		}
+		if idem != "" {
+			var alreadySubmitted bool
+			err = h.db.QueryRowContext(c.Request.Context(), `SELECT legacy_request_hashes ? encode(sha256(convert_to($1::text,'UTF8')),'hex') FROM gptimage_keys WHERE api_key_id=$2`, strings.TrimSpace(idem), key.ID).Scan(&alreadySubmitted)
+			if err != nil {
+				mediaError(c, err)
+				return true
+			}
+			if alreadySubmitted {
+				mediaError(c, &media.Error{Status: 409, Code: "legacy_request_already_submitted", Message: "Request already submitted before migration"})
+				return true
+			}
 		}
 	}
 	cap, err := h.Engine.SelectCapability(c.Request.Context(), fmt.Sprint(p["model"]), operation, p, files, media.Identity{GroupID: key.Group.ID})

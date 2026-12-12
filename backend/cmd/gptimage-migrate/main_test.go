@@ -113,7 +113,8 @@ func TestGPTImageRehearsal(t *testing.T) {
  42 used_cents, CASE WHEN i BETWEEN 44 AND 51 THEN 'high' ELSE '' END billing_group_id,true enabled FROM generate_series(1,64) i;
  CREATE TABLE platform_sub2api_key_mirrors(key_hash text);
  CREATE TABLE platform_credit_ledger(id text,reference_id text,amount integer,reason text);
- CREATE TABLE platform_image_tasks(id text,api_key_id text,price_cents integer);
+ CREATE TABLE platform_image_tasks(id text,api_key_id text,price_cents integer,client_task_id text);
+ INSERT INTO platform_image_tasks VALUES('old','1',4,'old-request');
  CREATE TABLE platform_billing_transactions AS SELECT i::text api_key_id,'success'::text AS status,'debit'::text direction,56 amount_cents FROM generate_series(1,45) i WHERE i<=7 OR i>=44;
  CREATE TABLE platform_system_settings AS SELECT 'runtime_config'::text AS key,jsonb_build_object('image_upstreams',jsonb_agg(jsonb_build_object('name',n,'api_keys',array['example-'||n],'base_url','https://example.invalid/v1','key_concurrency',v))) AS value FROM (VALUES ('provider-a',200),('provider-b',200),('provider-c',100),('provider-d',100)) t(n,v);`)
 	exec(d, `INSERT INTO users(id,email,password_hash,status,balance,created_at,updated_at) SELECT i,'user'||i||'@example.invalid','unused',CASE WHEN i<=51 THEN 'active' ELSE 'disabled' END,10,now(),now() FROM generate_series(1,60) i;
@@ -169,6 +170,7 @@ func TestGPTImageRehearsal(t *testing.T) {
 	require.Equal(t, 0.75, inactive.QuotaUsed)
 	count("SELECT count(*) FROM api_keys WHERE group_id=66 AND status='active'", 11)
 	count("SELECT count(*) FROM gptimage_accounts", 4)
+	count("SELECT count(*) FROM gptimage_keys WHERE legacy_request_hashes ? encode(sha256(convert_to('old-request','UTF8')),'hex')", 1)
 	count("SELECT count(*) FROM gptimage_keys k JOIN gptimage_groups g USING(group_id) WHERE g.tier=40 AND k.source_used_cents<>k.display_used_cents AND k.activated_at IS NOT NULL", 2)
 	count("SELECT count(*) FROM gptimage_keys k JOIN gptimage_groups g USING(group_id) WHERE g.tier=4 AND k.source_used_cents<>k.display_used_cents AND k.activated_at IS NOT NULL", 7)
 	count("SELECT count(*) FROM api_keys WHERE quota_used=0.75 AND status='inactive'", 1)

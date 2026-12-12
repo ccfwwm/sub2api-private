@@ -28,7 +28,7 @@ LOGIN_FIREWALL_SEALED = {
 
 OLLAMA_RELEASE = 'v1.3.67'
 GPTIMAGE_RELEASE = 'v1.3.68'
-GPTIMAGE_SQL = {'266_gptimageweb_compatibility.sql': '370e84f6bdf8c4bdabd188b3a41d5e79230203266a587959fa742ae4fbf0603c'}
+GPTIMAGE_SQL = {'266_gptimageweb_compatibility.sql': 'd1b865635c19cb3534dd4a9f74a1b50c609abcc5ab9cd4253ad67a5a66fecae8'}
 OLLAMA_SQL = {'265_ollama_cloud_channel_monitor_provider.sql': 'a93cec8b10e5ef88f350fdfa5acd5f92ef3f6457078c82654e8b83c645c01cdc'}
 
 
