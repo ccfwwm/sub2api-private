@@ -5,6 +5,14 @@ on:
       version:
         required: true
         type: string
+      action:
+        type: string
+        default: deploy
+    secrets:
+      DEPLOY_SSH_KEY:
+        required: true
+      DEPLOY_KNOWN_HOSTS:
+        required: true
   workflow_dispatch:
     inputs:
       version:
@@ -41,6 +49,8 @@ jobs:
       - uses: actions/checkout@v6
       - name: Verify new production without release
         if: inputs.action == 'verify'
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
         run: bash deploy/new-production/client.sh verify
       - name: Roll back the selected deployment
         if: inputs.action == 'rollback'
