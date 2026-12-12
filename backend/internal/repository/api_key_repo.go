@@ -258,7 +258,7 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 		if err != nil {
 			return nil, err
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		mapped := rows.Next()
 		if mapped {
 			if err := rows.Scan(&active, &digestOnly); err != nil {

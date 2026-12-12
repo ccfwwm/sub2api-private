@@ -98,7 +98,7 @@ func (h *MediaHandler) legacyData(ctx context.Context, t media.StoredTask, forma
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	type ref struct{ key, url string }
 	var refs []ref
 	for rows.Next() {
@@ -125,7 +125,7 @@ func (h *MediaHandler) legacyData(ctx context.Context, t media.StoredTask, forma
 			return nil, err
 		}
 		data, err := io.ReadAll(io.LimitReader(f, (64<<20)+1))
-		f.Close()
+		_ = f.Close()
 		if err != nil {
 			return nil, err
 		}
@@ -223,10 +223,11 @@ func (h *MediaHandler) respondLegacyImage(c *gin.Context, t media.StoredTask, o 
 		item, err = h.legacyResult(ctx, t, o.format)
 	}
 	if o.stream {
-		if err != nil || imageStatus(t) == "error" {
+		data, ok := item["data"].([]gin.H)
+		if err != nil || imageStatus(t) == "error" || !ok {
 			imageEvent(c, "error", gin.H{"type": "error", "task_id": id, "message": "Image generation failed"})
 		} else {
-			for i, row := range item["data"].([]gin.H) {
+			for i, row := range data {
 				row["type"] = prefix + "completed"
 				row["task_id"] = id
 				row["output_index"] = i
@@ -270,7 +271,7 @@ func (h *MediaHandler) LegacyImageTasks(c *gin.Context) {
 			mediaError(c, err)
 			return
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		ids = nil
 		for rows.Next() {
 			var id string

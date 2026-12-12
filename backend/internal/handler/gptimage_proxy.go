@@ -21,23 +21,21 @@ func (h *MediaHandler) LegacyImageProxy() gin.HandlerFunc {
 	}
 	target, err := url.Parse(origin)
 	if err != nil || target.User != nil || target.Hostname() == "" || target.RawQuery != "" || target.Fragment != "" || target.Path != "" && target.Path != "/" ||
-		target.Scheme != "https" && !(target.Scheme == "http" && (target.Hostname() == "127.0.0.1" || target.Hostname() == "::1")) ||
-		target.Hostname() == "image.aicodeme.xyz" || target.Hostname() == "code.aicodeme.xyz" {
+		target.Scheme != "https" && (target.Scheme != "http" || target.Hostname() != "127.0.0.1" && target.Hostname() != "::1") ||
+		strings.EqualFold(strings.TrimSuffix(target.Hostname(), "."), "image.aicodeme.xyz") ||
+		strings.EqualFold(strings.TrimSuffix(target.Hostname(), "."), "code.aicodeme.xyz") {
 		return func(c *gin.Context) {
 			if imageProxyPath(c.FullPath()) {
 				c.AbortWithStatus(http.StatusServiceUnavailable)
 			}
 		}
 	}
-	proxy := httputil.NewSingleHostReverseProxy(target)
-	director := proxy.Director
-	proxy.Director = func(r *http.Request) {
-		director(r)
-		r.Host = target.Host
-		r.Header.Del("Cookie")
-		r.Header.Del("X-Api-Key")
-		r.Header.Del("X-Goog-Api-Key")
-		r.Header.Del("X-Forwarded-For")
+	proxy := &httputil.ReverseProxy{}
+	proxy.Rewrite = func(r *httputil.ProxyRequest) {
+		r.SetURL(target)
+		r.Out.Header.Del("Cookie")
+		r.Out.Header.Del("X-Api-Key")
+		r.Out.Header.Del("X-Goog-Api-Key")
 	}
 	proxy.FlushInterval = -1
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, _ error) { w.WriteHeader(http.StatusBadGateway) }

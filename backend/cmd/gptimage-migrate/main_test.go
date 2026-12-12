@@ -93,7 +93,7 @@ func TestGPTImageRehearsal(t *testing.T) {
 	db := func(name string) *sql.DB {
 		c, err := sql.Open("postgres", base+name+"?sslmode=disable")
 		require.NoError(t, err)
-		t.Cleanup(func() { c.Close() })
+		t.Cleanup(func() { _ = c.Close() })
 		return c
 	}
 	exec := func(c *sql.DB, q string) { _, err := c.ExecContext(ctx, q); require.NoError(t, err) }
@@ -146,7 +146,7 @@ func TestGPTImageRehearsal(t *testing.T) {
 	require.Equal(t, 51-first.Activated, exercise(true, 100).Activated)
 	client, err := ent.Open("postgres", base+"giw_target?sslmode=disable")
 	require.NoError(t, err)
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	repo := repository.NewAPIKeyRepository(client, d)
 	for _, value := range []string{"synthetic1", "synthetic51", "original-1"} {
 		key, err := repo.GetByKeyForAuth(ctx, value)

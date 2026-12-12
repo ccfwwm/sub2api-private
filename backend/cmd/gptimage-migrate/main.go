@@ -106,22 +106,22 @@ func run(ctx context.Context, r *report, apply bool, percent int) error {
 	if err != nil {
 		return err
 	}
-	defer src.Close()
+	defer func() { _ = src.Close() }()
 	dst, err := sql.Open("postgres", dstDSN)
 	if err != nil {
 		return err
 	}
-	defer dst.Close()
+	defer func() { _ = dst.Close() }()
 	s, err := src.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
 	if err != nil {
 		return err
 	}
-	defer s.Rollback()
+	defer func() { _ = s.Rollback() }()
 	tx, err := dst.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable})
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(714720266)"); err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func run(ctx context.Context, r *report, apply bool, percent int) error {
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var k sourceKey
 		if err = rows.Scan(&k.id, &k.owner, &k.provider, &k.external, &k.email, &k.status, &k.group, &k.name, &k.digest, &k.value, &k.quota, &k.used, &k.display); err != nil {
