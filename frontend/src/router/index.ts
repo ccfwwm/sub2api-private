@@ -430,16 +430,6 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: false, title: '词元创意坊' }
   },
   {
-    path: '/image-studio',
-    name: 'ImageStudio',
-    component: () => import('@/views/user/ImageStudioLaunchView.vue'),
-    meta: {
-      requiresAuth: false,
-      title: 'Image Studio',
-      titleKey: 'nav.imageStudio',
-    }
-  },
-  {
     path: '/custom/:id',
     name: 'CustomPage',
     component: () => import('@/views/user/CustomPageView.vue'),
