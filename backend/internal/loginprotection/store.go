@@ -145,7 +145,7 @@ type Ban struct {
 	Reason         string    `json:"reason"`
 	BannedAt       time.Time `json:"banned_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
-	Revision       int64     `json:"-"`
+	Revision       int64     `json:"revision"`
 	FirewallStatus string    `json:"firewall_status"`
 	NginxStatus    string    `json:"nginx_status"`
 }
@@ -179,13 +179,13 @@ func (s *Store) Blocked(ctx context.Context, ip netip.Addr) (bool, error) {
 	return active, err
 }
 
-func (s *Store) Unban(ctx context.Context, ip netip.Addr) (bool, error) {
-	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET active = false, "+enqueue+" WHERE ip = $1::inet AND active", ip.String())
+func (s *Store) Unban(ctx context.Context, ip netip.Addr, revision int64) (bool, error) {
+	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET active = false, "+enqueue+" WHERE ip = $1::inet AND active AND ($2::bigint = 0 OR revision = $2)", ip.String(), revision)
 	return changed(result, err)
 }
 
-func (s *Store) Resync(ctx context.Context, ip netip.Addr) (bool, error) {
-	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET "+enqueue+" WHERE ip = $1::inet", ip.String())
+func (s *Store) Resync(ctx context.Context, ip netip.Addr, revision int64) (bool, error) {
+	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET "+enqueue+" WHERE ip = $1::inet AND ($2::bigint = 0 OR revision = $2)", ip.String(), revision)
 	return changed(result, err)
 }
 

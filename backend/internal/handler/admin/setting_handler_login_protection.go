@@ -3,6 +3,7 @@ package admin
 import (
 	"errors"
 	"net/netip"
+	"strconv"
 
 	"github.com/Wei-Shaw/sub2api/internal/loginprotection"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -96,14 +97,24 @@ func (h *SettingHandler) updateLoginIP(c *gin.Context, sync bool) {
 		return
 	}
 	addr = addr.Unmap()
+	// Older consoles omit the revision. New consoles bind the action to the
+	// row the administrator saw, even across a step-up prompt.
+	var revision int64
+	if raw, ok := c.GetQuery("revision"); ok {
+		revision, err = strconv.ParseInt(raw, 10, 64)
+		if err != nil || revision <= 0 {
+			response.BadRequest(c, "Invalid ban revision")
+			return
+		}
+	}
 	var changed bool
 	if sync {
-		changed, err = h.loginProtection.Resync(c.Request.Context(), addr)
+		changed, err = h.loginProtection.Resync(c.Request.Context(), addr, revision)
 	} else {
-		changed, err = h.loginProtection.Unban(c.Request.Context(), addr)
+		changed, err = h.loginProtection.Unban(c.Request.Context(), addr, revision)
 	}
 	if !response.ErrorFrom(c, err) {
-		middleware.SetAuditExtra(c, map[string]any{"target_ip": addr.String()})
+		middleware.SetAuditExtra(c, map[string]any{"target_ip": addr.String(), "revision": revision, "queued": changed})
 		response.Accepted(c, gin.H{"queued": changed})
 	}
 }

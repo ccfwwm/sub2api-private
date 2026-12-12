@@ -12,7 +12,7 @@ vi.mock('@/components/auth/TotpStepUpDialog.vue', () => ({ default: { template: 
 
 const ip = '192.0.2.5'
 const list = (active: boolean, firewall: string, nginx: string) => ({
-  items: [{ ip, active, reason: 'reserved_email_prefix', banned_at: '2026-01-02', updated_at: '2026-01-03', firewall_status: firewall, nginx_status: nginx }],
+  items: [{ ip, active, revision: active ? 1 : 2, reason: 'reserved_email_prefix', banned_at: '2026-01-02', updated_at: '2026-01-03', firewall_status: firewall, nginx_status: nginx }],
   total: 1,
   summary: { outstanding: Number(firewall !== 'applied' || nginx !== 'applied'), failed: Number(nginx === 'failed'), delayed: 0 }
 })
@@ -46,7 +46,7 @@ describe('login ban synchronization', () => {
     expect(api.unban).not.toHaveBeenCalled()
     await wrapper.get('#confirm').trigger('click')
     await flushPromises()
-    expect(api.unban).toHaveBeenCalledWith(ip)
+    expect(api.unban).toHaveBeenCalledWith(ip, 1)
     expect(wrapper.text()).toContain('待解封')
     expect(wrapper.text()).not.toContain('所有记录已同步')
     await vi.advanceTimersByTimeAsync(2000)
@@ -55,7 +55,7 @@ describe('login ban synchronization', () => {
     expect(wrapper.get('tbody button').text()).toBe('同步解封')
     await wrapper.get('tbody button').trigger('click')
     await flushPromises()
-    expect(api.syncIP).toHaveBeenCalledWith(ip)
+    expect(api.syncIP).toHaveBeenCalledWith(ip, 2)
     wrapper.unmount()
   })
 

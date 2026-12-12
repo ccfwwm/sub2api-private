@@ -26,7 +26,7 @@ export default {
         sync: '同步封禁',
         syncRemoval: '同步解封',
         unban: '解封',
-        unbanConfirm: '解除 {ip} 的登录封禁，并从防火墙和 Nginx 移除此条规则？',
+        unbanConfirm: '解除 {ip} 的登录封禁，并从防火墙和 Nginx 移除此条规则？解封后若再次触发自动封禁条件，该地址会被重新封禁。',
         applied: '已封禁',
         removed: '已解封',
         failed: '封禁失败',

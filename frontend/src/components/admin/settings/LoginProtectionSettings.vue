@@ -97,8 +97,8 @@
               </td>
               <td class="p-2">
                 <div class="flex gap-2 whitespace-nowrap">
-                  <button type="button" class="btn btn-secondary btn-sm" :disabled="busy || !!banError" @click="sync(ban.ip)">{{ ban.active ? t('admin.settings.loginProtection.sync') : t('admin.settings.loginProtection.syncRemoval') }}</button>
-                  <button v-if="ban.active" type="button" class="btn btn-secondary btn-sm" :disabled="busy || !!banError" @click="unbanIP = ban.ip">{{ t('admin.settings.loginProtection.unban') }}</button>
+                  <button type="button" class="btn btn-secondary btn-sm" :disabled="busy || !!banError" @click="sync(ban)">{{ ban.active ? t('admin.settings.loginProtection.sync') : t('admin.settings.loginProtection.syncRemoval') }}</button>
+                  <button v-if="ban.active" type="button" class="btn btn-secondary btn-sm" :disabled="busy || !!banError" @click="unbanTarget = ban">{{ t('admin.settings.loginProtection.unban') }}</button>
                 </div>
               </td>
             </tr>
@@ -108,10 +108,10 @@
       <Pagination v-if="total > 0" :page="page" :page-size="pageSize" :total="total" @update:page="changePage" @update:page-size="changePageSize" />
     </div>
     <ConfirmDialog
-      :show="!!unbanIP"
+      :show="!!unbanTarget"
       :title="t('admin.settings.loginProtection.unban')"
-      :message="t('admin.settings.loginProtection.unbanConfirm', { ip: unbanIP })"
-      @cancel="unbanIP = ''"
+      :message="t('admin.settings.loginProtection.unbanConfirm', { ip: unbanTarget?.ip ?? '' })"
+      @cancel="unbanTarget = null"
       @confirm="unban"
     />
     <TotpStepUpDialog :controller="stepUp" />
@@ -141,7 +141,7 @@ const bansLoaded = ref(false)
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
-const unbanIP = ref('')
+const unbanTarget = ref<LoginIPBan | null>(null)
 const error = ref('')
 const notice = ref('')
 const banError = ref('')
@@ -289,15 +289,15 @@ async function save() {
   }
 }
 
-function sync(ip: string) {
-  return submitBan(() => api.syncIP(ip))
+function sync(ban: LoginIPBan) {
+  return submitBan(() => api.syncIP(ban.ip, ban.revision))
 }
 
 function unban() {
-  const ip = unbanIP.value
-  unbanIP.value = ''
-  if (!ip) return
-  return submitBan(() => api.unban(ip))
+  const target = unbanTarget.value
+  unbanTarget.value = null
+  if (!target) return
+  return submitBan(() => api.unban(target.ip, target.revision))
 }
 
 function retry() {

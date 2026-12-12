@@ -26,7 +26,7 @@ export default {
         sync: 'Sync ban',
         syncRemoval: 'Sync removal',
         unban: 'Unban',
-        unbanConfirm: 'Lift the login ban for {ip} and remove this rule from the firewall and Nginx?',
+        unbanConfirm: 'Remove the login ban for {ip} from the firewall and Nginx? A new matching login attempt can trigger another ban.',
         applied: 'Blocked',
         removed: 'Unblocked',
         failed: 'Ban failed',
