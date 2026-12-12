@@ -69,9 +69,12 @@ func (h *SettingHandler) ListLoginIPBans(c *gin.Context) {
 		return
 	}
 	page, size := response.ParsePagination(c)
-	items, total, err := h.loginProtection.List(c.Request.Context(), page, size)
+	items, summary, err := h.loginProtection.List(c.Request.Context(), page, size)
 	if !response.ErrorFrom(c, err) {
-		response.Paginated(c, items, int64(total), page, size)
+		response.Success(c, gin.H{
+			"items": items, "total": summary.Total, "page": page, "page_size": size,
+			"pages": max(1, (summary.Total+size-1)/size), "summary": summary,
+		})
 	}
 }
 
