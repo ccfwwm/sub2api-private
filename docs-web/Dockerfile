@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:22-alpine AS runtime
 
 WORKDIR /app
 COPY docs-web/server.mjs /app/server.mjs
@@ -12,3 +12,9 @@ COPY frontend/public/examples/imagevideo.py frontend/public/examples/imagevideo.
 EXPOSE 8080
 
 CMD ["node", "/app/server.mjs"]
+
+FROM runtime AS production
+RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules/npm /opt/yarn*
+USER 1000:1000
+
+FROM runtime AS standard

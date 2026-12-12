@@ -21,15 +21,18 @@ PY
   cat "$ssh_dir/receipt.json" >> "$GITHUB_STEP_SUMMARY"
   exit 0
 fi
-revision=$1
-archive=$2
-[[ "$revision" =~ ^([0-9a-f]{40}|v(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+)$ ]]
-digest=$(sha256sum "$archive" | cut -d' ' -f1)
-command="deploy $revision $digest"
-if [[ "${3:-}" == --immediate ]]; then
-  command+=" --immediate"
+action=$1
+if [[ "$action" == rollback ]]; then
+  [[ "$2" =~ ^[0-9a-f]{32}$ ]]
+  "${SSH[@]}" "rollback $2" > "$ssh_dir/receipt.json"
+else
+  [[ "$action" =~ ^(deploy|deploy-reviewed|prepare)$ ]]
+  revision=$2
+  archive=$3
+  [[ "$revision" =~ ^v(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+$ ]]
+  digest=$(sha256sum "$archive" | cut -d' ' -f1)
+  "${SSH[@]}" "$action $revision $digest" < "$archive" > "$ssh_dir/receipt.json"
 fi
-"${SSH[@]}" "$command" < "$archive" > "$ssh_dir/receipt.json"
 job=$(python3 -c 'import json,re,sys; j=json.load(open(sys.argv[1])); assert re.fullmatch("[0-9a-f]{32}", j.get("id", "")); print(j["id"])' "$ssh_dir/receipt.json")
 echo "Submitted durable deployment job $job"
 for attempt in $(seq 1 660); do

@@ -14,8 +14,10 @@ valid; `sub2api-private` is now a legacy name, not a visibility requirement.
   `finalize-private-release.yml` with the original tag, exact application and docs
   digests, and source build run. It verifies provenance and reruns image checks
   and deployment rehearsals before publishing; it does not move the source tag.
-- Production switching remains a separate operation. Use the host manager after
-  release verification, backup and restore rehearsal. `--immediate` is available
-  for an explicitly requested immediate cutover.
+- After a stable publication, the release workflow calls **Production Deployment**.
+  An unchanged migration inventory permits the application-only path. The
+  documentation image is reused when its inputs match.
+- v1.3.67 uses **Production Deployment** with `action=deploy-reviewed`. See the
+  [production operations guide](../deploy/new-production/OPERATIONS.md).
 - Production credentials, database dumps, backups and operational logs are never
   release assets. Existing deployment paths keep their names for compatibility.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Verify Sub2API PostgreSQL recovery weekly
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00 Asia/Shanghai
+Persistent=true
+Unit=sub2api-postgres-backup@verify.service
+
+[Install]
+WantedBy=timers.target

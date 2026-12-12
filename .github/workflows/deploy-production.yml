@@ -1,19 +1,24 @@
-name: Manual Production Deployment
+name: Production Deployment
 on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       version:
         description: 'Approved formal release vMAJOR.MINOR.PATCH'
         required: false
         type: string
-      verify_only:
-        description: 'Verify new production SSH, images and health without changing business code'
-        default: false
-        type: boolean
-      immediate:
-        description: 'Start graceful application shutdown as soon as deployment preparation succeeds'
-        default: false
-        type: boolean
+      action:
+        description: 'Production operation'
+        type: choice
+        default: verify
+        options: [verify, deploy, prepare, deploy-reviewed, rollback]
+      rollback_job:
+        description: 'Successful deployment job ID for rollback'
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -21,6 +26,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    if: github.repository == 'ccfwwm/sub2api-private' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 180
@@ -30,16 +36,21 @@ jobs:
       DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
       DEPLOY_USER: ${{ vars.DEPLOY_USER }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+      ACTION: ${{ inputs.action || 'deploy' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - name: Verify new production without release
-        if: inputs.verify_only
+        if: inputs.action == 'verify'
         run: bash deploy/new-production/client.sh verify
+      - name: Roll back the selected deployment
+        if: inputs.action == 'rollback'
+        env:
+          ROLLBACK_JOB: ${{ inputs.rollback_job }}
+        run: bash deploy/new-production/client.sh rollback "$ROLLBACK_JOB"
       - name: Validate formal release and package immutable migration inventory
-        if: ${{ !inputs.verify_only }}
+        if: inputs.action != 'verify' && inputs.action != 'rollback'
         env:
           VERSION: ${{ inputs.version }}
-          IMMEDIATE: ${{ inputs.immediate }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ccfwwm/sub2api-private
         run: |
@@ -76,8 +87,4 @@ jobs:
           mv "$RUNNER_TEMP/release/backend/migrations" "$RUNNER_TEMP/release/migrations"
           rm -rf "$RUNNER_TEMP/release/backend"
           tar -C "$RUNNER_TEMP/release" -czf "$RUNNER_TEMP/release.tar.gz" deployment.json release.json checksums.txt channel-verification.json migrations
-          cutover=()
-          if [[ "$IMMEDIATE" == true ]]; then
-            cutover+=(--immediate)
-          fi
-          bash deploy/new-production/client.sh "$VERSION" "$RUNNER_TEMP/release.tar.gz" "${cutover[@]}"
+          bash deploy/new-production/client.sh "$ACTION" "$VERSION" "$RUNNER_TEMP/release.tar.gz"

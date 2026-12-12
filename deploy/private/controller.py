@@ -142,6 +142,10 @@ def validate_manifest(manifest, version):
     elif manifest.get("docs_image") is not None or manifest.get("docs_digest") is not None:
         if manifest.get("docs_image") != DOCS_IMAGE or not DIGEST.fullmatch(manifest.get("docs_digest", "")):
             raise ValueError("invalid documentation image identity")
+    if manifest.get("schema") == 2 and (
+            not re.fullmatch(r"[0-9a-f]{40}", manifest.get("docs_commit", "")) or
+            not re.fullmatch(r"[0-9a-f]{64}", manifest.get("docs_inputs", ""))):
+        raise ValueError("invalid documentation source")
     return f"{IMAGE}@{manifest['digest']}"
 
 
