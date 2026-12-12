@@ -26,6 +26,9 @@ LOGIN_FIREWALL_SEALED = {
     '264_login_protection.sql': 'ac928f678c44056a2453668b622341406ffc4345dfde6830da5be20e099dde44',
 }
 
+OLLAMA_RELEASE = 'v1.3.67'
+OLLAMA_SQL = {'265_ollama_cloud_channel_monitor_provider.sql': 'a93cec8b10e5ef88f350fdfa5acd5f92ef3f6457078c82654e8b83c645c01cdc'}
+
 
 def reviewed_login_firewall_release():
     # Installed independently of release archives by the gateway operator.
@@ -49,6 +52,8 @@ def validate(version, before, target, folder):
         inventory = SEALED
     elif version in RETENTION_RELEASES:
         inventory = RETENTION_SQL
+    elif version == OLLAMA_RELEASE:
+        inventory = OLLAMA_SQL
     elif version and version == reviewed_login_firewall_release():
         inventory = LOGIN_FIREWALL_SEALED
     else:
@@ -75,7 +80,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):

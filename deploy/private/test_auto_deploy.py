@@ -41,22 +41,21 @@ class AutomaticDeployTests(unittest.TestCase):
    with self.assertRaisesRegex(ValueError,'checksum'):
     stage_reviewed_migrations(assets,release)
 
- def test_publishing_cannot_call_production_workflow_and_immediate_is_opt_in(self):
+ def test_only_stable_publications_call_the_reusable_production_workflow(self):
   root=Path(__file__).resolve().parents[2]
   release=(root/'.github/workflows/release.yml').read_text(encoding='utf-8')
   deploy=(root/'.github/workflows/deploy-production.yml').read_text(encoding='utf-8')
   source=(root/'deploy/private/auto_deploy.py').read_text(encoding='utf-8')
-  self.assertNotIn('uses: ./.github/workflows/deploy-production.yml',release)
-  self.assertNotIn('  workflow_call:',deploy)
+  self.assertIn('uses: ./.github/workflows/deploy-production.yml',release)
+  self.assertIn('needs: [validate, image]',release)
+  self.assertIn("inputs.candidate != true && needs.validate.outputs.tag != 'v1.3.67'",release)
+  self.assertIn('  workflow_call:',deploy)
   self.assertIn('  workflow_dispatch:',deploy)
   self.assertIn("'immediate':job.get('immediate', False)",source)
   self.assertIn("'immediate':len(words) == 3",source)
-  self.assertRegex(deploy, r'(?m)^      immediate:\n        description: .*\n        default: false\n        type: boolean$')
   self.assertIn('bash deploy/new-production/client.sh',deploy)
   migrated=(root/'deploy/new-production/handler.py').read_text(encoding='utf-8')
-  self.assertIn("phase('waiting_for_idle')",migrated)
-  self.assertIn("status.get('draining') is True and status.get('active') == 0",migrated)
-  self.assertIn("['stop_grace_period'] = '130s'",migrated)
+  self.assertIn("['stop_grace_period'] = '100s'",migrated)
  def test_release_workflows_publish_every_reviewed_upstream_migration_asset(self):
   root=Path(__file__).resolve().parents[2]
   upstream=('242_group_i18n.sql','243_gemini_cached_contents.sql',

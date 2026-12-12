@@ -66,7 +66,7 @@ importers:
         specifier: ^0.6.1
         version: 0.6.1(@types/sortablejs@1.15.9)
       vue-i18n:
-        specifier: ^11.4.19
+        specifier: ^11.4.25
         version: 11.4.25(vue@3.5.43(typescript@5.6.3))
       vue-router:
         specifier: ^4.2.5
@@ -76,8 +76,8 @@ importers:
         version: 0.18.5
     devDependencies:
       '@intlify/message-compiler':
-        specifier: 11.4.19
-        version: 11.4.19
+        specifier: 11.4.25
+        version: 11.4.25
       '@types/dompurify':
         specifier: ^3.0.5
         version: 3.2.0
@@ -635,16 +635,8 @@ packages:
     resolution: {integrity: sha512-9jkIHw261L3v9GpqS/AcouzYQ8tSw1Njch6fitwwA5qcllIjGxuG169YRfd3qYVXxAFQf4QNw62vgnOymurO8A==}
     engines: {node: '>= 22'}
 
-  '@intlify/message-compiler@11.4.19':
-    resolution: {integrity: sha512-y6VkdYYSSNpMRf/dWoJQWhEPE349g2KQ02ImDJaplsXnrf+dVGjl6Kqqhv4TYtr7ZCfaLCwdmutcz6ZTMaDBXA==}
-    engines: {node: '>= 22'}
-
   '@intlify/message-compiler@11.4.25':
     resolution: {integrity: sha512-VKvQSW5AcdoeUy7hJGSmtWqU5gtSX8JdRjeNvWhUVWmIXKWrBcQYKyffmtZAqdWBtLR4xXNS8ZXkUqlN3XtCUw==}
-    engines: {node: '>= 22'}
-
-  '@intlify/shared@11.4.19':
-    resolution: {integrity: sha512-JCor7CqIfZJHyAM+OzUUNRvc+D6v5RJBXHu/FRNiwFOopqftBsvRtTM5tOiptPIT3S6Ryt9DOupdM+tNGwoUcw==}
     engines: {node: '>= 22'}
 
   '@intlify/shared@11.4.25':
@@ -5066,17 +5058,10 @@ snapshots:
       '@intlify/core-base': 11.4.25
       '@intlify/shared': 11.4.25
 
-  '@intlify/message-compiler@11.4.19':
-    dependencies:
-      '@intlify/shared': 11.4.19
-      source-map-js: 1.2.2
-
   '@intlify/message-compiler@11.4.25':
     dependencies:
       '@intlify/shared': 11.4.25
       source-map-js: 1.2.2
-
-  '@intlify/shared@11.4.19': {}
 
   '@intlify/shared@11.4.25': {}
 

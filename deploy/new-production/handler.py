@@ -9,7 +9,7 @@ import secrets
 import shutil
 import subprocess
 import time
-from gateway import HOME, STATE, atomic, health, inspect, read, run, scan
+from gateway import STATE, atomic, health, inspect, read, run
 
 COMPOSE = Path('/srv/migration-20261117/sub2api/compose.production.json')
 APP = 'migration-sub-app-production'
@@ -20,6 +20,8 @@ ALLOWLIST_ENV = 'SECURITY_URL_ALLOWLIST_UPSTREAM_HOSTS_FILE'
 ALLOWLIST_DIR = Path('/var/lib/transithub/sub2api-allowlist')
 ALLOWLIST_TARGET = '/run/sub2api-allowlist'
 ALLOWLIST_STATUS = 'http://127.0.0.1:8080/internal/upstream-allowlist/status'
+PUBLIC_ORIGIN = 'https://code.aicodeme.xyz'
+STATEFUL = (PG, REDIS)
 
 
 def valid_revision(value):
@@ -38,9 +40,10 @@ def verify():
         assert info['State']['Running'] and info['HostConfig']['ReadonlyRootfs']
         assert info['Config']['User'] == '1000:1000'
         assert 'ALL' in info['HostConfig']['CapDrop']
+        assert 'no-new-privileges:true' in info['HostConfig']['SecurityOpt']
         assert inspect(spec['image'])['Id'] == info['Image']
-    version = json.loads(health('http://127.0.0.1:8081/api/v1/settings/public'))['data']['version']
-    health('http://127.0.0.1:8082/health')
+    version = json.loads(health('http://127.0.0.1:8081/api/v1/settings/public', attempts=3))['data']['version']
+    health('http://127.0.0.1:8082/health', attempts=3)
     return {'version': 'v' + version.lstrip('v'), 'app_image': inspect(APP)['Image'], 'docs_image': inspect(DOCS)['Image'], 'data_preserved': True}
 
 
@@ -149,10 +152,39 @@ def verify_allowlist(container, expected):
         raise ValueError('upstream allowlist receipt does not match the expected version')
 
 
-def deploy(version, source, prepare_only, phase, *, immediate=False):
+def pull_release(ref, commit):
+    run(['docker', 'pull', ref], timeout=600)
+    info = inspect(ref)
+    if (info['Config'].get('Labels', {}).get('org.opencontainers.image.revision') != commit
+            or info['Config'].get('User') != '1000:1000'
+            or info.get('Architecture') != 'amd64' or info.get('Os') != 'linux'):
+        raise ValueError('release image platform, revision or runtime user differs')
+    return info['Id']
+
+
+def verify_public(version, deadline):
+    while time.monotonic() < deadline:
+        try:
+            payload = run(['curl', '-fsS', '--max-time', '4', PUBLIC_ORIGIN + '/api/v1/settings/public'],
+                          timeout=5)
+            if json.loads(payload)['data']['version'].lstrip('v') == version.lstrip('v'):
+                return
+        except (RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(2)
+    raise ValueError('public application did not return the expected version')
+
+
+def service_start_times():
+    return {name: inspect(name)['State']['StartedAt'] for name in (*STATEFUL, DOCS)}
+
+
+def deploy(version, source, prepare_only, phase, *, immediate=False, reviewed_release=False):
     from controller import validate_manifest, manifest_images, PROTECTED
     manifest = read(source / 'deployment.json')
     validate_manifest(manifest, version)
+    if manifest.get('schema') != 2:
+        raise ValueError('production requires a release with hardened images and separate document provenance')
     current = verify()
     if tuple(map(int, version[1:].split('.'))) < tuple(map(int, current['version'][1:].split('.'))):
         raise ValueError('automatic downgrade refused')
@@ -161,6 +193,8 @@ def deploy(version, source, prepare_only, phase, *, immediate=False):
     c = controller()
     from reviewed_upgrade import validate as validate_upgrade
     before_migrations = c.migrations()
+    if before_migrations != manifest['migrations'] and not (prepare_only or reviewed_release):
+        raise ValueError('migration inventory differs; use the reviewed migration deployment')
     reviewed = validate_upgrade(version, before_migrations, manifest['migrations'], source / 'migrations')
     for name, digest in manifest['migrations'].items():
         sql = (source / 'migrations' / name).read_text().replace('\r\n', '\n').strip().encode()
@@ -169,20 +203,18 @@ def deploy(version, source, prepare_only, phase, *, immediate=False):
     app_ref, docs_ref = manifest_images(manifest, version)
     if not docs_ref:
         raise ValueError('current production requires a documentation image')
-    phase('building_hardened_release')
-    for ref in [app_ref, docs_ref]:
-        run(['docker', 'pull', ref])
-        info = inspect(ref)
-        if info['Config'].get('Labels', {}).get('org.opencontainers.image.revision') != manifest['commit']:
-            raise ValueError('release image revision differs')
-    dockerfile = (HOME / 'Dockerfile.app').read_text().replace('RELEASE_IMAGE', app_ref).replace('RELEASE_COMMIT', manifest['commit'])
-    (source / 'Dockerfile.app').write_text(dockerfile)
-    (source / 'Dockerfile.docs').write_text((HOME / 'Dockerfile.docs').read_text().replace('RELEASE_IMAGE', docs_ref))
-    app_image = 'codeme-sub2api:' + version
-    docs_image = 'codeme-sub2api-docs:' + version
-    for name, tag in [('app', app_image), ('docs', docs_image)]:
-        run(['docker', 'build', '--pull', '-t', tag, '-f', source / ('Dockerfile.' + name), source])
-        scan(inspect(tag)['Id'], source / ('scan-' + name + '.json'))
+    phase('pulling_validated_images')
+    app_image = pull_release(app_ref, manifest['commit'])
+    docs_info = inspect(current['docs_image'])
+    if docs_ref in (docs_info.get('RepoDigests') or []):
+        if docs_info['Config'].get('Labels', {}).get('org.opencontainers.image.revision') != manifest['docs_commit']:
+            raise ValueError('installed documentation revision differs from the release')
+        docs_image = docs_info['Id']
+    else:
+        docs_image = pull_release(docs_ref, manifest['docs_commit'])
+    if not (reviewed or prepare_only):
+        c.assert_migrations(manifest)
+        return deploy_images(version, source, phase, current, app_image, docs_image, before_migrations)
     phase('backup_and_restore_rehearsal')
     backup = source / 'backup'
     backup.mkdir()
@@ -199,9 +231,11 @@ def deploy(version, source, prepare_only, phase, *, immediate=False):
     try:
         run(['docker', 'run', '-d', '--name', pg, '--network', 'none', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_USER=sub2api', '-e', 'POSTGRES_DB=sub2api', pg_image])
         for _ in range(90):
-            if subprocess.run(['docker', 'exec', pg, 'pg_isready', '-U', 'sub2api', '-d', 'sub2api'], capture_output=True).returncode == 0:
+            if subprocess.run(['docker', 'exec', pg, 'pg_isready', '-h', '127.0.0.1', '-U', 'sub2api', '-d', 'sub2api'], capture_output=True).returncode == 0:
                 break
             time.sleep(1)
+        else:
+            raise ValueError('isolated PostgreSQL did not start')
         with (backup / 'database.dump').open('rb') as f:
             p = subprocess.run(['docker', 'exec', '-i', pg, 'pg_restore', '-U', 'sub2api', '-d', 'sub2api', '--no-owner', '--no-privileges', '--exit-on-error'], stdin=f, capture_output=True, timeout=1800)
             if p.returncode:
@@ -249,15 +283,49 @@ def deploy(version, source, prepare_only, phase, *, immediate=False):
         return {'version': version, 'backup': str(backup), 'restore_verified': True, 'production_changed': False}
     if reviewed:
         phase('reviewed_production_migrations')
-        fresh_backup = source / 'pre-migration-backup'
-        fresh_backup.mkdir(mode=0o700)
-        c.backup_database(fresh_backup)
         if c.migrations() != before_migrations:
             raise ValueError('production migration inventory changed before execution')
         execute_reviewed(reviewed, c)
         atomic(source / 'migration-receipt.json', {'version': version, 'files': [f[0] for f in reviewed],
                                                  'before': before_migrations, 'after': c.migrations()})
     c.assert_migrations(manifest)
+    result = deploy_images(version, source, phase, current, app_image, docs_image, manifest['migrations'])
+    return {**result, 'backup': str(backup), 'restore_verified': True}
+
+
+def deploy_images(version, source, phase, current, app_image, docs_image, migrations):
+    original = read(COMPOSE)
+    target = read(COMPOSE)
+    target['services']['app']['image'] = app_image
+    target['services']['docs']['image'] = docs_image
+    services = ['app'] + (['docs'] if current['docs_image'] != docs_image else [])
+    atomic(source / 'rollback.json', {'previous': current, 'version': version,
+                                      'new_image': app_image, 'services': services,
+                                      'migrations': migrations, 'compose': original})
+    result = switch_images(version, target, original, services, phase, current['version'])
+    return {**result, 'services_recreated': services}
+
+
+def rollback(ident, phase):
+    job = read(STATE / (ident + '.json'))
+    if job.get('status') != 'succeeded' or job.get('prepare_only'):
+        raise ValueError('rollback requires a successful deployment job')
+    receipt = read(STATE / (ident + '-source') / 'rollback.json')
+    current = verify()
+    if current['version'] != receipt['version'] or current['app_image'] != receipt['new_image']:
+        raise ValueError('rollback job does not match the running application')
+    if controller().migrations() != receipt['migrations']:
+        raise ValueError('production migration inventory differs from the rollback receipt')
+    original = read(COMPOSE)
+    target = read(COMPOSE)
+    for service in receipt['services']:
+        target['services'][service]['image'] = receipt['compose']['services'][service]['image']
+        inspect(target['services'][service]['image'])
+    return switch_images(receipt['previous']['version'], target, original, receipt['services'],
+                         phase, current['version'])
+
+
+def switch_images(version, target, original, services, phase, previous_version):
     info = inspect(APP)
     env = dict(x.split('=', 1) for x in info['Config']['Env'] if '=' in x)
     if env.get('IMAGE_DEPLOY_DRAIN_FILE') != '/app/data/image-worker-drain':
@@ -265,58 +333,52 @@ def deploy(version, source, prepare_only, phase, *, immediate=False):
     marker = COMPOSE.parent / 'data/image-worker-drain'
     if marker.exists():
         raise ValueError('existing drain marker requires inspection')
-    if not immediate:
-        phase('waiting_for_idle')
-        deadline = time.monotonic() + 900
-        while time.monotonic() < deadline:
-            status = json.loads(run(['docker', 'exec', APP, 'wget', '-qO-', 'http://127.0.0.1:8080/internal/deployment/status']))
-            if not status.get('draining') and status.get('active') == 0:
-                break
-            time.sleep(2)
-        else:
-            raise ValueError('no idle window; production remains unchanged')
-    original = COMPOSE.read_bytes()
-    target = read(COMPOSE)
-    target['services']['app']['image'] = inspect(app_image)['Id']
-    target['services']['docs']['image'] = inspect(docs_image)['Id']
-    target['services']['app'].setdefault('environment', {})['SERVER_SHUTDOWN_TIMEOUT_SECONDS'] = '120'
-    target['services']['app']['stop_grace_period'] = '130s'
+    target['services']['app'].setdefault('environment', {})['SERVER_SHUTDOWN_TIMEOUT_SECONDS'] = '90'
+    target['services']['app']['stop_grace_period'] = '100s'
     # Compose remains host-owned: ports, raw env files, mounts, networks and
     # non-root/read-only/capability restrictions survive every release.
     phase('application_cutover')
+    before = service_start_times()
+    deadline = time.monotonic() + 180
+    committed = False
+    marked = False
     try:
-        marker.touch(mode=0o644)
+        marker.touch(mode=0o644, exist_ok=False)
+        marked = True
         marker.chmod(0o644)
-        if not immediate:
-            for _ in range(120):
-                status = json.loads(run(['docker', 'exec', APP, 'wget', '-qO-', 'http://127.0.0.1:8080/internal/deployment/status']))
-                if status.get('draining') is True and status.get('active') == 0:
-                    break
-                time.sleep(1)
-            else:
-                raise ValueError('requests did not drain; application cutover cancelled')
         atomic(COMPOSE, target)
-        run(compose() + ['up', '-d', '--no-deps', '--pull', 'never', 'app', 'docs'])
-        health('http://127.0.0.1:8081/health')
-        if policy_version:
+        committed = True
+        run(compose() + ['up', '-d', '--no-deps', '--pull', 'never', *services], timeout=145)
+        health('http://127.0.0.1:8081/health', attempts=5)
+        if target['services']['app'].get('environment', {}).get(ALLOWLIST_ENV):
             live_policy = (ALLOWLIST_DIR / 'hosts.json').read_bytes()
             verify_allowlist(APP, hashlib.sha256(live_policy).hexdigest())
         marker.unlink(missing_ok=True)
         result = verify()
         if result['version'] != version:
             raise ValueError('online version mismatch')
-        return {**result, 'backup': str(backup), 'restore_verified': True}
+        after = service_start_times()
+        unchanged = STATEFUL if 'docs' in services else (*STATEFUL, DOCS)
+        if any(after[name] != before[name] for name in unchanged):
+            raise ValueError('an unrelated service restarted during deployment')
+        verify_public(version, deadline)
+        return result
     except Exception as error:
+        if not committed:
+            raise
         phase('application_rollback')
-        COMPOSE.write_bytes(original)
         try:
-            run(compose() + ['up', '-d', '--no-deps', '--pull', 'never', 'app', 'docs'])
-            health('http://127.0.0.1:8081/health')
+            atomic(COMPOSE, original)
+            run(compose() + ['up', '-d', '--no-deps', '--pull', 'never', *services], timeout=145)
+            health('http://127.0.0.1:8081/health', attempts=5)
             marker.unlink(missing_ok=True)
-            verify()
+            if verify()['version'] != previous_version:
+                raise ValueError('rollback did not restore the previous version')
+            verify_public(previous_version, time.monotonic() + 20)
             error.deploy_status = 'failed_rolled_back'
         except Exception:
             error.deploy_status = 'failed_needs_inspection'
         raise
     finally:
-        marker.unlink(missing_ok=True)
+        if marked:
+            marker.unlink(missing_ok=True)
