@@ -48,7 +48,10 @@ class AutomaticDeployTests(unittest.TestCase):
   source=(root/'deploy/private/auto_deploy.py').read_text(encoding='utf-8')
   self.assertIn('uses: ./.github/workflows/deploy-production.yml',release)
   self.assertIn('needs: [validate, image]',release)
-  self.assertIn("inputs.candidate != true && needs.validate.outputs.tag != 'v1.3.67'",release)
+  self.assertIn("inputs.candidate != true",release)
+  self.assertIn("needs.validate.result == 'success' && needs.image.result == 'success'",release)
+  for tag in ('v1.3.67','v1.3.68','v1.3.69'):
+   self.assertIn(f"needs.validate.outputs.tag != '{tag}'",release)
   self.assertIn('  workflow_call:',deploy)
   self.assertIn('  workflow_dispatch:',deploy)
   self.assertIn("'immediate':job.get('immediate', False)",source)
@@ -56,6 +59,20 @@ class AutomaticDeployTests(unittest.TestCase):
   self.assertIn('bash deploy/new-production/client.sh',deploy)
   migrated=(root/'deploy/new-production/handler.py').read_text(encoding='utf-8')
   self.assertIn("['stop_grace_period'] = '100s'",migrated)
+
+ def test_release_forwards_only_the_two_required_deployment_secrets(self):
+  workflows=Path(__file__).resolve().parents[2]/'.github/workflows'
+  release=(workflows/'release.yml').read_text(encoding='utf-8')
+  caller=release.split('\n  deploy:\n',1)[1]
+  callee=(workflows/'deploy-production.yml').read_text(encoding='utf-8').split('  workflow_dispatch:',1)[0]
+  self.assertNotIn('secrets: inherit',caller)
+  for name in ('DEPLOY_SSH_KEY','DEPLOY_KNOWN_HOSTS'):
+   self.assertIn(name+': ${{ secrets.'+name+' }}',caller)
+   self.assertIn(name+':\n        required: true',callee)
+  self.assertIn('if: inputs.verify_only != true',release.split('\n  test:\n',1)[0])
+  self.assertIn("github.ref == 'refs/heads/main' && inputs.verify_only == true",caller)
+  self.assertIn("action: ${{ inputs.verify_only && 'verify' || 'deploy' }}",caller)
+
  def test_release_workflows_publish_every_reviewed_upstream_migration_asset(self):
   root=Path(__file__).resolve().parents[2]
   upstream=('242_group_i18n.sql','243_gemini_cached_contents.sql',

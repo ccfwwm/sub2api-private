@@ -4,7 +4,8 @@ set -Eeuo pipefail
 [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]
 [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
 [[ "$DEPLOY_PORT" =~ ^[0-9]+$ ]]
-test -n "$DEPLOY_KEY" && test -n "$KNOWN_HOSTS"
+: "${DEPLOY_KEY:?Missing DEPLOY_SSH_KEY for production}"
+: "${KNOWN_HOSTS:?Missing DEPLOY_KNOWN_HOSTS for production}"
 umask 077
 ssh_dir=$(mktemp -d)
 trap 'rm -rf "$ssh_dir"' EXIT
@@ -17,6 +18,9 @@ if [[ "${1:-}" == verify ]]; then
 import json,os,sys
 r=json.load(open(sys.argv[1]))
 assert r['status']=='succeeded' and r['host']==os.environ['DEPLOY_HOST']
+expected=os.environ.get('EXPECTED_VERSION')
+if expected and r.get('version') != expected:
+    sys.exit('The production version differs from the expected release tag.')
 PY
   cat "$ssh_dir/receipt.json" >> "$GITHUB_STEP_SUMMARY"
   exit 0
