@@ -180,6 +180,12 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		// authenticated key and must remain available after the completed
 		// generation consumes the key's remaining balance.
 		skipBilling := c.Request.URL.Path == "/v1/usage" || billingInfoRequest || isAsyncImageTaskRead(c.Request.Method, c.Request.URL.Path) || isMediaTaskRead(c.Request.Method, c.Request.URL.Path) || c.Request.URL.Path == "/v1/sub2api/estimates" || delegatedMediaBilling(c, apiKey)
+		if apiKey.LegacyImageCompat && c.Request.Method == "GET" {
+			switch c.FullPath() {
+			case "/v1/image-tasks", "/v1/image-tasks/:id", "/v1/images/generations/:id", "/v1/key-balance", "/v1/balance", "/v1/models":
+				skipBilling = true
+			}
+		}
 
 		// ── 4. SimpleMode → early return ─────────────────────────────
 

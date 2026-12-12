@@ -34,6 +34,39 @@ func (a *Adapter) Submit(ctx context.Context, cap Capability, req Request, accou
 		p[k] = v
 	}
 	delete(p, "async")
+	if cap.MaxImageOutputs > 0 {
+		if refs := req.MaterialDispatch["image"]; len(refs) > 0 {
+			urls := make([]string, 0, len(refs))
+			for _, ref := range refs {
+				urls = append(urls, ref.URL)
+			}
+			delete(p, "image")
+			p["images"] = urls
+			for _, file := range req.Uploads {
+				if file.Field == "mask" {
+					p["mask"] = "data:image/png;base64," + base64String(file.Data)
+				}
+			}
+			req.Uploads = nil
+		}
+		p["model"] = cap.UpstreamModel
+		if v := cap.ImageQuality[stringValue(p["quality"])]; v != "" {
+			p["quality"] = v
+		}
+		for field, values := range cap.ImageTransforms {
+			if field == "model" {
+				continue
+			}
+			if v, ok := p[field]; ok {
+				if mapped, found := values[stringValue(v)]; found {
+					p[field] = mapped
+				}
+			}
+		}
+		for _, field := range cap.ImageDisabled {
+			delete(p, field)
+		}
+	}
 	if account.TaskAPI {
 		p["async"] = true
 	}

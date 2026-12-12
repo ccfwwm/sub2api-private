@@ -109,6 +109,9 @@ func (r *apiKeyRepository) GetKeyAndOwnerID(ctx context.Context, id int64) (stri
 }
 
 func (r *apiKeyRepository) GetByKey(ctx context.Context, key string) (*service.APIKey, error) {
+	if service.IsImageDigest(key) {
+		return nil, service.ErrAPIKeyNotFound
+	}
 	m, err := r.activeQuery().
 		Where(apikey.KeyEQ(key)).
 		WithUser(func(q *dbent.UserQuery) {
@@ -128,9 +131,13 @@ func (r *apiKeyRepository) GetByKey(ctx context.Context, key string) (*service.A
 }
 
 func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*service.APIKey, error) {
+	if service.IsImageDigest(key) {
+		return nil, service.ErrAPIKeyNotFound
+	}
 	m, err := r.activeQuery().
-		Where(apikey.KeyEQ(key)).
+		Where(apikey.KeyIn(key, service.ImageDigest(key))).
 		Select(
+			apikey.FieldKey,
 			apikey.FieldID,
 			apikey.FieldUserID,
 			apikey.FieldGroupID,
@@ -243,7 +250,30 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 		}
 		return nil, err
 	}
-	return apiKeyEntityToService(m), nil
+	k := apiKeyEntityToService(m)
+	if service.IsImageDigest(m.Key) || (k.Group != nil && k.Group.Platform == service.PlatformImageVideo) {
+		var active, digestOnly bool
+		rows, err := r.sql.QueryContext(ctx, `SELECT activated_at IS NOT NULL AND user_id=$2 AND group_id=$3, digest_only
+			FROM gptimage_keys WHERE api_key_id=$1`, k.ID, k.UserID, k.GroupID)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		mapped := rows.Next()
+		if mapped {
+			if err := rows.Scan(&active, &digestOnly); err != nil {
+				return nil, err
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		if (mapped && !active) || service.IsImageDigest(m.Key) != digestOnly {
+			return nil, service.ErrAPIKeyNotFound
+		}
+		k.LegacyImageCompat = active
+	}
+	return k, nil
 }
 
 func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fields service.APIKeyUpdateFields) error {

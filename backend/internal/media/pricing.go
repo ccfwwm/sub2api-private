@@ -467,6 +467,10 @@ func Quote(card PriceCard, rule Rule, req Request, identity Identity) (Calculati
 		q[k] = v
 	}
 	q["task_count"] = []string{"1"}
+	// Quote only. Settlement never treats requested images as delivered.
+	if requested := q["requested_images"]; len(requested) == 1 {
+		q["successful_outputs"] = requested
+	}
 	for _, ch := range rule.Charges {
 		key := ch.QuantitySource
 		if ch.UsageField != nil && key == "provider_tokens" {

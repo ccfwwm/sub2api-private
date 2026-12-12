@@ -116,6 +116,8 @@
           </template>
 
           <template #cell-key="{ value, row }">
+            <span v-if="row.digest_only" class="text-xs text-gray-500">仅存摘要，无法再次显示原值</span>
+            <template v-else>
             <div class="flex items-center gap-2">
               <code class="code text-xs">
                 {{ maskApiKey(value) }}
@@ -139,6 +141,7 @@
                 <Icon v-else name="clipboard" size="sm" />
               </button>
             </div>
+            </template>
           </template>
 
           <template #cell-name="{ value, row }">

@@ -229,6 +229,9 @@ func RegisterGatewayRoutes(
 	// API网关（Claude API兼容）
 	gateway := r.Group("/v1")
 	gateway.Use(groupBodyLimit)
+	if h.Media != nil {
+		gateway.Use(h.Media.LegacyImageProxy())
+	}
 	gateway.Use(clientRequestID)
 	gateway.Use(opsErrorLogger)
 	gateway.Use(endpointNorm)
@@ -295,8 +298,28 @@ func RegisterGatewayRoutes(
 		})
 		gateway.POST("/images/generations", imagesHandler)
 		gateway.POST("/images/edits", imagesHandler)
-		gateway.POST("/images/generations/async", h.AsyncImage.Submit)
-		gateway.POST("/images/edits/async", h.AsyncImage.Submit)
+		asyncImage := func(c *gin.Context) {
+			if h.Media != nil && h.Media.LegacyImageRequest(c) {
+				operation := "image"
+				if strings.HasSuffix(c.Request.URL.Path, "/edits/async") {
+					operation = "image_edit"
+				}
+				if !h.Media.TrySubmit(c, operation) {
+					c.AbortWithStatus(404)
+				}
+				return
+			}
+			h.AsyncImage.Submit(c)
+		}
+		gateway.POST("/images/generations/async", asyncImage)
+		gateway.POST("/images/edits/async", asyncImage)
+		if h.Media != nil {
+			gateway.GET("/image-tasks", h.Media.LegacyImageTasks)
+			gateway.GET("/image-tasks/:id", h.Media.LegacyImageTasks)
+			gateway.GET("/images/generations/:id", h.Media.LegacyImageTasks)
+			gateway.GET("/balance", h.Media.LegacyImageBalance)
+			gateway.GET("/key-balance", h.Media.LegacyImageBalance)
+		}
 		gateway.GET("/images/tasks/:task_id", h.AsyncImage.Get)
 		gateway.POST("/images/batches", h.BatchImage.Submit)
 		gateway.GET("/images/batches", h.BatchImage.List)
