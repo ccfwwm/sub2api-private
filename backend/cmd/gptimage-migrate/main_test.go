@@ -83,6 +83,34 @@ func TestGPTImageProviderLimits(t *testing.T) {
 	require.NotContains(t, models(4), "gpt-image-2.6-sunburst")
 }
 
+func TestGPTImagePublishedProfile(t *testing.T) {
+	caps, _ := capabilities(pool{Name: "provider-a"}, 4, 200)
+	c := media.CapabilityDefaults(caps[0])
+	c.GroupIDs, c.AccountIDs = []int64{81}, []int64{1001}
+	for _, status := range []string{"enabled", "disabled"} {
+		resolved, issues, err := media.ResolveTemplateBindingsIsolated([]media.Capability{c}, nil, func(ref media.TemplateRef) (media.ProtocolTemplate, error) {
+			require.Equal(t, media.TemplateRef{ID: "image-json-multipart", Version: 1}, ref)
+			return media.ProtocolTemplate{Status: status, MediaTypes: []string{"image"}, Operations: c.Operations, PollSeconds: 3}, nil
+		})
+		require.NoError(t, err)
+		require.Empty(t, issues)
+		require.Len(t, resolved, 1)
+		require.Equal(t, status == "enabled", resolved[0].Enabled)
+		if status == "enabled" {
+			require.Equal(t, "yunfei_gpt_images", resolved[0].Adapter)
+			for _, op := range c.Operations {
+				params := map[string]any{"model": c.Model, "prompt": "test", "size": "1024x1024", "n": 3}
+				if op == "image_edit" {
+					params["image"] = "https://example.org/ref.png"
+				}
+				req, err := media.NormalizeUploads(resolved[0], op, params, nil)
+				require.NoError(t, err)
+				require.Equal(t, []string{"3"}, req.Quantities["requested_images"])
+			}
+		}
+	}
+}
+
 func TestGPTImageRehearsal(t *testing.T) {
 	if os.Getenv("GIW_REHEARSE_LOCAL") != "1" {
 		t.Skip("temporary local Postgres only")

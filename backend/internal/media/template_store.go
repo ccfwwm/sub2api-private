@@ -414,6 +414,13 @@ func ResolveTemplateBindings(caps []Capability, bindings []ModelBinding, load fu
 		cap.RequestFormat = "unified"
 		cap.Delivery.PollSeconds = t.PollSeconds
 		cap.Version = fmt.Sprintf("%s:t%s:%d:%s", original.Version, ref.ID, ref.Version, configurationDigest(t, cap.TemplateRules, cap.BindingVersions, cap.UpstreamModel))
+		// Keep template publication and binding checks. The native GPT adapter owns
+		// output counts, provider transforms and R2 material dispatch for these profiles.
+		if original.MaxImageOutputs > 0 && original.MediaType == "image" && original.Adapter == "yunfei_gpt_images" &&
+			ref.ID == "image-json-multipart" && ref.Version == 1 && len(cap.TemplateRules) == 0 {
+			cap.Template = nil
+			cap.Adapter, cap.RequestFormat = original.Adapter, original.RequestFormat
+		}
 		out = append(out, cap)
 	}
 	return out, nil

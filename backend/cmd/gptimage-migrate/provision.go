@@ -150,7 +150,8 @@ func capabilities(p pool, cents, parallel int) ([]media.Capability, map[string]s
 		mapping[name] = target
 		cap := media.Capability{ID: p.Name + ":" + name, Version: "1", Model: name, UpstreamModel: target, Provider: p.Name,
 			Adapter: "yunfei_gpt_images", RequestFormat: "legacy", MediaType: "image", Enabled: true, Status: "enabled",
-			Operations: []string{"image", "image_edit"}, MaxImageOutputs: 4,
+			TemplateRef: &media.TemplateRef{ID: "image-json-multipart", Version: 1},
+			Operations:  []string{"image", "image_edit"}, MaxImageOutputs: 4,
 			Formats: []string{"json", "multipart"},
 			Sizes:   sizes, Qualities: []string{"auto", "low", "medium", "high"}, OutputFormats: []string{"png", "webp", "jpeg"},
 			Materials:       map[string]media.Material{"image": {MaxCount: &refs, MaxFileBytes: &maxFile, Formats: []string{"public_url", "public_url_object", "data_url", "base64", "data_url_in_url_object", "file_png", "file_jpeg", "file_webp"}}},
