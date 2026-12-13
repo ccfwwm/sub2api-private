@@ -202,6 +202,32 @@ describe('admin UsageView route filters', () => {
     vi.useRealTimers()
   })
 
+  it('keeps the filtered cache totals across pages and ignores stale filter responses', async () => {
+    const wrapper = mountRouteFilteredUsageView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    expect(wrapper.getComponent({ name: 'UsageStatsCards' }).props('showCacheRate')).toBe(true)
+    expect(wrapper.getComponent({ name: 'UsageTable' }).props('showCacheRate')).toBe(true)
+    let resolveOld!: (value: unknown) => void
+    getStats.mockClear().mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+    vm.filters.model = 'old'
+    vm.applyFilters()
+    expect(vm.usageStats).toBeNull()
+    const current = { total_input_tokens: 30, total_cache_creation_tokens: 20, total_cache_read_tokens: 50 }
+    getStats.mockResolvedValueOnce(current)
+    vm.filters.model = 'current'
+    vm.applyFilters()
+    await flushPromises()
+    resolveOld({ ...current, total_cache_read_tokens: 0 })
+    await flushPromises()
+    expect(vm.usageStats).toEqual(current)
+    vm.handlePageChange(2)
+    await flushPromises()
+    expect(getStats).toHaveBeenCalledTimes(2)
+    expect(vm.usageStats).toEqual(current)
+    wrapper.unmount()
+  })
+
   it('shows the routed user while applying user_id to usage requests', async () => {
     routeQuery.user_id = '42'
     getById.mockResolvedValue({ id: 42, email: 'route-user@test.com' })

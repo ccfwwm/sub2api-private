@@ -1,5 +1,5 @@
 {
-  "version": "v1.3.73",
+  "version": "v1.3.74",
   "status": "recorded",
   "acceptance_state": "Creative Studio authorization and account isolation were verified in staging. The live v1.3.44 model gateway separately returned DeepSeek SSE, generated and edited GPT Image results, and delivered a settled Seedance MP4. The audio task entered manual review and is excluded from launch.",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
@@ -9,7 +9,7 @@
   "credentials_recorded": false,
   "environment": "Isolated integration environment plus one ordinary account on the live model gateway.",
   "source_release": "v1.3.48",
-  "reuse_scope": "Historical channel evidence carried forward from v1.3.72 for login firewall synchronization and administration changes. No new paid requests were made for v1.3.73. This record does not verify live GPT-6.3 Astra access or billing. The v1.3.70 runtime correction still requires live image acceptance before routing migrated keys.",
+  "reuse_scope": "Historical channel evidence carried forward from v1.3.73 for the admin usage cache rate display. No new paid requests were made for v1.3.74. This record does not verify live GPT-6.3 Astra access or billing. The v1.3.70 runtime correction still requires live image acceptance before routing migrated keys.",
   "prior_cases_source_release": "v1.3.19",
   "reused_for_release": true,
   "cases": [
