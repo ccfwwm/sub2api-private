@@ -32,6 +32,11 @@ GPTIMAGE_SQL = {'266_gptimageweb_compatibility.sql': 'd1b865635c19cb3534dd4a9f74
 OLLAMA_SQL = {'265_ollama_cloud_channel_monitor_provider.sql': 'a93cec8b10e5ef88f350fdfa5acd5f92ef3f6457078c82654e8b83c645c01cdc'}
 
 
+BILLING_RELEASE = 'v1.3.75'
+BILLING_SQL = {'267_service_billing.sql': '76b645151e1b0784c3d7a46510bd9b059719abdb3aeea52c9de7644deb2664f0'}
+BILLING_TABLES = ('billing_services', 'billing_products', 'billing_price_versions', 'billing_authorizations', 'billing_grants', 'billing_orders', 'billing_price_snapshots', 'billing_usage_events', 'billing_transactions', 'billing_receivables', 'billing_anomalies', 'billing_operations')
+
+
 def reviewed_login_firewall_release():
     # Installed independently of release archives by the gateway operator.
     path = Path(__file__).with_name('login-firewall-release')
@@ -56,6 +61,8 @@ def validate(version, before, target, folder):
         inventory = RETENTION_SQL
     elif version == OLLAMA_RELEASE:
         inventory = OLLAMA_SQL
+    elif version == BILLING_RELEASE:
+        inventory = BILLING_SQL
     elif version == GPTIMAGE_RELEASE:
         inventory = GPTIMAGE_SQL
     elif version and version == reviewed_login_firewall_release():
@@ -84,7 +91,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL | BILLING_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):
@@ -104,6 +111,9 @@ def apply(files, execute, query, app_role):
                 ownership = '\n'.join(f'ALTER TABLE {table} OWNER TO "{app_role}";' for table in ('mcp_oauth_grants', 'mcp_oauth_codes', 'mcp_oauth_credentials'))
             if name == '264_login_protection.sql':
                 ownership = f'ALTER TABLE login_ip_bans OWNER TO "{app_role}";'
+            if name in BILLING_SQL:
+                ownership = '\n'.join(f'ALTER TABLE {table} OWNER TO "{app_role}";' for table in BILLING_TABLES)
+                ownership += f'\nALTER FUNCTION billing_apply_credit() OWNER TO "{app_role}";'
             if name in GPTIMAGE_SQL:
                 ownership = '\n'.join(f'ALTER TABLE {table} OWNER TO "{app_role}";' for table in ('gptimage_groups', 'gptimage_keys', 'gptimage_accounts', 'gptimage_tasks'))
             execute('', "BEGIN; SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='60s';\n" + sql + '\n' + ownership + '\n' + record + '\nCOMMIT;')

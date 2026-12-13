@@ -707,6 +707,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ChannelIcon, featureFlag: flagModelPlaza },
     { path: '/media-capabilities', label: t('nav.mediaCapabilities'), icon: BatchImageIcon },
     { path: '/docs', label: t('nav.interfaceDocs'), icon: BatchImageIcon },
+    { path: '/service-billing', label: t('nav.serviceUsage'), icon: ChartIcon },
     { path: '/usage', label: t('nav.usage'), icon: ChartIcon, hideInSimpleMode: true },
     { path: '/media-tasks', label: t('nav.mediaTasks'), icon: BatchImageIcon },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels },
@@ -833,6 +834,7 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ChannelIcon, featureFlag: flagModelPlaza },
     { path: '/media-capabilities', label: t('nav.mediaCapabilities'), icon: BatchImageIcon },
     { path: '/docs', label: t('nav.interfaceDocs'), icon: BatchImageIcon },
+    { path: '/admin/service-billing', label: t('nav.serviceBilling'), icon: ChartIcon },
     { path: '/admin/usage', label: t('nav.usage'), icon: ChartIcon },
     { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: ShieldIcon, hideInSimpleMode: true }
   ]

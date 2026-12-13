@@ -244,6 +244,11 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/service-billing', name: 'ServiceUsage',
+    component: () => import('@/views/ServiceBilling.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Service billing', titleKey: 'nav.serviceUsage' }
+  },
+  {
     path: '/usage',
     name: 'Usage',
     component: () => import('@/views/user/UsageView.vue'),
@@ -677,6 +682,11 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'admin.promptAudit.description',
       requiresRiskControl: true
     }
+  },
+  {
+    path: '/admin/service-billing', name: 'ServiceBilling',
+    component: () => import('@/views/ServiceBilling.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Service billing', titleKey: 'nav.serviceBilling' }
   },
   {
     path: '/admin/usage',

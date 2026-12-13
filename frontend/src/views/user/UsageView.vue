@@ -73,6 +73,7 @@
 
       <div class="card overflow-hidden">
         <div class="flex flex-wrap border-b border-gray-200 px-2 dark:border-dark-700 sm:px-4">
+          <router-link class="tab" to="/service-billing">{{ t('nav.serviceUsage') }}</router-link>
           <button class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">{{ t('usage.tabs.usage') }}</button>
           <button v-if="errorViewEnabled" class="tab" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">{{ t('usage.tabs.errors') }}</button>
           <button class="tab" :class="{ 'tab-active': activeTab === 'media' }" @click="mediaMounted = true; activeTab = 'media'">{{ t('usage.tabs.media') }}</button>

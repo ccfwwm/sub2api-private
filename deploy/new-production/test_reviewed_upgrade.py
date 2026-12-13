@@ -12,6 +12,18 @@ class ReviewedUpgradeTests(unittest.TestCase):
         self.before = {'001_init.sql': 'a' * 64}
         self.target = {**self.before, **upgrade.SEALED}
 
+    def test_billing_migration_bound_to_reviewed_candidate(self):
+        target = {**self.before, **upgrade.BILLING_SQL}
+        files = upgrade.validate(upgrade.BILLING_RELEASE, self.before, target, self.sql)
+        with self.assertRaises(ValueError):
+            upgrade.validate('v1.3.74', self.before, target, self.sql)
+        executed = []
+        upgrade.apply(files, lambda _, sql: executed.append(sql), None, 'app')
+        self.assertEqual(len(executed), 1)
+        self.assertIn('ALTER TABLE billing_orders OWNER TO "app"', executed[0])
+        self.assertIn('ALTER FUNCTION billing_apply_credit() OWNER TO "app"', executed[0])
+        self.assertTrue(executed[0].endswith('COMMIT;'))
+
     def test_only_exact_reviewed_sources_and_historical_inventory_are_accepted(self):
         files = upgrade.validate(upgrade.VERSION, self.before, self.target, self.sql)
         self.assertEqual(len(files), 6)

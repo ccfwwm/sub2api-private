@@ -5,6 +5,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/Wei-Shaw/sub2api/internal/servicebilling"
 
 	"github.com/google/wire"
 )
@@ -183,6 +184,7 @@ func ProvideAdminSettingHandler(settingService *service.SettingService, emailSer
 
 // ProvideHandlers creates the Handlers struct
 func ProvideHandlers(
+	billing *servicebilling.API,
 	authHandler *AuthHandler,
 	userHandler *UserHandler,
 	mcpOAuthHandler *MCPOAuthHandler,
@@ -212,6 +214,7 @@ func ProvideHandlers(
 ) *Handlers {
 	modelPlazaHandler.media = mediaHandler
 	return &Handlers{
+		ServiceBilling:   billing,
 		Media:            mediaHandler,
 		Auth:             authHandler,
 		User:             userHandler,
@@ -243,6 +246,7 @@ var ProviderSet = wire.NewSet(
 	// Top-level handlers
 	NewAuthHandler,
 	NewUserHandler,
+	servicebilling.New,
 	NewMCPOAuthHandler,
 	NewAPIKeyHandler,
 	NewUsageHandler,
