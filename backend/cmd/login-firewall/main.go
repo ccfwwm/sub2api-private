@@ -43,16 +43,29 @@ func main() {
 	if err := edge.restore(ctx); err != nil {
 		log.Fatal(err)
 	}
-	db, err := sql.Open("postgres", dsn)
+	dialer := &postgresDialer{container: os.Getenv("SUB2API_LOGIN_POSTGRES_CONTAINER"), network: os.Getenv("SUB2API_LOGIN_POSTGRES_NETWORK")}
+	if (dialer.container == "") != (dialer.network == "") {
+		log.Fatal("set both PostgreSQL container and network or neither")
+	}
+	connector, err := pq.NewConnector(dsn)
 	if err != nil {
 		log.Fatal("invalid PostgreSQL connection settings")
 	}
+	connector.Dialer(dialer)
+	db := sql.OpenDB(connector)
 	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(2)
+	if dialer.container != "" {
+		// Retire idle connections before the next recovery pass so it can
+		// discover a replacement container even if the old socket is stale.
+		db.SetConnMaxIdleTime(20 * time.Second)
+	}
 	store := loginprotection.NewStore(db)
-	listener := pq.NewListener(dsn, time.Second, 20*time.Second, func(event pq.ListenerEventType, err error) {
+	listener := pq.NewDialListener(dialer, dsn, time.Second, 20*time.Second, func(event pq.ListenerEventType, err error) {
 		if err != nil {
-			log.Printf("PostgreSQL firewall listener event %d", event)
+			log.Printf("PostgreSQL firewall notification connection unavailable (event %d), check container network and database access", event)
+		} else {
+			log.Print("PostgreSQL firewall notification connection ready")
 		}
 	})
 	defer func() { _ = listener.Close() }()
@@ -63,6 +76,10 @@ func main() {
 	select {
 	case <-ctx.Done():
 		return
+	case <-time.After(5 * time.Second):
+		// Listen can block indefinitely. Its goroutine keeps trying while
+		// the independent SQL connection recovers pending changes.
+		log.Print("still waiting for notifications, starting periodic recovery")
 	case err := <-listenDone:
 		if err != nil {
 			log.Fatal("could not subscribe to login firewall events")
@@ -74,6 +91,8 @@ func main() {
 }
 
 func run(ctx context.Context, store *loginprotection.Store, edge *hostPolicy, notices <-chan *pq.Notification) error {
+	recheck := time.NewTicker(30 * time.Second)
+	defer recheck.Stop()
 	recoverOutstanding := true
 	for {
 		if recoverOutstanding {
@@ -92,6 +111,9 @@ func run(ctx context.Context, store *loginprotection.Store, edge *hostPolicy, no
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-recheck.C:
+			recoverOutstanding = true
+			continue
 		case event, ok := <-notices:
 			if !ok {
 				return errors.New("login firewall notification channel closed")

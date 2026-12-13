@@ -14,6 +14,8 @@ export interface LoginIPBan {
   active: boolean
   reason: string
   banned_at: string
+  updated_at: string
+  revision: number
   firewall_status: 'pending' | 'applied' | 'failed'
   nginx_status: 'pending' | 'applied' | 'failed'
 }
@@ -31,18 +33,24 @@ export async function saveSettings(settings: LoginProtectionSettings) {
 }
 
 export async function listBans(page: number, pageSize: number) {
-  const { data } = await apiClient.get<{ items: LoginIPBan[]; total: number }>(`${path}/bans`, {
+  const { data } = await apiClient.get<{
+    items: LoginIPBan[]
+    total: number
+    summary: { outstanding: number; failed: number; delayed: number }
+  }>(`${path}/bans`, {
     params: { page, page_size: pageSize }
   })
   return data
 }
 
-export async function unban(ip: string) {
-  await apiClient.delete(`${path}/bans/${encodeURIComponent(ip)}`)
+export async function unban(ip: string, revision: number) {
+  const { data } = await apiClient.delete<{ queued: boolean }>(`${path}/bans/${encodeURIComponent(ip)}`, { params: { revision } })
+  return data.queued
 }
 
-export async function syncIP(ip: string) {
-  await apiClient.post(`${path}/bans/${encodeURIComponent(ip)}/sync`)
+export async function syncIP(ip: string, revision: number) {
+  const { data } = await apiClient.post<{ queued: boolean }>(`${path}/bans/${encodeURIComponent(ip)}/sync`, null, { params: { revision } })
+  return data.queued
 }
 
 export async function retryOutstanding() {

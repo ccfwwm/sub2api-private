@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -27,6 +28,7 @@ type hostPolicy struct {
 	allowed    *loginprotection.AddressPolicy
 	nginxAddrs map[netip.Addr]struct{}
 	command    func(context.Context, string, string, ...string) error
+	readKernel func(context.Context) (map[netip.Addr]struct{}, error)
 }
 
 type ingressResult struct {
@@ -60,7 +62,61 @@ func openHostPolicy(geo string, allowed *loginprotection.AddressPolicy) (*hostPo
 	if err := scanner.Err(); err != nil {
 		return nil, err
 	}
-	return &hostPolicy{geo: geo, allowed: allowed, nginxAddrs: entries, command: runCommand}, nil
+	return &hostPolicy{geo: geo, allowed: allowed, nginxAddrs: entries, command: runCommand, readKernel: readKernel}, nil
+}
+
+func readKernel(ctx context.Context) (map[netip.Addr]struct{}, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "nft", "-j", "list", "table", "inet", "sub2api_login").Output()
+	if err != nil {
+		return nil, err
+	}
+	return kernelMembers(out)
+}
+
+func kernelMembers(out []byte) (map[netip.Addr]struct{}, error) {
+	var table struct {
+		Nftables []struct {
+			Set *struct {
+				Name string
+				Elem []string
+			}
+			Chain *struct{ Name, Hook string }
+			Rule  *struct{ Chain string }
+		}
+	}
+	if err := json.Unmarshal(out, &table); err != nil {
+		return nil, err
+	}
+	members := make(map[netip.Addr]struct{})
+	var ipv4, ipv6, input bool
+	rules := 0
+	for _, item := range table.Nftables {
+		if item.Chain != nil && item.Chain.Name == "web" && item.Chain.Hook == "input" {
+			input = true
+		}
+		if item.Rule != nil && item.Rule.Chain == "web" {
+			rules++
+		}
+		set := item.Set
+		if set == nil || (set.Name != "ipv4" && set.Name != "ipv6") {
+			continue
+		}
+		ipv4 = ipv4 || set.Name == "ipv4"
+		ipv6 = ipv6 || set.Name == "ipv6"
+		for _, value := range set.Elem {
+			addr, err := netip.ParseAddr(value)
+			if err != nil || family(addr) != set.Name {
+				return nil, errors.New("invalid login firewall member")
+			}
+			members[addr] = struct{}{}
+		}
+	}
+	if !ipv4 || !ipv6 || !input || rules < 2 {
+		return nil, errors.New("incomplete login firewall table")
+	}
+	return members, nil
 }
 
 func runCommand(ctx context.Context, input, name string, args ...string) error {
@@ -127,19 +183,28 @@ func (p *hostPolicy) apply(ctx context.Context, bans []loginprotection.Ban) []in
 			result[i] = ingressResult{"failed", "failed"}
 			continue
 		}
-		result[i].firewall = ban.FirewallStatus
-		if ban.FirewallStatus != "applied" {
-			result[i].firewall = "applied"
-			if err := p.updateKernel(ctx, addr, ban.Active); err != nil {
-				log.Print(err)
-				result[i].firewall = "failed"
-			}
+		// Restore may have rebuilt nftables from an older Nginx file when
+		// only one layer succeeded. Reassert both layers on every retry.
+		result[i].firewall = "applied"
+		if err := p.updateKernel(ctx, addr, ban.Active); err != nil {
+			log.Print(err)
+			result[i].firewall = "failed"
 		}
 		result[i].nginx = "applied"
 		if ban.Active {
 			desired[addr] = struct{}{}
 		} else {
 			delete(desired, addr)
+		}
+	}
+	members, readErr := p.readKernel(ctx)
+	if readErr != nil {
+		log.Printf("could not verify login firewall: %v", readErr)
+	}
+	for i, ban := range bans {
+		addr, _ := netip.ParseAddr(ban.IP)
+		if _, listed := members[addr]; readErr != nil || listed != ban.Active {
+			result[i].firewall = "failed"
 		}
 	}
 	if err := p.updateNginx(ctx, desired); err != nil {
