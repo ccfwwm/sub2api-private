@@ -1,7 +1,7 @@
 <template>
   <AppLayout>
     <div class="space-y-6">
-      <UsageStatsCards :stats="usageStats" />
+      <UsageStatsCards :stats="usageStats" show-cache-rate />
       <!-- Charts Section -->
       <div class="space-y-4">
         <div class="card p-4">
@@ -125,6 +125,7 @@
         <div v-show="activeTab === 'usage'" class="overflow-hidden rounded-b-2xl">
           <UsageTable
             flat
+            show-cache-rate
             :data="usageLogs"
             :loading="loading"
             :columns="visibleColumns"
@@ -521,6 +522,9 @@ const loadChartData = async () => {
 }
 const applyFilters = () => {
   pagination.page = 1
+  // A previous filter's totals and rows must not appear under the new selection.
+  usageStats.value = null
+  usageLogs.value = []
   invalidateModelStatsCache()
   loadLogs()
   loadStats()
