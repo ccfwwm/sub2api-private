@@ -32,7 +32,7 @@ GPTIMAGE_SQL = {'266_gptimageweb_compatibility.sql': 'd1b865635c19cb3534dd4a9f74
 OLLAMA_SQL = {'265_ollama_cloud_channel_monitor_provider.sql': 'a93cec8b10e5ef88f350fdfa5acd5f92ef3f6457078c82654e8b83c645c01cdc'}
 
 
-BILLING_RELEASE = 'v1.3.75'
+BILLING_RELEASE = 'v1.3.76'
 BILLING_SQL = {'267_service_billing.sql': '76b645151e1b0784c3d7a46510bd9b059719abdb3aeea52c9de7644deb2664f0'}
 BILLING_TABLES = ('billing_services', 'billing_products', 'billing_price_versions', 'billing_authorizations', 'billing_grants', 'billing_orders', 'billing_price_snapshots', 'billing_usage_events', 'billing_transactions', 'billing_receivables', 'billing_anomalies', 'billing_operations')
 
