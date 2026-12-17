@@ -19,6 +19,7 @@ import { resolveRouteDocumentTitle } from './title'
  */
 const routes: RouteRecordRaw[] = [
   { path: '/media-capabilities', name: 'MediaCapabilities', component: () => import('@/views/public/MediaCapabilitiesView.vue'), meta: { requiresAuth: false, title: '多媒体模型能力' } },
+  { path: '/media-playback/:taskId/artifacts/:artifactKey', name: 'MediaArtifactPlayback', component: () => import('@/views/MediaArtifactPlaybackView.vue'), meta: { requiresAuth: true, title: '媒体播放' } },
   { path: '/docs', name: 'MediaDocs', component: () => import('@/views/public/MediaDocsView.vue'), meta: { requiresAuth: false, title: 'Docs', titleKey: 'nav.interfaceDocs' } },
   { path: '/media-docs', redirect: to => ({ name: 'MediaDocs', query: to.query, hash: to.hash }) },
   { path: '/docs/imagevideo', redirect: to => ({ name: 'MediaDocs', query: to.query, hash: to.hash }) },

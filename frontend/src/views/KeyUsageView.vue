@@ -535,6 +535,14 @@ const displayPcts = ref<number[]>([])
 
 const ringTrackColor = computed(() => isDark.value ? '#222222' : '#F0F0EE')
 
+let ringFrame = 0
+let ringDelay = 0
+let disposed = false
+function stopRingAnimation() {
+  if (ringFrame) window.cancelAnimationFrame(ringFrame)
+  window.clearTimeout(ringDelay)
+}
+
 interface RingItem {
   title: string
   pct: number
@@ -551,12 +559,15 @@ function getRingOffset(ring: RingItem): number {
 }
 
 function triggerRingAnimation(items: RingItem[]) {
+  if (disposed) return
+  stopRingAnimation()
   ringAnimated.value = false
   displayPcts.value = items.map(() => 0)
 
   nextTick(() => {
-    requestAnimationFrame(() => {
-      setTimeout(() => {
+    if (disposed) return
+    ringFrame = window.requestAnimationFrame(() => {
+      ringDelay = window.setTimeout(() => {
         ringAnimated.value = true
 
         // Animate percentage numbers
@@ -569,9 +580,9 @@ function triggerRingAnimation(items: RingItem[]) {
           const p = Math.min(elapsed / duration, 1)
           const ease = 1 - Math.pow(1 - p, 3)
           displayPcts.value = targets.map(target => Math.round(ease * target))
-          if (p < 1) requestAnimationFrame(tick)
+          if (p < 1) ringFrame = window.requestAnimationFrame(tick)
         }
-        requestAnimationFrame(tick)
+        ringFrame = window.requestAnimationFrame(tick)
       }, 50)
     })
   })
@@ -925,6 +936,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  disposed = true
+  stopRingAnimation()
   if (resetTimer) clearInterval(resetTimer)
 })
 </script>

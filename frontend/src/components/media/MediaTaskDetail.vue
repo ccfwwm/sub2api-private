@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { amountText, netUnits } from './mediaBilling'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { mediaAPI, type MediaTaskReview, type MediaTaskRecord } from '@/api/media'
 const props = defineProps<{ record: MediaTaskRecord | null; admin?: boolean }>()
@@ -11,8 +12,7 @@ const error = ref(''), notice = ref(''), busy = ref(false), action = ref('review
 const disposition = ref('refund')
 const operationKey = ref(crypto.randomUUID())
 const number = (v: unknown) => v == null ? '—' : String(v)
-const ledgerUnits = (v: string | undefined) => { const [whole = '0', fraction = ''] = (v || '0').split('.'); return BigInt(whole) * 100000000n + BigInt(fraction.padEnd(8, '0').slice(0, 8)) }
-const netCharge = (task: MediaTaskRecord['task']) => { const units = ledgerUnits(task.billing.accepted) + ledgerUnits(task.billing.settled) - ledgerUnits(task.billing.refunded); return `${units / 100000000n}.${String(units % 100000000n).padStart(8, '0')}` }
+const netCharge = (task: MediaTaskRecord['task']) => amountText(netUnits(task), false)
 const review = ref<MediaTaskReview | null>(null), loading = ref(false)
 const current = computed(() => review.value?.record || props.record)
 const latestResponse = computed(() => review.value?.upstream_response ?? review.value?.response)

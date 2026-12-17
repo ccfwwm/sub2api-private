@@ -8,6 +8,8 @@ import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
 import MediaTaskDetail from './MediaTaskDetail.vue'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { imagevideoModels } from '@/data/imagevideoDocs'
 
@@ -16,6 +18,12 @@ const { locale } = useI18n()
 const tr = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const tasks = ref<MediaTaskRecord[]>([]), total = ref(0), loading = ref(false), error = ref(''), copied = ref('')
 const selected = ref<MediaTaskRecord | null>(null), page = ref(1), pageSize = ref(getPersistedPageSize()), sortOrder = ref<'asc' | 'desc'>('desc')
+type ArtifactLink = { url: string; expires_at: number }
+type PreviewItem = { row: MediaTaskRecord; key: string; type: string; mimeType: string; url: string }
+const artifactLinks = ref<Record<string, ArtifactLink>>({})
+const artifactBusy = ref('')
+const exporting = ref(false)
+const previewItem = ref<PreviewItem | null>(null)
 const filters = reactive({ task_id: '', model: '', media_type: '', status: '', settlement_state: '', api_key_id: '', group_id: '', user_id: '', account_id: '' })
 const groups = ref<{ value: string; label: string }[]>([])
 const names = reactive({ user: '', key: '', account: '' })
@@ -26,15 +34,15 @@ try { const saved = JSON.parse(localStorage.getItem(storageKey.value) || 'null')
 const showColumns = ref(false), showFilters = ref(false)
 const allColumns = computed(() => [
   ...(props.admin ? [{ key: 'user', label: tr('用户','User') }, { key: 'account', label: tr('账号','Account') }] : []),
-  { key: 'key', label: tr('API 密钥','API key') }, { key: 'model', label: tr('模型 / 任务 ID','Model / task ID') },
-  { key: 'group', label: tr('分组','Group') }, { key: 'type', label: tr('媒体类型','Media type') },
+  { key: 'key', label: tr('API 密钥','API key') }, { key: 'model', label: tr('模型','Model') }, { key: 'task_id', label: tr('任务 ID','Task ID') },
+  { key: 'group', label: tr('分组','Group') }, { key: 'type', label: tr('媒体类型','Media type') }, { key: 'preview', label: tr('媒体预览','Preview') }, { key: 'export', label: tr('导出','Export') },
   { key: 'status', label: tr('任务状态','Task status') }, { key: 'costs', label: tr('费用','Charge') },
   ...(props.admin ? [{ key: 'cost', label: tr('账号成本','Account cost') }, { key: 'margin', label: tr('毛利','Margin') }] : []),
   { key: 'duration', label: tr('生成耗时','Elapsed') }, { key: 'created_at', label: tr('创建时间','Created'), sortable: true },
   { key: 'actions', label: tr('操作','Actions') }
 ])
 const columns = computed(() => allColumns.value.filter(c => !hidden.value.includes(c.key)))
-const optionalColumns = computed(() => allColumns.value.filter(c => !['model','actions'].includes(c.key)))
+const optionalColumns = computed(() => allColumns.value.filter(c => !['model','task_id','actions'].includes(c.key)))
 const modelOptions = computed(() => [...new Set([...imagevideoModels.map(m => m.id), ...tasks.value.map(r => r.task.model)])])
 const typeOptions = computed(() => [{ value: '', label: tr('全部类型','All types') }, ...['image','video','audio'].map(value => ({ value, label: ({image:tr('图片','Image'),video:tr('视频','Video'),audio:tr('音乐','Music')} as Record<string,string>)[value] }))])
 const statusLabel = (status: string) => ({ queued:tr('待提交 / 提交中','Pending / submitting'), in_progress:tr('上游处理中','Upstream processing'), completed:tr('已完成','Completed'), failed:tr('失败','Failed'), unknown:tr('待核对','Unknown') }[status] || status)
@@ -42,10 +50,122 @@ const taskStatusLabel = (row: MediaTaskRecord) => row.task.status === 'queued' ?
 const settlementLabel = (status: string) => ({ held:tr('预留中','Held'), pending_usage:tr('待结算','Pending usage'), settled:tr('已结算','Settled'), released:tr('已释放','Released'), manual_review:tr('人工核对','Manual review') }[status] || status)
 const statusOptions = computed(() => [{ value: '', label: tr('全部状态','All statuses') }, ...['queued','in_progress','completed','failed','unknown'].map(value => ({value,label:statusLabel(value)}))])
 const settlementOptions = computed(() => [{value:'',label:tr('全部账务状态','All billing states')}, ...['held','pending_usage','settled','released','manual_review'].map(value => ({value,label:settlementLabel(value)}))])
-const money = (value: string | null | undefined) => value == null ? '—' : '$' + Number(value).toFixed(8).replace(/0+$/, '').replace(/\.$/, '')
+function ledgerUnits(value: string | null | undefined): bigint {
+  const raw = String(value || '0').trim()
+  const negative = raw.startsWith('-')
+  const unsigned = negative ? raw.slice(1) : raw
+  const [whole = '0', fraction = ''] = unsigned.split('.')
+  const units = BigInt(whole || '0') * 100000000n + BigInt((fraction + '00000000').slice(0, 8))
+  return negative ? -units : units
+}
+function amountText(units: bigint, trim = true) {
+  const negative = units < 0n
+  const absolute = negative ? -units : units
+  const whole = absolute / 100000000n
+  let fraction = String(absolute % 100000000n).padStart(8, '0')
+  if (trim) fraction = fraction.replace(/0+$/, '')
+  return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`
+}
+const money = (value: string | null | undefined) => value == null ? '—' : '$' + amountText(ledgerUnits(value))
+const taskNetUnits = (row: MediaTaskRecord) => ledgerUnits(row.task.billing.accepted) + ledgerUnits(row.task.billing.settled) - ledgerUnits(row.task.billing.refunded)
 const elapsed = (r: MediaTaskRecord) => r.task.completed_at ? `${Math.max(0,r.task.completed_at-r.task.created_at)} s` : ['failed','unknown'].includes(r.task.status) ? '—' : tr('进行中','In progress')
+const artifactID = (row: MediaTaskRecord, key: string) => `${row.task.id}:${key}`
+const iconForArtifact = (type: string): 'image' | 'music' | 'video' => type === 'image' ? 'image' : type === 'audio' ? 'music' : 'video'
+const canAccessArtifact = (row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) => artifact.available && (props.admin || row.task.status === 'completed')
+const appendDownload = (url: string) => `${url}${url.includes('?') ? '&' : '?'}download=1`
+const artifactLabel = (artifact: MediaTaskRecord['task']['data'][number]) => artifact.key || artifact.mime_type || artifact.type
+const artifactPlaybackUrl = (row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) => `${window.location.origin}/media-playback/${encodeURIComponent(row.task.id)}/artifacts/${encodeURIComponent(artifact.key)}`
 let requestVersion = 0, searchTimer: ReturnType<typeof setTimeout> | undefined
 const searchVersions = { user: 0, key: 0, account: 0 }
+async function loadArtifactLink(row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) {
+  if (!canAccessArtifact(row, artifact)) return ''
+  const id = artifactID(row, artifact.key), existing = artifactLinks.value[id]
+  if (existing && existing.expires_at * 1000 > Date.now() + 10_000) return existing.url
+  artifactBusy.value = id
+  try {
+    const access = await mediaAPI.artifactAccess(row.task.id, artifact.key, props.admin)
+    artifactLinks.value = { ...artifactLinks.value, [id]: access }
+    return access.url
+  } catch (e) {
+    error.value = (e as Error).message || tr('获取媒体链接失败','Failed to get media link')
+    return ''
+  } finally {
+    if (artifactBusy.value === id) artifactBusy.value = ''
+  }
+}
+function queryForPage(pageNumber: number, pageSizeValue: number, filterSnapshot = filters, sortSnapshot = sortOrder.value, startDate = props.startDate, endDate = props.endDate): MediaTaskQuery {
+  const query: MediaTaskQuery = { page: pageNumber, page_size: pageSizeValue, sort_by: 'created_at', sort_order: sortSnapshot }
+  for (const [key, value] of Object.entries(filterSnapshot)) if (value) (query as Record<string, unknown>)[key] = key.endsWith('_id') && key !== 'task_id' ? Number(value) : value
+  if (props.admin && startDate) query.start_time = new Date(startDate + 'T00:00:00').toISOString()
+  if (props.admin && endDate) { const end = new Date(endDate + 'T00:00:00'); end.setDate(end.getDate() + 1); query.end_time = end.toISOString() }
+  return query
+}
+
+function csvCell(value: unknown) {
+  let text = value == null ? '' : String(value)
+  if (/^[=+\-@]/.test(text)) text = `'${text}`
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+async function exportTasks() {
+  if (exporting.value || total.value === 0) return
+  exporting.value = true
+  try {
+    const filterSnapshot = { ...filters }, sortSnapshot = sortOrder.value, startDate = props.startDate, endDate = props.endDate
+    const rows: MediaTaskRecord[] = []
+    const exportPageSize = 1000
+    let pages = Math.max(1, Math.ceil(total.value / exportPageSize))
+    for (let exportPage = 1; exportPage <= pages; exportPage++) {
+      const result = await mediaAPI.taskPage(props.admin, queryForPage(exportPage, exportPageSize, filterSnapshot, sortSnapshot, startDate, endDate))
+      rows.push(...result.items)
+      if (exportPage === 1) pages = Math.max(1, result.pages || Math.ceil(result.total / exportPageSize))
+      if (result.items.length === 0) break
+    }
+    const headers = [tr('创建时间', 'Created at'), tr('API 密钥', 'API key'), tr('密钥 ID', 'API key ID'), tr('模型', 'Model'), tr('任务 ID', 'Task ID'), tr('产物序号', 'Artifact #'), tr('媒体类型', 'Media type'), tr('任务状态', 'Status'), tr('账务状态', 'Billing state'), tr('受理费', 'Accepted'), tr('结算费', 'Settled'), tr('退款', 'Refunded'), tr('任务净消费', 'Task net charge'), tr('媒体链接', 'Media URL')]
+    const detailRows = rows.flatMap(row => {
+      const artifacts = row.task.data.length ? row.task.data : [null]
+      return artifacts.map((artifact, index) => [
+        new Date(row.task.created_at * 1000).toISOString(), row.api_key_name || '', row.api_key_id || '', row.task.model, row.task.id, artifact ? index + 1 : '',
+        artifact?.type || row.media_type || '', taskStatusLabel(row), row.task.billing.state || '', index === 0 ? amountText(ledgerUnits(row.task.billing.accepted), false) : '', index === 0 ? amountText(ledgerUnits(row.task.billing.settled), false) : '', index === 0 ? amountText(ledgerUnits(row.task.billing.refunded), false) : '', index === 0 ? amountText(taskNetUnits(row), false) : '', artifact && canAccessArtifact(row, artifact) ? artifactPlaybackUrl(row, artifact) : '',
+      ])
+    })
+    const csv = [headers.map(csvCell).join(','), ...detailRows.map(row => row.map(csvCell).join(','))].join('\n')
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a'); link.href = url; link.download = `media_tasks_${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(url)
+    const XLSX = await import('xlsx')
+    const { saveAs } = await import('file-saver')
+    const detailSheet = XLSX.utils.aoa_to_sheet([headers, ...detailRows])
+    detailSheet['!cols'] = [18, 18, 12, 24, 34, 11, 13, 18, 15, 14, 14, 14, 16, 54].map(wch => ({ wch }))
+    detailRows.forEach((row, index) => {
+      const value = row[13]
+      if (typeof value !== 'string' || !value) return
+      const cell = detailSheet[XLSX.utils.encode_cell({ r: index + 1, c: 13 })]
+      if (cell) cell.l = { Target: value, Tooltip: value }
+    })
+    const summary = new Map<string, { name: string; id: number | string; tasks: number; artifacts: number; accepted: bigint; settled: bigint; refunded: bigint; net: bigint }>()
+    rows.forEach(row => {
+      const key = `${row.api_key_id || 0}:${row.api_key_name || ''}`
+      const current = summary.get(key) || { name: row.api_key_name || '', id: row.api_key_id || '', tasks: 0, artifacts: 0, accepted: 0n, settled: 0n, refunded: 0n, net: 0n }
+      current.tasks += 1; current.artifacts += row.task.data.length
+      current.accepted += ledgerUnits(row.task.billing.accepted); current.settled += ledgerUnits(row.task.billing.settled); current.refunded += ledgerUnits(row.task.billing.refunded); current.net += taskNetUnits(row)
+      summary.set(key, current)
+    })
+    const summaryHeaders = [tr('API 密钥', 'API key'), tr('密钥 ID', 'API key ID'), tr('任务数', 'Tasks'), tr('产物数', 'Artifacts'), tr('受理费', 'Accepted'), tr('结算费', 'Settled'), tr('退款', 'Refunded'), tr('净消费', 'Net charge')]
+    const summaryRows = [...summary.values()].map(item => [item.name, item.id, item.tasks, item.artifacts, Number(amountText(item.accepted, false)), Number(amountText(item.settled, false)), Number(amountText(item.refunded, false)), Number(amountText(item.net, false))])
+    const summarySheet = XLSX.utils.aoa_to_sheet([summaryHeaders, ...summaryRows])
+    summarySheet['!cols'] = [24, 12, 12, 12, 16, 16, 16, 16].map(wch => ({ wch }))
+    const workbook = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(workbook, detailSheet, tr('媒体任务', 'Media tasks')); XLSX.utils.book_append_sheet(workbook, summarySheet, tr('按密钥汇总', 'By API key'))
+    saveAs(new Blob([XLSX.write(workbook, { bookType: 'xlsx', type: 'array', bookSST: false })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `media_tasks_${new Date().toISOString().slice(0, 10)}.xlsx`)
+  } catch (e) {
+    error.value = (e as Error).message || tr('导出失败', 'Export failed')
+  } finally { exporting.value = false }
+}
+async function previewArtifact(row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) {
+  const url = await loadArtifactLink(row, artifact)
+  if (!url) return
+  previewItem.value = { row, key: artifact.key, type: artifact.type, mimeType: artifact.mime_type, url }
+}
 async function refresh() {
   const version = ++requestVersion; loading.value = true; error.value = ''
   const query: MediaTaskQuery = { page: page.value, page_size: pageSize.value, sort_by: 'created_at', sort_order: sortOrder.value }
@@ -114,6 +234,7 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
       <div class="w-full sm:w-60"><label class="input-label">{{ tr('任务 ID','Task ID') }}</label><input v-model="filters.task_id" class="input" :placeholder="tr('完整任务 ID','Exact task ID')" @change="apply" /></div>
       <div class="ml-auto flex items-center gap-2">
         <button class="btn btn-secondary" :disabled="loading" @click="refresh">{{ tr('刷新','Refresh') }}</button>
+        <button class="btn btn-secondary" :disabled="loading || exporting || total === 0" @click="exportTasks">{{ exporting ? tr('导出中…','Exporting…') : tr('导出筛选结果','Export filtered') }}</button>
         <button class="btn btn-secondary" @click="reset">{{ tr('重置','Reset') }}</button>
         <div class="relative"><button class="btn btn-secondary" @click="showColumns = !showColumns">{{ tr('列设置','Columns') }}</button><div v-if="showColumns" class="absolute right-0 top-full z-30 mt-2 w-48 rounded-lg border bg-white p-2 shadow-lg dark:border-dark-600 dark:bg-dark-800"><label v-for="c in optionalColumns" :key="c.key" class="flex cursor-pointer items-center gap-2 p-2 text-sm"><input type="checkbox" :checked="!hidden.includes(c.key)" @change="toggleColumn(c.key)" />{{ c.label }}</label></div></div>
       </div>
@@ -123,11 +244,14 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
       <template #cell-user="{ row }"><span class="text-primary-600 dark:text-primary-400">{{ row.user_email || `#${row.user_id}` }}</span></template>
       <template #cell-account="{ row }">{{ row.account_name || `#${row.account_id}` }}</template>
       <template #cell-key="{ row }">{{ row.api_key_name || `#${row.api_key_id}` }}</template>
-      <template #cell-model="{ row }"><p class="font-medium">{{ row.task.model }}</p><button class="mt-1 max-w-64 truncate text-xs text-gray-400 hover:text-primary-600" :title="row.task.id" @click="copyID(row.task.id)">{{ copied === row.task.id ? tr('已复制','Copied') : row.task.id }}</button></template>
+      <template #cell-model="{ row }"><p class="font-medium">{{ row.task.model }}</p></template>
+      <template #cell-task_id="{ row }"><button class="max-w-64 truncate text-xs text-gray-500 hover:text-primary-600 dark:text-dark-300 dark:hover:text-primary-400" :title="row.task.id" @click="copyID(row.task.id)">{{ copied === row.task.id ? tr('已复制','Copied') : row.task.id }}</button></template>
       <template #cell-group="{ row }"><span class="rounded bg-primary-50 px-2 py-1 text-xs text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">{{ row.group_name || `#${row.group_id}` }}</span></template>
       <template #cell-type="{ row }">{{ typeOptions.find(o => o.value === row.media_type)?.label || row.media_type }}</template>
+      <template #cell-preview="{ row }"><div class="flex flex-wrap items-center gap-1.5"><button v-for="artifact in row.task.data" :key="artifact.key" type="button" class="media-action media-action-preview" :disabled="!canAccessArtifact(row, artifact) || artifactBusy === artifactID(row, artifact.key)" :title="`${tr('预览','Preview')} ${artifactLabel(artifact)}`" @click="previewArtifact(row, artifact)"><Icon :name="iconForArtifact(artifact.type)" size="sm" /><span class="sr-only">{{ artifactLabel(artifact) }}</span></button><span v-if="!row.task.data.length" class="text-xs text-gray-400">—</span></div></template>
+      <template #cell-export="{ row }"><div class="flex max-w-72 flex-col gap-1"><template v-for="artifact in row.task.data" :key="artifact.key"><a v-if="canAccessArtifact(row, artifact)" :href="artifactPlaybackUrl(row, artifact)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" class="media-link" :title="artifactPlaybackUrl(row, artifact)"><Icon :name="iconForArtifact(artifact.type)" size="xs" /><span class="truncate">{{ tr('播放', 'Play') }} · {{ artifactLabel(artifact) }}</span></a><span v-else class="text-xs text-gray-400">{{ artifact.unavailable_reason === 'expired' ? tr('已到期','Expired') : tr('暂无链接','No link') }}</span></template><span v-if="!row.task.data.length" class="text-xs text-gray-400">—</span></div></template>
       <template #cell-status="{ row }"><span class="rounded px-2 py-1 text-xs" :class="row.task.status === 'completed' ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400' : row.task.status === 'failed' ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'">{{ taskStatusLabel(row) }}</span><p class="mt-2 text-xs text-gray-400">{{ settlementLabel(row.task.billing.state) }}</p></template>
-      <template #cell-costs="{ row }"><span class="font-medium text-green-600 dark:text-green-400">{{ money(String(Number(row.task.billing.accepted) + Number(row.task.billing.settled) - Number(row.task.billing.refunded))) }}</span><p v-if="Number(row.task.billing.refunded)" class="mt-1 text-xs text-gray-400">{{ tr('退款','Refund') }} {{ money(row.task.billing.refunded) }}</p></template>
+      <template #cell-costs="{ row }"><span class="font-medium text-green-600 dark:text-green-400">{{ money(amountText(taskNetUnits(row), false)) }}</span><p v-if="ledgerUnits(row.task.billing.refunded) !== 0n" class="mt-1 text-xs text-gray-400">{{ tr('退款','Refund') }} {{ money(row.task.billing.refunded) }}</p></template>
       <template #cell-cost="{ row }">{{ money(row.cost_amount) }}<p class="text-xs text-gray-400">{{ row.cost_status || tr('未知','Unknown') }}</p></template>
       <template #cell-margin="{ row }">{{ money(row.margin_amount) }}</template>
       <template #cell-duration="{ row }">{{ elapsed(row) }}</template>
@@ -140,5 +264,34 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
     </DataTable>
     <Pagination v-if="total > 0" :page="page" :total="total" :page-size="pageSize" show-jump @update:page="page = $event; refresh()" @update:page-size="pageSize = $event; apply()" />
     <MediaTaskDetail :record="selected" :admin="admin" @close="selected = null" @updated="refresh" />
+    <BaseDialog :show="Boolean(previewItem)" :title="previewItem ? `${tr('媒体预览','Media preview')} · ${previewItem.key}` : tr('媒体预览','Media preview')" width="wide" close-on-click-outside @close="previewItem = null">
+      <div v-if="previewItem" class="space-y-4">
+        <img v-if="previewItem.type === 'image'" :src="previewItem.url" :alt="previewItem.key" class="mx-auto max-h-[70vh] max-w-full rounded-xl object-contain" referrerpolicy="no-referrer" />
+        <video v-else-if="previewItem.type === 'video'" :src="previewItem.url" controls autoplay preload="metadata" class="max-h-[70vh] w-full rounded-xl bg-black" />
+        <audio v-else-if="previewItem.type === 'audio'" :src="previewItem.url" controls autoplay preload="metadata" class="w-full" />
+        <div v-else class="rounded-lg border p-4 text-sm text-gray-500 dark:border-dark-600">{{ previewItem.mimeType }}</div>
+        <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500"><span>{{ previewItem.mimeType }}</span><a :href="appendDownload(previewItem.url)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" class="btn btn-secondary">{{ tr('下载原文件','Download original') }}</a></div>
+      </div>
+    </BaseDialog>
   </section>
 </template>
+
+<style scoped>
+.media-action,
+.media-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  border-radius: .5rem;
+  transition: transform .18s ease, color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+.media-action { width: 2rem; height: 2rem; justify-content: center; color: #2563eb; background: #eff6ff; }
+.media-action:hover:not(:disabled) { transform: translateY(-2px); color: #1d4ed8; box-shadow: 0 5px 14px #2563eb2b; }
+.media-action:disabled { cursor: not-allowed; opacity: .35; }
+.media-link { width: fit-content; max-width: 100%; color: #2563eb; font-size: .75rem; }
+.media-link:hover { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
+.media-link-pending { border: 0; background: transparent; padding: 0; }
+.dark .media-action { color: #93c5fd; background: #172554; }
+.dark .media-link { color: #93c5fd; }
+@media (prefers-reduced-motion: reduce) { .media-action, .media-link { transition: none; } }
+</style>

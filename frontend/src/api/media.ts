@@ -131,8 +131,8 @@ export const mediaAPI = {
   async disable(kind: ConfigKind, id: string, expected_version: number) { return (await apiClient.post(`/admin/media/configs/${kind}/disable`, { id, expected_version })).data },
   async simulate(input: Record<string, unknown>) { return (await apiClient.post<Record<string, unknown>>('/admin/media/simulate', input)).data },
   async tasks(admin = false, before?: string) { return (await apiClient.get<MediaTaskRecord[]>(admin ? '/admin/media/tasks' : '/media/tasks', { params: { before } })).data },
-  async taskPage(admin = false, params: MediaTaskQuery = {}) {
-    return (await apiClient.get<MediaTaskPage>(admin ? '/admin/media/tasks' : '/media/tasks', { params: { page: 1, page_size: 20, ...params } })).data
+  async taskPage(admin = false, params: MediaTaskQuery = {}, signal?: AbortSignal) {
+    return (await apiClient.get<MediaTaskPage>(admin ? '/admin/media/tasks' : '/media/tasks', { params: { page: 1, page_size: 20, ...params }, signal })).data
   },
   async verifyCost(id: string, amount: string, evidence: string, expected_version: number, key: string) {
     return (await apiClient.post(`/admin/media/tasks/${encodeURIComponent(id)}/cost`, { amount, evidence, expected_version }, { headers: { 'Idempotency-Key': key } })).data

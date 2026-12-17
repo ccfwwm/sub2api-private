@@ -96,6 +96,14 @@ h1, h2, h3, p { margin-top: 0; }
 .hero .button.secondary { background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--ink); border-color: var(--line); }
 .hero .button.secondary:hover { background: var(--mist); color: var(--ink); border-color: var(--accent); }
 .hero :is(a,button):focus-visible { outline-color: var(--accent); }
+.hero-actions .button { animation: landing-cta-float 4.8s ease-in-out infinite; }
+.hero-actions .button:nth-child(2) { animation-delay: -2.1s; }
+.hero-actions .button svg:last-child { transition: transform .22s ease; }
+.hero-actions .button:is(:hover, :focus-visible) { animation-play-state: paused; }
+.hero-actions .button:is(:hover, :focus-visible) svg:last-child { transform: translateX(4px); }
+@media (max-width: 420px) {
+  .hero-actions .button { gap: 6px; padding-inline: 12px; }
+}
 code { font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace; }
 .hero-bottom { position: relative; z-index: 4; }
 
@@ -163,6 +171,10 @@ code { font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace; }
   from { opacity: .62; transform: scale(1.075); }
   to { opacity: 1; transform: none; }
 }
+@keyframes landing-cta-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
 .quickstart-example { margin-top: 17px; }
 .quickstart-example summary {
   width: fit-content; min-height: 44px; padding: 10px 4px; border-radius: 4px;
@@ -229,4 +241,6 @@ code { font-family: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace; }
 }
 @media (prefers-reduced-motion: reduce) {
   .nav, .nav[data-open] { transform: none; transition: opacity .15s ease, visibility 0s; }
+  .hero-actions .button { animation: none; }
+  .hero-actions .button svg:last-child { transition: none; }
 }

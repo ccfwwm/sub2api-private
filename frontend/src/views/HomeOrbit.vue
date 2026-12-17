@@ -1,5 +1,5 @@
 <template>
-  <figure ref="map" class="hero-map" :data-ready="ready ? '' : undefined" :aria-label="t('home.orbit.orbitLabel')" @pointerover="updateFocus" @pointerout="updateFocus" @focusin="updateFocus" @focusout="updateFocus">
+  <figure ref="map" class="hero-map" :data-ready="ready ? '' : undefined" :aria-label="t('home.orbit.orbitLabel')">
     <div ref="stage" class="map-stage">
       <div
         class="earth"
@@ -49,12 +49,13 @@
         <span class="satellite-details">{{ t('home.orbit.models.' + model.id) }}</span>
       </component>
     </div>
-    <figcaption class="orbit-controls" :aria-hidden="ready ? undefined : true">
+    <figcaption class="orbit-controls sr-only" :aria-hidden="ready ? undefined : true">
       <span>{{ t('home.orbit.dragGlobe') }}</span>
       <button v-if="ready && autoMotion" type="button" @click="toggleMotion">
         {{ t(paused ? 'home.orbit.resumeMotion' : 'home.orbit.pauseMotion') }}
       </button>
     </figcaption>
+    <p class="sr-only" :aria-hidden="ready ? undefined : true">{{ t('home.orbit.globeKeyboard') }}</p>
   </figure>
 </template>
 <script setup lang="ts">
@@ -104,15 +105,13 @@ let loading = false
 let failed = false
 let disposed = false
 let visible = false
-let held = false
 let cancelStart: (() => void) | undefined
-let focusFrame = 0
 let pointer: { id: number; x: number; y: number; sensitivity: number } | undefined
 
 function sync() {
   const available = visible && !disposed && !document.hidden && !connection?.saveData
   autoMotion.value = !preference.matches && !connection?.saveData
-  const run = available && ready.value && autoMotion.value && !paused.value && !held && !dragging.value
+  const run = available && ready.value && autoMotion.value && !paused.value && !dragging.value
   map.value?.toggleAttribute('data-running', run)
   globe?.setRunning(run)
   if (!available || globe || loading || failed || cancelStart) return
@@ -153,7 +152,12 @@ function sync() {
 function startDrag(event: PointerEvent) {
   if (!ready.value || pointer || !event.isPrimary || event.button !== 0) return
   const target = event.currentTarget as HTMLElement
-  target.setPointerCapture(event.pointerId)
+  try {
+    target.setPointerCapture(event.pointerId)
+  } catch {
+    // The browser may already have cancelled a touch gesture.
+    return
+  }
   pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, sensitivity: 3 / target.clientWidth }
   dragging.value = true
   sync()
@@ -161,6 +165,7 @@ function startDrag(event: PointerEvent) {
 
 function moveDrag(event: PointerEvent) {
   if (!pointer || event.pointerId !== pointer.id) return
+  event.preventDefault()
   const yaw = (event.clientX - pointer.x) * pointer.sensitivity
   const pitch = (event.clientY - pointer.y) * pointer.sensitivity
   pointer.x = event.clientX
@@ -169,7 +174,15 @@ function moveDrag(event: PointerEvent) {
 }
 
 function endDrag(event: PointerEvent) {
-  if (event.pointerId !== pointer?.id) return
+  if (!pointer || event.pointerId !== pointer.id) return
+  const target = event.currentTarget as HTMLElement
+  const id = pointer.id
+  cancelDrag()
+  if (target.hasPointerCapture?.(id)) target.releasePointerCapture(id)
+}
+
+function cancelDrag() {
+  if (!pointer) return
   pointer = undefined
   dragging.value = false
   sync()
@@ -188,19 +201,17 @@ function toggleMotion() {
   sync()
 }
 
-function updateFocus() {
-  cancelAnimationFrame(focusFrame)
-  focusFrame = requestAnimationFrame(() => {
-    held = Boolean(stage.value?.querySelector('a.satellite:hover, a.satellite:focus'))
-    sync()
-  })
+function onVisibilityChange() {
+  if (document.hidden) cancelDrag()
+  sync()
 }
 
 onMounted(() => {
   visible = true
   preference.addEventListener?.('change', sync)
   connection?.addEventListener('change', sync)
-  document.addEventListener('visibilitychange', sync)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  window.addEventListener('blur', cancelDrag)
   if (map.value && 'IntersectionObserver' in window) {
     visible = false
     observer = new IntersectionObserver(([entry]) => {
@@ -215,11 +226,11 @@ onBeforeUnmount(() => {
   disposed = true
   observer?.disconnect()
   cancelStart?.()
-  cancelAnimationFrame(focusFrame)
+  window.removeEventListener('blur', cancelDrag)
   globe?.dispose()
   preference.removeEventListener?.('change', sync)
   connection?.removeEventListener('change', sync)
-  document.removeEventListener('visibilitychange', sync)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
 
