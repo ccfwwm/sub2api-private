@@ -532,9 +532,10 @@ func (t *mediaAccountTester) work(r *mediaTestRecord, submit bool) {
 	defer cancel()
 	finish := func(state string, err error) {
 		r.Result.State = state
-		if state == "completed" || state == "failed" {
+		switch state {
+		case "completed", "failed":
 			r.Result.Stage = "completed"
-		} else if state == "unknown" {
+		case "unknown":
 			r.Result.Stage = "recovery_query"
 		}
 		now := time.Now().UTC()
