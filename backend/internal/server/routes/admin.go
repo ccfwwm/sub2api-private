@@ -38,6 +38,9 @@ func RegisterAdminRoutes(
 	admin.Use(middleware.AdminComplianceGuard(settingService))
 	// 受限密钥的账户操作走独立资源校验，普通管理员保持原处理器。
 	admin.Use(h.Admin.Account.ScopedAdminKeyAccounts)
+	if h.ServiceBilling != nil {
+		h.ServiceBilling.Admin(admin, gin.HandlerFunc(stepUpAuth))
+	}
 	{
 		if h.Media != nil {
 			admin.PUT("/media/model-descriptions", h.ModelPlaza.SaveMediaDescription)
@@ -218,6 +221,7 @@ func registerContentModerationRoutes(admin *gin.RouterGroup, h *handler.Handlers
 	{
 		risk.GET("/config", h.Admin.ContentModeration.GetConfig)
 		risk.PUT("/config", h.Admin.ContentModeration.UpdateConfig)
+		risk.GET("/accounts/search", h.Admin.ContentModeration.SearchAccounts)
 		risk.POST("/api-keys/test", h.Admin.ContentModeration.TestAPIKeys)
 		risk.GET("/status", h.Admin.ContentModeration.GetStatus)
 		risk.GET("/logs", h.Admin.ContentModeration.ListLogs)

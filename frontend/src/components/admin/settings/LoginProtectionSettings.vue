@@ -62,10 +62,15 @@
         <h3 class="font-semibold">{{ t('admin.settings.loginProtection.bans') }}</h3>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="btn btn-secondary btn-sm" :disabled="busy || bansLoading" @click="reload">{{ t('common.refresh') }}</button>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="retry">{{ t('admin.settings.loginProtection.retry') }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="busy || !summary.outstanding" @click="retry">{{ t('admin.settings.loginProtection.retry') }} ({{ summary.outstanding }})</button>
         </div>
       </div>
-      <p v-if="bansLoading" role="status">{{ t('common.loading') }}</p>
+      <p v-if="banError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ banError }}</p>
+      <p v-if="actionError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ actionError }}</p>
+      <p v-if="summary.failed" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ t('admin.settings.loginProtection.failedHint', { count: summary.failed }) }}</p>
+      <p v-if="summary.delayed" role="alert" class="text-sm text-amber-700 dark:text-amber-300">{{ t('admin.settings.loginProtection.delayed', { count: summary.delayed }) }}</p>
+      <p v-if="banNotice" role="status" class="text-sm text-gray-600 dark:text-gray-300">{{ banNotice }}</p>
+      <p v-if="bansLoading && !bansLoaded" role="status">{{ t('common.loading') }}</p>
       <p v-else-if="bansLoaded && bans.length === 0" class="text-sm text-gray-500">{{ t('admin.settings.loginProtection.empty') }}</p>
       <div v-else-if="bans.length" class="overflow-x-auto">
         <table class="w-full text-left text-sm">
@@ -85,14 +90,15 @@
               <td class="whitespace-nowrap p-2">{{ new Date(ban.banned_at).toLocaleString(locale) }}</td>
               <td class="p-2">
                 {{ ban.reason === 'reserved_email_prefix' ? t('admin.settings.loginProtection.reservedPrefix') : ban.reason }}
-                <span v-if="!ban.active" class="block text-xs text-gray-500">{{ t('admin.settings.loginProtection.unbanRequested') }}</span>
+                <span class="block text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.loginProtection.requestedAt', { time: new Date(ban.updated_at).toLocaleString(locale) }) }}</span>
               </td>
-              <td class="p-2">{{ status(ban.firewall_status) }}</td>
-              <td class="p-2">{{ status(ban.nginx_status) }}</td>
+              <td v-for="layer in layers" :key="layer" class="whitespace-nowrap p-2">
+                <span class="inline-flex rounded px-2 py-1 text-xs font-medium" :class="statusColor[ban[layer]]">{{ status(ban[layer], ban.active) }}</span>
+              </td>
               <td class="p-2">
                 <div class="flex gap-2 whitespace-nowrap">
-                  <button type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="sync(ban.ip)">{{ t('admin.settings.loginProtection.sync') }}</button>
-                  <button v-if="ban.active" type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="unbanIP = ban.ip">{{ t('admin.settings.loginProtection.unban') }}</button>
+                  <button type="button" class="btn btn-secondary btn-sm" :disabled="busy || !!banError" @click="sync(ban)">{{ ban.active ? t('admin.settings.loginProtection.sync') : t('admin.settings.loginProtection.syncRemoval') }}</button>
+                  <button v-if="ban.active" type="button" class="btn btn-secondary btn-sm" :disabled="busy || !!banError" @click="unbanTarget = ban">{{ t('admin.settings.loginProtection.unban') }}</button>
                 </div>
               </td>
             </tr>
@@ -102,10 +108,10 @@
       <Pagination v-if="total > 0" :page="page" :page-size="pageSize" :total="total" @update:page="changePage" @update:page-size="changePageSize" />
     </div>
     <ConfirmDialog
-      :show="!!unbanIP"
+      :show="!!unbanTarget"
       :title="t('admin.settings.loginProtection.unban')"
-      :message="t('admin.settings.loginProtection.unbanConfirm', { ip: unbanIP })"
-      @cancel="unbanIP = ''"
+      :message="t('admin.settings.loginProtection.unbanConfirm', { ip: unbanTarget?.ip ?? '' })"
+      @cancel="unbanTarget = null"
       @confirm="unban"
     />
     <TotpStepUpDialog :controller="stepUp" />
@@ -113,7 +119,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as api from '@/api/admin/loginProtection'
 import type { LoginIPBan, LoginProtectionSettings } from '@/api/admin/loginProtection'
@@ -135,9 +141,22 @@ const bansLoaded = ref(false)
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
-const unbanIP = ref('')
+const unbanTarget = ref<LoginIPBan | null>(null)
 const error = ref('')
 const notice = ref('')
+const banError = ref('')
+const actionError = ref('')
+const banNotice = ref('')
+const summary = ref({ outstanding: 0, failed: 0, delayed: 0 })
+const layers = ['firewall_status', 'nginx_status'] as const
+const statusColor = {
+  applied: 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300',
+  failed: 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+  pending: 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
+}
+let poll: ReturnType<typeof setTimeout> | undefined
+let disposed = false
+let watching = false
 const maxMinutes = 90 * 24 * 60
 let listRequest = 0
 
@@ -152,11 +171,11 @@ const valid = computed(() => {
       inRange(minutes, maxMinutes) && (i === 0 || minutes > tiers[i - 1]))
 })
 
-function status(value: LoginIPBan['firewall_status']) {
+function status(value: LoginIPBan['firewall_status'], active: boolean) {
   switch (value) {
-    case 'applied': return t('admin.settings.loginProtection.applied')
-    case 'failed': return t('admin.settings.loginProtection.failed')
-    default: return t('admin.settings.loginProtection.pending')
+    case 'applied': return active ? t('admin.settings.loginProtection.applied') : t('admin.settings.loginProtection.removed')
+    case 'failed': return active ? t('admin.settings.loginProtection.failed') : t('admin.settings.loginProtection.removalFailed')
+    default: return active ? t('admin.settings.loginProtection.pending') : t('admin.settings.loginProtection.removing')
   }
 }
 
@@ -184,6 +203,8 @@ async function loadSettings() {
 }
 
 async function loadBans() {
+  if (disposed) return
+  clearTimeout(poll)
   const request = ++listRequest
   bansLoading.value = true
   try {
@@ -192,9 +213,24 @@ async function loadBans() {
       bans.value = result.items
       total.value = result.total
       bansLoaded.value = true
+      banError.value = ''
+      summary.value = result.summary
+      if (result.summary.outstanding) {
+        watching = true
+        banNotice.value = t('admin.settings.loginProtection.tracking', { count: result.summary.outstanding })
+        const slow = result.summary.delayed || result.summary.failed
+        poll = setTimeout(loadBans, slow ? 10000 : 2000)
+      } else if (watching) {
+        watching = false
+        banNotice.value = t('admin.settings.loginProtection.completed')
+      }
     }
   } catch (cause) {
-    if (request === listRequest) error.value = extractApiErrorMessage(cause, t('admin.settings.loginProtection.loadFailed'))
+    if (request === listRequest) {
+      banError.value = extractApiErrorMessage(cause, t('admin.settings.loginProtection.loadFailed'))
+      banNotice.value = ''
+      if (watching) poll = setTimeout(loadBans, 10000)
+    }
   } finally {
     if (request === listRequest) bansLoading.value = false
   }
@@ -202,6 +238,7 @@ async function loadBans() {
 
 async function reload() {
   error.value = ''
+  actionError.value = ''
   await Promise.all([settings.value ? Promise.resolve() : loadSettings(), loadBans()])
 }
 
@@ -215,14 +252,36 @@ async function changePageSize(value: number) {
   await changePage(1)
 }
 
-async function submit(action: () => Promise<string>, refreshBans: boolean) {
+async function submitBan(action: () => Promise<boolean | number>) {
   if (busy.value) return
+  busy.value = true
+  clearTimeout(poll)
+  listRequest++
+  bansLoading.value = false
+  banNotice.value = ''
+  actionError.value = ''
+  watching = false
+  try {
+    watching = Boolean(await stepUp.run(action))
+    if (watching) page.value = 1
+    else banNotice.value = t('admin.settings.loginProtection.unchanged')
+  } catch (cause) {
+    if (!isStepUpCancelled(cause)) actionError.value = extractApiErrorMessage(cause, t('admin.settings.loginProtection.saveFailed'))
+  } finally {
+    await loadBans()
+    busy.value = false
+  }
+}
+
+async function save() {
+  const policy = settings.value
+  if (!policy || !valid.value || busy.value) return
   busy.value = true
   error.value = ''
   notice.value = ''
   try {
-    notice.value = await stepUp.run(action)
-    if (refreshBans) await loadBans()
+    settings.value = await stepUp.run(() => api.saveSettings(policy))
+    notice.value = t('admin.settings.loginProtection.saved')
   } catch (cause) {
     if (!isStepUpCancelled(cause)) error.value = extractApiErrorMessage(cause, t('admin.settings.loginProtection.saveFailed'))
   } finally {
@@ -230,38 +289,25 @@ async function submit(action: () => Promise<string>, refreshBans: boolean) {
   }
 }
 
-function save() {
-  const policy = settings.value
-  if (!policy || !valid.value) return
-  return submit(async () => {
-    settings.value = await api.saveSettings(policy)
-    return t('admin.settings.loginProtection.saved')
-  }, false)
-}
-
-function sync(ip: string) {
-  return submit(async () => {
-    await api.syncIP(ip)
-    return t('admin.settings.loginProtection.queued')
-  }, true)
+function sync(ban: LoginIPBan) {
+  return submitBan(() => api.syncIP(ban.ip, ban.revision))
 }
 
 function unban() {
-  const ip = unbanIP.value
-  unbanIP.value = ''
-  if (!ip) return
-  return submit(async () => {
-    await api.unban(ip)
-    return t('admin.settings.loginProtection.queued')
-  }, true)
+  const target = unbanTarget.value
+  unbanTarget.value = null
+  if (!target) return
+  return submitBan(() => api.unban(target.ip, target.revision))
 }
 
 function retry() {
-  return submit(async () => {
-    const count = await api.retryOutstanding()
-    return t('admin.settings.loginProtection.retried', { count })
-  }, true)
+  return submitBan(api.retryOutstanding)
 }
 
 onMounted(reload)
+onUnmounted(() => {
+  disposed = true
+  listRequest++
+  clearTimeout(poll)
+})
 </script>

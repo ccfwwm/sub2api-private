@@ -52,7 +52,18 @@
                 {{ formatTokens(stats?.total_cache_read_tokens || 0) }}
               </span>
             </span>
+            <template v-if="showCacheRate">
+              <span class="mt-1 flex items-center justify-between gap-3 text-gray-300">
+                <span>{{ t('admin.usage.totalInput') }}</span>
+                <span class="tabular-nums">{{ cache?.totalInput?.toLocaleString() ?? '—' }}</span>
+              </span>
+              <span class="mt-2 block border-t border-gray-700 pt-2 text-gray-300">{{ t('admin.usage.cacheRateHint') }}</span>
+            </template>
           </HelpTooltip>
+        </p>
+        <p v-if="showCacheRate" class="mt-1 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+          {{ t('admin.usage.cacheRate') }}
+          <CacheRateBadge :rate="cache?.rate ?? null" />
         </p>
       </div>
     </div>
@@ -93,17 +104,26 @@ import type { AdminUsageStatsResponse } from '@/api/admin/usage'
 import type { UsageStatsResponse } from '@/types'
 import Icon from '@/components/icons/Icon.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import { promptCache } from '@/utils/usageCache'
+import CacheRateBadge from './CacheRateBadge.vue'
 
 const props = withDefaults(defineProps<{
   stats: (AdminUsageStatsResponse | UsageStatsResponse) | null
   showAccountCost?: boolean
+  showCacheRate?: boolean
   strikeStandardCost?: boolean
 }>(), {
   showAccountCost: true,
+  showCacheRate: false,
   strikeStandardCost: false,
 })
 
 const { t } = useI18n()
+
+const cache = computed(() => {
+  const stats = props.stats
+  return stats && promptCache(stats.total_input_tokens, stats.total_cache_read_tokens, stats.total_cache_creation_tokens)
+})
 
 const totalAccountCost = computed(() => {
   const stats = props.stats as (AdminUsageStatsResponse & { total_account_cost?: number }) | null

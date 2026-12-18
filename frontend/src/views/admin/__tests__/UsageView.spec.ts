@@ -202,6 +202,32 @@ describe('admin UsageView route filters', () => {
     vi.useRealTimers()
   })
 
+  it('keeps the filtered cache totals across pages and ignores stale filter responses', async () => {
+    const wrapper = mountRouteFilteredUsageView()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    expect(wrapper.getComponent({ name: 'UsageStatsCards' }).props('showCacheRate')).toBe(true)
+    expect(wrapper.getComponent({ name: 'UsageTable' }).props('showCacheRate')).toBe(true)
+    let resolveOld!: (value: unknown) => void
+    getStats.mockClear().mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
+    vm.filters.model = 'old'
+    vm.applyFilters()
+    expect(vm.usageStats).toBeNull()
+    const current = { total_input_tokens: 30, total_cache_creation_tokens: 20, total_cache_read_tokens: 50 }
+    getStats.mockResolvedValueOnce(current)
+    vm.filters.model = 'current'
+    vm.applyFilters()
+    await flushPromises()
+    resolveOld({ ...current, total_cache_read_tokens: 0 })
+    await flushPromises()
+    expect(vm.usageStats).toEqual(current)
+    vm.handlePageChange(2)
+    await flushPromises()
+    expect(getStats).toHaveBeenCalledTimes(2)
+    expect(vm.usageStats).toEqual(current)
+    wrapper.unmount()
+  })
+
   it('shows the routed user while applying user_id to usage requests', async () => {
     routeQuery.user_id = '42'
     getById.mockResolvedValue({ id: 42, email: 'route-user@test.com' })
@@ -778,7 +804,7 @@ describe('admin UsageView ranking tab', () => {
   })
 })
 
-describe('admin UsageView model audit export', () => {
+describe('admin UsageView Excel export', () => {
 	beforeEach(() => {
 		vi.useFakeTimers()
 		list.mockReset().mockResolvedValue({ items: [], total: 0, pages: 0 })
@@ -843,5 +869,28 @@ describe('admin UsageView model audit export', () => {
 		expect(row.slice(1, 3)).toEqual(['alice@test.com', 'Alice'])
 		expect(row.slice(5, 9)).toEqual(['gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4', 'Yes'])
 		expect(saveAs).toHaveBeenCalledTimes(1)
+	})
+
+	it('exports numeric cost components for image and text-only requests', async () => {
+		exportList.mockResolvedValueOnce({
+			items: [
+				{ input_cost: 0.001, image_input_cost: 0.020, image_output_cost: 0.120, total_cost: 0.141 },
+				{ output_cost: 0.003, cache_read_cost: 0.002, cache_creation_cost: 0.004, total_cost: 0.009 },
+			],
+			total: 2,
+		})
+		const wrapper = mountRouteFilteredUsageView()
+		await (wrapper.vm as any).exportToExcel()
+
+		const headers = aoaToSheet.mock.calls[0][0][0]
+		const rows = sheetAddAoa.mock.calls[0][1]
+		const costColumns = [
+			'admin.usage.inputCost', 'admin.usage.outputCost', 'usage.imageInputCost',
+			'usage.imageOutputCost', 'admin.usage.cacheReadCost', 'admin.usage.cacheCreationCost',
+		].map(header => headers.indexOf(header))
+		expect(rows.map(row => costColumns.map(column => row[column]))).toEqual([
+			[0.001, 0, 0.020, 0.120, 0, 0],
+			[0, 0.003, 0, 0, 0.002, 0.004],
+		])
 	})
 })

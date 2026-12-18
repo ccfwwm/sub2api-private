@@ -10,7 +10,7 @@
         <LocaleSwitcher :show-flags="false" />
       </div>
     </header>
-    <AuthNebula v-if="portal" :site-name="portalSiteName" :subtitle="customSubtitle" />
+    <AuthNebula v-if="portal" :site-name="portalSiteName" :site-logo="portalLogo" :subtitle="customSubtitle" />
     <!-- Background -->
     <div
       v-if="!portal"

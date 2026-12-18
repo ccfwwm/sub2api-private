@@ -4,7 +4,8 @@ set -Eeuo pipefail
 [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]
 [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
 [[ "$DEPLOY_PORT" =~ ^[0-9]+$ ]]
-test -n "$DEPLOY_KEY" && test -n "$KNOWN_HOSTS"
+: "${DEPLOY_KEY:?Missing DEPLOY_SSH_KEY for production}"
+: "${KNOWN_HOSTS:?Missing DEPLOY_KNOWN_HOSTS for production}"
 umask 077
 ssh_dir=$(mktemp -d)
 trap 'rm -rf "$ssh_dir"' EXIT
@@ -14,21 +15,28 @@ SSH=(ssh -T -i "$ssh_dir/key" -p "$DEPLOY_PORT" -o BatchMode=yes -o IdentitiesOn
 if [[ "${1:-}" == verify ]]; then
   "${SSH[@]}" verify | tee "$ssh_dir/receipt.json"
   python3 - "$ssh_dir/receipt.json" <<'PY'
-import json,sys
-r=json.load(open(sys.argv[1])); assert r['status']=='succeeded' and r['host']=='206.82.2.46'
+import json,os,sys
+r=json.load(open(sys.argv[1]))
+assert r['status']=='succeeded' and r['host']==os.environ['DEPLOY_HOST']
+expected=os.environ.get('EXPECTED_VERSION')
+if expected and r.get('version') != expected:
+    sys.exit('The production version differs from the expected release tag.')
 PY
   cat "$ssh_dir/receipt.json" >> "$GITHUB_STEP_SUMMARY"
   exit 0
 fi
-revision=$1
-archive=$2
-[[ "$revision" =~ ^([0-9a-f]{40}|v(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+)$ ]]
-digest=$(sha256sum "$archive" | cut -d' ' -f1)
-command="deploy $revision $digest"
-if [[ "${3:-}" == --immediate ]]; then
-  command+=" --immediate"
+action=$1
+if [[ "$action" == rollback ]]; then
+  [[ "$2" =~ ^[0-9a-f]{32}$ ]]
+  "${SSH[@]}" "rollback $2" > "$ssh_dir/receipt.json"
+else
+  [[ "$action" =~ ^(deploy|deploy-reviewed|prepare)$ ]]
+  revision=$2
+  archive=$3
+  [[ "$revision" =~ ^v(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+$ ]]
+  digest=$(sha256sum "$archive" | cut -d' ' -f1)
+  "${SSH[@]}" "$action $revision $digest" < "$archive" > "$ssh_dir/receipt.json"
 fi
-"${SSH[@]}" "$command" < "$archive" > "$ssh_dir/receipt.json"
 job=$(python3 -c 'import json,re,sys; j=json.load(open(sys.argv[1])); assert re.fullmatch("[0-9a-f]{32}", j.get("id", "")); print(j["id"])' "$ssh_dir/receipt.json")
 echo "Submitted durable deployment job $job"
 for attempt in $(seq 1 660); do

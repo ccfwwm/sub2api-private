@@ -352,6 +352,15 @@ func UnifiedMediaConfig(accounts AccountRepository, groups GroupRepository, chan
 							return
 						}
 						card := mediaCardForType(*p, cap.Model, op, scope, ref, purpose, cap.MediaType)
+						if purpose == "sale" && scope == "group" && cap.MediaType == "image" && cap.MaxImageOutputs > 0 {
+							ch, ok := mediaCharge("generation", "output", "successful_outputs", p.PerRequestPrice)
+							if !ok {
+								return
+							}
+							card.SuccessPolicy = "any_output"
+							card.Reservation.MaxQuantities = map[string]string{"successful_outputs": fmt.Sprint(cap.MaxImageOutputs)}
+							card.Rules = []media.Rule{{When: map[string]any{}, Charges: []media.Charge{ch}}}
+						}
 						if card.MediaType != cap.MediaType || len(card.Rules) == 0 {
 							return
 						}

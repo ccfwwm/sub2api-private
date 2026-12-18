@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up Sub2API PostgreSQL daily
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Asia/Shanghai
+Persistent=true
+Unit=sub2api-postgres-backup@backup.service
+
+[Install]
+WantedBy=timers.target

@@ -4,7 +4,7 @@
       <symbol id="landing-icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
       <symbol id="landing-icon-external" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
       <symbol id="landing-icon-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 3 3m-6 0 2 2"/></symbol>
-      <symbol id="landing-icon-terminal" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5m8 0h6"/></symbol>
+      <symbol id="landing-icon-plaza" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
       <symbol id="landing-icon-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
       <symbol id="landing-icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
       <symbol id="landing-icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
@@ -53,7 +53,7 @@
         <div class="shell hero-bottom">
           <div class="hero-actions">
             <RouterLink class="button primary" to="/keys"><svg aria-hidden="true"><use href="#landing-icon-key"/></svg><span>{{ t('home.orbit.getKey') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg></RouterLink>
-            <a class="button secondary" href="#quickstart"><svg aria-hidden="true"><use href="#landing-icon-terminal"/></svg><span>{{ t('home.orbit.quickstart') }}</span></a>
+            <RouterLink class="button secondary" to="/model-plaza"><svg aria-hidden="true"><use href="#landing-icon-plaza"/></svg><span>{{ t('nav.modelPlaza') }}</span><svg aria-hidden="true"><use href="#landing-icon-arrow"/></svg></RouterLink>
           </div>
         </div>
       </section>
@@ -73,7 +73,7 @@
             </div>
             <details class="quickstart-example">
               <summary>
-                <svg aria-hidden="true"><use href="#landing-icon-terminal"/></svg> {{ t('home.orbit.quickTitle') }}
+                <svg aria-hidden="true"><use href="#landing-icon-plaza"/></svg> {{ t('home.orbit.quickTitle') }}
               </summary>
               <p>{{ t('home.orbit.quickDescription') }}</p>
               <div class="code-panel">

@@ -9,6 +9,15 @@ const componentSource = readFileSync(componentPath, 'utf8')
 const stylePath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../style.css')
 const styleSource = readFileSync(stylePath, 'utf8')
 
+describe('AppSidebar studio links', () => {
+  it('keeps Creative Studio and drops the retired image studio across sidebar modes', () => {
+    expect(componentSource).toContain("path: '/creative-studio'")
+    expect(componentSource).toContain("label: '词元创意坊'")
+    expect(componentSource).not.toContain('/image-studio')
+    expect(componentSource).not.toContain('getImageStudioConfig')
+  })
+})
+
 describe('AppSidebar custom SVG styles', () => {
   it('does not override uploaded SVG fill or stroke colors', () => {
     expect(componentSource).toContain('.sidebar-svg-icon {')

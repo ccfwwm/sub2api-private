@@ -44,6 +44,23 @@ const stats = {
 }
 
 describe('UsageStatsCards', () => {
+  it('uses all filtered input tokens, excluding output, and hides the badge by default', async () => {
+    const wrapper = mount(UsageStatsCards, {
+      props: { stats: { ...stats, total_requests: 2 } },
+      global: { stubs: { Icon: true, Teleport: true } },
+    })
+    const badge = '[data-testid="cache-rate"]'
+    expect(wrapper.find(badge).exists()).toBe(false)
+    await wrapper.setProps({ showCacheRate: true })
+    expect(wrapper.get(badge).text()).toBe('16.4%')
+    expect(wrapper.get('[role="tooltip"]').text()).toContain('134')
+    await wrapper.setProps({ stats: null })
+    expect(wrapper.get(badge).text()).toBe('—')
+    await wrapper.setProps({ stats: { ...stats, total_cache_read_tokens: 0 } })
+    expect(wrapper.get(badge).text()).toBe('0.0%')
+    wrapper.unmount()
+  })
+
   it('shows cache token breakdown values', () => {
     const wrapper = mount(UsageStatsCards, {
       props: {

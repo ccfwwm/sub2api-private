@@ -35,7 +35,7 @@
       <template v-if="isAdmin">
         <!-- Admin Section -->
         <div class="sidebar-section">
-          <template v-for="item in adminNavItems" :key="item.path">
+          <template v-for="(item, index) in adminNavItems" :key="item.path">
             <!-- Collapsible group (has children) -->
             <template v-if="item.children?.length">
               <button
@@ -48,7 +48,7 @@
                 :title="sidebarCollapsed ? item.label : undefined"
                 @click="handleGroupClick(item)"
               >
-                <component :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+                <component :is="item.icon" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0']" />
                 <span
                   class="sidebar-label sidebar-label-flex"
                   :class="{ 'sidebar-label-collapsed': sidebarCollapsed }"
@@ -64,14 +64,14 @@
               <!-- Children -->
               <div v-if="!sidebarCollapsed && isGroupExpanded(item)" class="mb-1 ml-4 border-l border-gray-200 pl-2 dark:border-dark-600">
                 <router-link
-                  v-for="child in item.children"
+                  v-for="(child, childIndex) in item.children"
                   :key="child.path"
                   :to="child.path"
                   class="sidebar-link mb-0.5 py-1.5 text-sm"
                   :class="{ 'sidebar-link-active': isActive(child.path) }"
                   @click="handleMenuItemClick(child.path)"
                 >
-                  <component :is="child.icon" class="h-4 w-4 flex-shrink-0" />
+                  <component :is="child.icon" :class="['sidebar-icon', `sidebar-icon-${(index + childIndex + 1) % 8}`, 'h-4', 'w-4', 'flex-shrink-0']" />
                   <span>{{ child.label }}</span>
                 </router-link>
               </div>
@@ -96,8 +96,8 @@
               "
               @click="handleMenuItemClick(item.path)"
             >
-              <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-              <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+              <span v-if="item.iconSvg" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0', 'sidebar-svg-icon']" v-html="sanitizeSvg(item.iconSvg)"></span>
+              <component v-else :is="item.icon" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0']" />
               <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
             </router-link>
           </template>
@@ -112,7 +112,7 @@
           </div>
 
           <router-link
-            v-for="item in personalNavItems"
+            v-for="(item, index) in personalNavItems"
             :key="item.path"
             :to="item.path"
             class="sidebar-link mb-1"
@@ -123,8 +123,8 @@
             :rel="item.newTab ? 'noopener' : undefined"
             @click="handleMenuItemClick(item.path)"
           >
-            <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-            <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+            <span v-if="item.iconSvg" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0', 'sidebar-svg-icon']" v-html="sanitizeSvg(item.iconSvg)"></span>
+            <component v-else :is="item.icon" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0']" />
             <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
           </router-link>
         </div>
@@ -134,7 +134,7 @@
       <template v-else-if="!appStore.backendModeEnabled">
         <div class="sidebar-section">
           <router-link
-            v-for="item in userNavItems"
+            v-for="(item, index) in userNavItems"
             :key="item.path"
             :to="item.path"
             class="sidebar-link mb-1"
@@ -145,8 +145,8 @@
             :rel="item.newTab ? 'noopener' : undefined"
             @click="handleMenuItemClick(item.path)"
           >
-            <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-            <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+            <span v-if="item.iconSvg" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0', 'sidebar-svg-icon']" v-html="sanitizeSvg(item.iconSvg)"></span>
+            <component v-else :is="item.icon" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0']" />
             <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
           </router-link>
         </div>
@@ -192,7 +192,7 @@ import { consoleBrandLogo } from '@/utils/branding'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
-import { getCreativeStudioConfig, getImageStudioConfig } from '@/api/imageStudio'
+import { getCreativeStudioConfig } from '@/api/creativeStudio'
 
 interface NavItem {
   path: string
@@ -472,6 +472,10 @@ const ServerIcon = {
     )
 }
 
+const menuIcon = (name: InstanceType<typeof Icon>['$props']['name']) => ({
+  render: () => h(Icon, { name, strokeWidth: 1.8 })
+})
+
 const PluginIcon = {
   render: () => h(Icon, { name: 'cube' })
 }
@@ -682,21 +686,13 @@ const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
 const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
-const imageStudioEnabled = ref(false)
 const creativeStudioEnabled = ref(false)
 const creativeStudioNavItem: NavItem = {
   path: '/creative-studio',
   label: '词元创意坊',
-  icon: BatchImageIcon,
+  icon: menuIcon('sparkles'),
   featureFlag: () => creativeStudioEnabled.value
 }
-const imageStudioNavItem = computed<NavItem>(() => ({
-  path: '/image-studio',
-  label: t('nav.imageStudio'),
-  icon: BatchImageIcon,
-  newTab: true,
-  featureFlag: () => imageStudioEnabled.value
-}))
 
 // buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"子菜单共享这组声明）。
 // withDashboard=true 时包含仪表盘（用户端），false 时不含（管理员的个人区已经有独立仪表盘入口）。
@@ -710,14 +706,14 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   }
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
-    imageStudioNavItem.value,
     creativeStudioNavItem,
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
-    { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ChannelIcon, featureFlag: flagModelPlaza },
-    { path: '/media-capabilities', label: t('nav.mediaCapabilities'), icon: BatchImageIcon },
-    { path: '/docs', label: t('nav.interfaceDocs'), icon: BatchImageIcon },
+    { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: menuIcon('cube'), featureFlag: flagModelPlaza },
+    { path: '/media-capabilities', label: t('nav.mediaCapabilities'), icon: menuIcon('video') },
+    { path: '/docs', label: t('nav.interfaceDocs'), icon: menuIcon('book') },
+    { path: '/service-billing', label: t('nav.serviceUsage'), icon: menuIcon('calculator') },
     { path: '/usage', label: t('nav.usage'), icon: ChartIcon, hideInSimpleMode: true },
-    { path: '/media-tasks', label: t('nav.mediaTasks'), icon: BatchImageIcon },
+    { path: '/media-tasks', label: t('nav.mediaTasks'), icon: menuIcon('play') },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels },
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription },
@@ -789,12 +785,12 @@ const adminNavItems = computed((): NavItem[] => {
     {
       path: '/admin/media?tab=accounts',
       label: t('nav.mediaManagement'),
-      icon: GlobeIcon,
+      icon: menuIcon('video'),
       children: [
         { path: '/admin/media?tab=accounts', label: t('nav.mediaAccounts'), icon: GlobeIcon },
-        { path: '/admin/media?tab=templates', label: t('nav.mediaTemplates'), icon: GlobeIcon },
-        { path: '/admin/media?tab=diagnostics', label: t('nav.mediaDiagnostics'), icon: GlobeIcon },
-        { path: '/admin/media?tab=tasks', label: t('nav.mediaTasks'), icon: GlobeIcon },
+        { path: '/admin/media?tab=templates', label: t('nav.mediaTemplates'), icon: menuIcon('document') },
+        { path: '/admin/media?tab=diagnostics', label: t('nav.mediaDiagnostics'), icon: menuIcon('beaker') },
+        { path: '/admin/media?tab=tasks', label: t('nav.mediaTasks'), icon: menuIcon('play') },
       ],
     },
     { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement },
@@ -808,7 +804,7 @@ const adminNavItems = computed((): NavItem[] => {
       featureFlag: flagRiskControl,
       children: [
         { path: '/admin/risk-control', label: t('nav.contentModeration'), icon: ShieldIcon },
-        { path: '/admin/prompt-audit', label: t('nav.promptAudit'), icon: ShieldIcon },
+        { path: '/admin/prompt-audit', label: t('nav.promptAudit'), icon: menuIcon('clipboard') },
       ],
     },
     { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: TicketIcon, hideInSimpleMode: true },
@@ -839,9 +835,10 @@ const adminNavItems = computed((): NavItem[] => {
         { path: '/admin/orders/plans', label: t('nav.paymentPlans'), icon: CreditCardIcon },
       ],
     },
-    { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ChannelIcon, featureFlag: flagModelPlaza },
-    { path: '/media-capabilities', label: t('nav.mediaCapabilities'), icon: BatchImageIcon },
-    { path: '/docs', label: t('nav.interfaceDocs'), icon: BatchImageIcon },
+    { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: menuIcon('cube'), featureFlag: flagModelPlaza },
+    { path: '/media-capabilities', label: t('nav.mediaCapabilities'), icon: menuIcon('video') },
+    { path: '/docs', label: t('nav.interfaceDocs'), icon: menuIcon('book') },
+    { path: '/admin/service-billing', label: t('nav.serviceBilling'), icon: ChartIcon },
     { path: '/admin/usage', label: t('nav.usage'), icon: ChartIcon },
     { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: ShieldIcon, hideInSimpleMode: true }
   ]
@@ -852,7 +849,6 @@ const adminNavItems = computed((): NavItem[] => {
   if (authStore.isSimpleMode) {
     const filtered = visible.filter(item => !item.hideInSimpleMode)
     filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon })
-    if (imageStudioEnabled.value) filtered.push(imageStudioNavItem.value)
     if (creativeStudioEnabled.value) filtered.push(creativeStudioNavItem)
     if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon })
     filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon })
@@ -958,11 +954,6 @@ watch(
 onMounted(() => {
   void refreshBatchImageAccess()
   void getCreativeStudioConfig().then((settings) => { creativeStudioEnabled.value = settings.enabled }).catch(() => { creativeStudioEnabled.value = false })
-  void getImageStudioConfig().then((settings) => {
-    imageStudioEnabled.value = settings.enabled
-  }).catch(() => {
-    imageStudioEnabled.value = false
-  })
   // Restore sidebar scroll position after route change re-mounts the component
   if (appStore.sidebarScrollTop > 0 && sidebarNavRef.value) {
     void nextTick(() => {
@@ -1102,9 +1093,38 @@ onBeforeUnmount(() => {
   color: currentColor;
 }
 
+.sidebar-icon { transition: color .2s ease, transform .2s ease, filter .2s ease; }
+.sidebar-icon-0 { color: #2563eb; }
+:global(.dark .sidebar-icon-0) { color: #60a5fa; }
+.sidebar-icon-1 { color: #7c3aed; }
+:global(.dark .sidebar-icon-1) { color: #a78bfa; }
+.sidebar-icon-2 { color: #059669; }
+:global(.dark .sidebar-icon-2) { color: #34d399; }
+.sidebar-icon-3 { color: #c96b06; }
+:global(.dark .sidebar-icon-3) { color: #f59e0b; }
+.sidebar-icon-4 { color: #db2777; }
+:global(.dark .sidebar-icon-4) { color: #f472b6; }
+.sidebar-icon-5 { color: #0891b2; }
+:global(.dark .sidebar-icon-5) { color: #22d3ee; }
+.sidebar-icon-6 { color: #e11d48; }
+:global(.dark .sidebar-icon-6) { color: #fb7185; }
+.sidebar-icon-7 { color: #9333ea; }
+:global(.dark .sidebar-icon-7) { color: #c084fc; }
+.sidebar-link:is(:hover, :focus-visible) .sidebar-icon { transform: translateY(-2px) scale(1.08); filter: drop-shadow(0 3px 8px currentColor); }
+.sidebar-link-active .sidebar-icon { animation: sidebar-icon-pulse 2.8s ease-in-out infinite; }
+
+@keyframes sidebar-icon-pulse {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 7px currentColor); }
+}
+
 .sidebar-svg-icon :deep(svg) {
   display: block;
   width: 1.25rem;
   height: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-icon, .sidebar-link-active .sidebar-icon { animation: none; transition: none; }
 }
 </style>

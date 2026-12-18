@@ -145,7 +145,7 @@ type Ban struct {
 	Reason         string    `json:"reason"`
 	BannedAt       time.Time `json:"banned_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
-	Revision       int64     `json:"-"`
+	Revision       int64     `json:"revision"`
 	FirewallStatus string    `json:"firewall_status"`
 	NginxStatus    string    `json:"nginx_status"`
 }
@@ -179,13 +179,13 @@ func (s *Store) Blocked(ctx context.Context, ip netip.Addr) (bool, error) {
 	return active, err
 }
 
-func (s *Store) Unban(ctx context.Context, ip netip.Addr) (bool, error) {
-	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET active = false, "+enqueue+" WHERE ip = $1::inet AND active", ip.String())
+func (s *Store) Unban(ctx context.Context, ip netip.Addr, revision int64) (bool, error) {
+	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET active = false, "+enqueue+" WHERE ip = $1::inet AND active AND ($2::bigint = 0 OR revision = $2)", ip.String(), revision)
 	return changed(result, err)
 }
 
-func (s *Store) Resync(ctx context.Context, ip netip.Addr) (bool, error) {
-	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET "+enqueue+" WHERE ip = $1::inet", ip.String())
+func (s *Store) Resync(ctx context.Context, ip netip.Addr, revision int64) (bool, error) {
+	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET "+enqueue+" WHERE ip = $1::inet AND ($2::bigint = 0 OR revision = $2)", ip.String(), revision)
 	return changed(result, err)
 }
 
@@ -205,13 +205,26 @@ func changed(result sql.Result, err error) (bool, error) {
 	return count != 0, err
 }
 
-func (s *Store) List(ctx context.Context, page, pageSize int) ([]Ban, int, error) {
-	var total int
-	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM login_ip_bans").Scan(&total); err != nil {
-		return nil, 0, err
+type BanSummary struct {
+	Total       int `json:"total"`
+	Outstanding int `json:"outstanding"`
+	Failed      int `json:"failed"`
+	Delayed     int `json:"delayed"`
+}
+
+func (s *Store) List(ctx context.Context, page, pageSize int) ([]Ban, BanSummary, error) {
+	var summary BanSummary
+	err := s.db.QueryRowContext(ctx, `SELECT count(*),
+		count(*) FILTER (WHERE `+outstanding+`),
+		count(*) FILTER (WHERE firewall_status = 'failed' OR nginx_status = 'failed'),
+		count(*) FILTER (WHERE (firewall_status = 'pending' OR nginx_status = 'pending')
+			AND updated_at < now() - interval '60 seconds')
+		FROM login_ip_bans`).Scan(&summary.Total, &summary.Outstanding, &summary.Failed, &summary.Delayed)
+	if err != nil {
+		return nil, BanSummary{}, err
 	}
 	bans, err := s.queryBans(ctx, "SELECT "+banFields+" FROM login_ip_bans ORDER BY updated_at DESC, ip LIMIT $1 OFFSET $2", pageSize, (page-1)*pageSize)
-	return bans, total, err
+	return bans, summary, err
 }
 
 func (s *Store) BanByIP(ctx context.Context, ip string) (Ban, error) {

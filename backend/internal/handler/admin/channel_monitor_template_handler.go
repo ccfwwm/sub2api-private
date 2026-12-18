@@ -37,7 +37,7 @@ type channelMonitorTemplateCreateRequest struct {
 	CustomResponseJSONPath        string                    `json:"custom_response_json_path"`
 	CustomResponseRequireNonEmpty *bool                     `json:"custom_response_require_non_empty"`
 	Name                          string                    `json:"name" binding:"required,max=100"`
-	Provider                      string                    `json:"provider" binding:"required,oneof=openai anthropic gemini grok imagevideo"`
+	Provider                      string                    `json:"provider" binding:"required,oneof=openai anthropic gemini grok imagevideo ollama_cloud"`
 	APIMode                       string                    `json:"api_mode" binding:"omitempty,oneof=chat_completions responses"`
 	Description                   string                    `json:"description" binding:"max=500"`
 	ExtraHeaders                  map[string]string         `json:"extra_headers"`

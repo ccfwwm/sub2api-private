@@ -303,6 +303,9 @@ func snapshotForAccount(cards []PriceCard, cap Capability, req Request, identity
 	if err != nil {
 		return Snapshot{}, Calculation{}, err
 	}
+	if cap.MaxImageOutputs > 0 && (len(rule.Charges) != 1 || rule.Charges[0].QuantitySource != "successful_outputs" || len(req.Quantities["requested_images"]) != 1) {
+		return Snapshot{}, Calculation{}, fail(422, "invalid_image_price", "Per-output pricing is required")
+	}
 	quote, maximum, err := Quote(sale, rule, req, identity)
 	if err != nil {
 		return Snapshot{}, quote, err
@@ -359,7 +362,7 @@ func (e *Engine) PrepareRequest(ctx context.Context, cap Capability, operation s
 }
 
 func (e *Engine) externalizeRequest(ctx context.Context, cap Capability, req *Request) error {
-	if cap.Template == nil || cap.Template.MaterialStorage.Mode != "r2_private" {
+	if cap.MaxImageOutputs == 0 && (cap.Template == nil || cap.Template.MaterialStorage.Mode != "r2_private") {
 		return nil
 	}
 	if e.MaterialExternalizer == nil {
@@ -453,6 +456,11 @@ func (e *Engine) Create(ctx context.Context, cap Capability, operation string, p
 }
 
 func (e *Engine) persistTask(ctx context.Context, id, blob string, snapshot Snapshot, req Request, accountID int64, idem, hash string) (StoredTask, error) {
+	if snapshot.Capability.MaxImageOutputs > 0 {
+		if err := e.externalizeRequest(ctx, snapshot.Capability, &req); err != nil {
+			return StoredTask{}, err
+		}
+	}
 	path, err := e.Blobs.WriteJSON(id, blob, req)
 	if err != nil {
 		return StoredTask{}, err
@@ -731,6 +739,9 @@ func (e *Engine) collectArtifacts(ctx context.Context, t StoredTask, artifacts [
 	}
 	seen := map[string]string{}
 	for _, artifact := range artifacts {
+		if n := t.Snapshot.Request.Quantities["requested_images"]; len(n) == 1 && fmt.Sprint(len(seen)) == n[0] {
+			break
+		}
 		// A stale worker may finish an HTTP download after losing its lease.
 		// Epoch-specific files keep it from replacing a newer worker's output.
 		publicKey := artifact.Key
@@ -769,8 +780,19 @@ func (e *Engine) collectArtifacts(ctx context.Context, t StoredTask, artifacts [
 				return err
 			}
 		}
+		var outputURL string
+		if t.Snapshot.Capability.MaxImageOutputs > 0 {
+			outputURL, err = e.publishImage(ctx, path, artifact.MIME)
+			if err != nil {
+				_ = os.Remove(path)
+				continue
+			}
+		}
 		var referenced string
-		err = e.Store.DB.QueryRowContext(ctx, `INSERT INTO media_artifacts(task_id,key,media_type,mime_type,size_bytes,duration_seconds,content_hash,file_path,available,filename) SELECT $1,$2,$3,$4,$5,$6,$7,$8,true,$10 FROM media_tasks WHERE id=$1 AND lease_epoch=$9 AND settlement_state IN ('held','pending_usage') ON CONFLICT(task_id,content_hash) DO UPDATE SET available=media_artifacts.available RETURNING file_path`, t.ID, publicKey, artifact.Type, artifact.MIME, artifact.Size, artifact.Duration, hash, path, t.Epoch, safeArtifactFilename(artifact.Filename)).Scan(&referenced)
+		err = e.Store.DB.QueryRowContext(ctx, `INSERT INTO media_artifacts(task_id,key,media_type,mime_type,size_bytes,duration_seconds,content_hash,file_path,available,filename,gptimage_url)
+			SELECT $1,$2,$3,$4,$5,$6,$7,$8,true,$10,NULLIF($11,'') FROM media_tasks
+			WHERE id=$1 AND lease_epoch=$9 AND settlement_state IN ('held','pending_usage')
+			ON CONFLICT(task_id,content_hash) DO UPDATE SET available=media_artifacts.available RETURNING file_path`, t.ID, publicKey, artifact.Type, artifact.MIME, artifact.Size, artifact.Duration, hash, path, t.Epoch, safeArtifactFilename(artifact.Filename), outputURL).Scan(&referenced)
 		if err != nil {
 			return err
 		}

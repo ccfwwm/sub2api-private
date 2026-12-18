@@ -17,8 +17,7 @@ var timingGroup, _ = strconv.ParseInt(os.Getenv("SUB2API_TEXT_TIMING_GROUP"), 10
 
 // Attach only to the upstream context for this attempt. Already-pooled
 // connections still emit GotConn. No headers, URLs or prompt text are logged.
-func textAttemptTiming(c *gin.Context, gid *int64, account int64, start, forward time.Time) (context.Context, func(*service.OpenAIForwardResult, error)) {
-	ctx := c.Request.Context()
+func textAttemptTiming(ctx context.Context, c *gin.Context, gid *int64, account int64, start, forward time.Time) (context.Context, func(*service.OpenAIForwardResult, error)) {
 	if gid == nil || timingGroup <= 0 || *gid != timingGroup {
 		return ctx, func(*service.OpenAIForwardResult, error) {}
 	}

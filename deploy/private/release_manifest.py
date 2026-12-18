@@ -10,6 +10,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--version', required=True)
 parser.add_argument('--digest', required=True)
 parser.add_argument('--docs-digest', default='')
+parser.add_argument('--docs-commit', default='')
+parser.add_argument('--docs-inputs', default='')
 parser.add_argument('--output', required=True)
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
@@ -25,6 +27,8 @@ manifest = {
 if args.docs_digest:
     manifest['docs_image'] = 'ghcr.io/ccfwwm/sub2api-private-docs'
     manifest['docs_digest'] = args.docs_digest
+if args.docs_commit and args.docs_inputs:
+    manifest.update(schema=2, docs_commit=args.docs_commit, docs_inputs=args.docs_inputs)
 # Use the committed bytes for both validation and the production checksum.
 # GitHub serves LF Git blobs even when a Windows checkout uses CRLF.
 record_blob = subprocess.check_output(

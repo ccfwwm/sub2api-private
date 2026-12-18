@@ -91,6 +91,10 @@ describe('HomeOrbit globe interaction', () => {
     expect(wrapper.get('.earth').attributes('aria-label')).toBe('home.orbit.globeKeyboard')
     expect(setRunning).toHaveBeenLastCalledWith(true)
 
+    await wrapper.get('.satellite').trigger('pointerover')
+    await wrapper.get('.satellite').trigger('focus')
+    expect(setRunning).toHaveBeenLastCalledWith(true)
+
     await wrapper.get('.earth').trigger('pointerdown', {
       isPrimary: true,
       button: 0,
@@ -111,6 +115,17 @@ describe('HomeOrbit globe interaction', () => {
     )
 
     await wrapper.get('.earth').trigger('pointerup', { pointerId: 12 })
+    expect(wrapper.get('.earth').attributes('data-dragging')).toBeUndefined()
+    expect(setRunning).toHaveBeenLastCalledWith(true)
+
+    await wrapper.get('.earth').trigger('pointerdown', {
+      isPrimary: true,
+      button: 0,
+      pointerId: 13,
+      clientX: 150,
+      clientY: 140,
+    })
+    await wrapper.get('.earth').trigger('pointercancel', { pointerId: 13 })
     expect(wrapper.get('.earth').attributes('data-dragging')).toBeUndefined()
     expect(setRunning).toHaveBeenLastCalledWith(true)
 

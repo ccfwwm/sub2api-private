@@ -6,16 +6,27 @@ import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
 import type { MediaTaskQuery } from '@/api/media'
 
-const api = vi.hoisted(() => ({ page: vi.fn(), searchKey: vi.fn(), searchUser: vi.fn(), groups: vi.fn(), keys: vi.fn() }))
-vi.mock('@/api/media', () => ({ mediaAPI: { taskPage: api.page } }))
+const api = vi.hoisted(() => ({ page: vi.fn(), artifactAccess: vi.fn(), searchKey: vi.fn(), searchUser: vi.fn(), groups: vi.fn(), keys: vi.fn(), saveAs: vi.fn(), xlsxWrite: vi.fn(() => new Uint8Array([1])) }))
+vi.mock('@/api/media', () => ({ mediaAPI: { taskPage: api.page, artifactAccess: api.artifactAccess } }))
 vi.mock('@/api/admin', () => ({ adminAPI: { usage: { searchApiKeys: api.searchKey, searchUsers: api.searchUser }, groups: { list: api.groups } } }))
 vi.mock('@/api', () => ({ keysAPI: { list: api.keys }, userGroupsAPI: { getAvailable: async () => [{ id: 66, name: '图片音频视频分组' }] } }))
+vi.mock('file-saver', () => ({ saveAs: api.saveAs }))
+vi.mock('xlsx', () => ({
+  utils: {
+    aoa_to_sheet: vi.fn(() => ({})),
+    book_new: vi.fn(() => ({})),
+    book_append_sheet: vi.fn(),
+    encode_cell: vi.fn(() => 'N2'),
+  },
+  write: api.xlsxWrite,
+}))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: ref('zh'), t: (key: string) => key }) }))
 const create = (admin = false) => mount(MediaTaskHistory, { props: { admin, startDate: '2026-10-14', endDate: '2026-10-14' }, global: { stubs: { MediaTaskDetail: true } } })
 
 describe('Media task table', () => {
   beforeEach(() => {
     vi.clearAllMocks(); localStorage.clear()
+    api.artifactAccess.mockResolvedValue({ url: 'https://media.example.test/artifact', expires_at: 1890000000 })
     api.groups.mockResolvedValue({ items: [{ id: 66, name: '图片音频视频分组' }] })
     api.keys.mockResolvedValue({ items: [{ id: 3, name: '自己的 Key' }] })
     api.searchKey.mockResolvedValue([])
@@ -81,5 +92,48 @@ describe('Media task table', () => {
     expect(rows[2].text()).toContain('上游处理中')
     expect(rows[3].text()).toContain('受理核对中')
     w.unmount()
+  })
+
+  it('previews each media type and keeps the export link stable', async () => {
+    api.page.mockResolvedValueOnce({
+      items: [{
+        task: { id: 'task-media', model: 'media-model', status: 'completed', created_at: 123, data: [
+          { key: 'image-1', type: 'image', mime_type: 'image/png', available: true },
+          { key: 'audio-1', type: 'audio', mime_type: 'audio/mpeg', available: true },
+          { key: 'video-1', type: 'video', mime_type: 'video/mp4', available: true },
+        ], billing: { state: 'settled', accepted: '0.10000000', settled: '0.20000000', refunded: '0.05000000' } },
+        media_type: 'image', api_key_id: 8, api_key_name: '统计 Key'
+      }], total: 1, pages: 1, page: 1, page_size: 20
+    })
+    const w = create(); await flushPromises()
+    expect(w.findAll('.media-action')).toHaveLength(3)
+    await w.findAll('.media-action')[0].trigger('click'); await flushPromises()
+    expect(api.artifactAccess).toHaveBeenCalledWith('task-media', 'image-1', false)
+    expect(document.querySelector('img[src="https://media.example.test/artifact"]')).not.toBeNull()
+    const exportLink = w.find('a.media-link')
+    expect(exportLink.attributes('href')).toContain('/media-playback/task-media/artifacts/image-1')
+    expect(exportLink.attributes('title')).toBe(exportLink.attributes('href'))
+    w.unmount()
+  })
+
+  it('exports one charge per task and requests all filtered pages without signed URLs', async () => {
+    api.page.mockResolvedValue({
+      items: [{ task: { id: 'task-export', model: 'image-model', status: 'completed', created_at: 123, data: [
+        { key: 'one', type: 'image', mime_type: 'image/png', available: true },
+        { key: 'two', type: 'image', mime_type: 'image/png', available: true },
+      ], billing: { state: 'settled', accepted: '0.10000000', settled: '0.20000000', refunded: '0.05000000' } }, api_key_id: 8, api_key_name: '统计 Key' }],
+      total: 1, pages: 1, page: 1, page_size: 1000
+    })
+    const createObjectURL = vi.fn(() => 'blob:media-export')
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    const w = create(); await flushPromises()
+    await w.findAll('button').find(button => button.text() === '导出筛选结果')!.trigger('click'); await flushPromises()
+    expect(api.page).toHaveBeenLastCalledWith(false, expect.objectContaining({ page: 1, page_size: 1000 }))
+    expect(api.artifactAccess).not.toHaveBeenCalled()
+    expect(api.saveAs).toHaveBeenCalledOnce()
+    expect(click).toHaveBeenCalled()
+    click.mockRestore(); w.unmount()
   })
 })

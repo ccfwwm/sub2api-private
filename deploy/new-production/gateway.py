@@ -105,10 +105,14 @@ def worker(ident):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             job['status'] = 'running'
             phase('validating')
-            source = STATE / (ident + '-source')
-            extract(STATE / (ident + '.tar.gz'), source)
-            result = handler.deploy(job['revision'], source, job['prepare_only'], phase,
-                                    immediate=job.get('immediate', False))
+            if job.get('rollback'):
+                result = handler.rollback(job['rollback'], phase)
+            else:
+                source = STATE / (ident + '-source')
+                extract(STATE / (ident + '.tar.gz'), source)
+                options = {'reviewed_release': True} if job.get('reviewed_release') else {}
+                result = handler.deploy(job['revision'], source, job['prepare_only'], phase,
+                                        immediate=job.get('immediate', False), **options)
             job.update(status='succeeded', result=result)
             phase('prepared' if job['prepare_only'] else 'online_verified')
     except Exception as error:
@@ -117,10 +121,27 @@ def worker(ident):
         raise
 
 
+def submit(job):
+    ident = job['id']
+    atomic(STATE / (ident + '.json'), job)
+    log = STATE / (ident + '.log')
+    log.touch(mode=0o600)
+    run(['systemd-run', '--quiet', '--collect', '--unit=codeme-deploy-' + ident,
+         '--property=UMask=0077', '--property=Type=exec', '--property=RuntimeMaxSec=10800',
+         '--property=StandardOutput=append:' + str(log), '--property=StandardError=append:' + str(log),
+         sys.executable, str(HOME / 'gateway.py'), '_worker', ident])
+    return job
+
+
 def dispatch(words, stream):
     import handler
     if words == ['verify']:
-        return {'status': 'succeeded', 'host': '206.82.2.46', 'service': HOME.name, **handler.verify()}
+        destination = os.environ.get('SSH_CONNECTION', '').split()
+        return {'status': 'succeeded', 'host': destination[2] if len(destination) == 4 else '',
+                'service': HOME.name, **handler.verify()}
+    if len(words) == 2 and words[0] == 'rollback' and re.fullmatch('[0-9a-f]{32}', words[1]):
+        return submit(dict(id=uuid.uuid4().hex, rollback=words[1], prepare_only=False,
+                           status='queued', phase='received'))
     if len(words) == 2 and words[0] == 'status' and re.fullmatch('[0-9a-f]{32}', words[1]):
         job = read(STATE / (words[1] + '.json'))
         if job['status'] not in TERMINAL:
@@ -130,9 +151,9 @@ def dispatch(words, stream):
                 atomic(STATE / (job['id'] + '.json'), job)
         return job
     immediate = len(words) == 4 and words[0] == 'deploy' and words[3] == '--immediate'
-    if ((len(words) != 3 and not immediate) or words[0] not in ('deploy', 'prepare') or
+    if ((len(words) != 3 and not immediate) or words[0] not in ('deploy', 'prepare', 'deploy-reviewed') or
             not handler.valid_revision(words[1]) or not re.fullmatch('[0-9a-f]{64}', words[2])):
-        raise ValueError('allowed: verify; status JOB; deploy REVISION SHA256 [--immediate] < archive; prepare REVISION SHA256 < archive')
+        raise ValueError('expected verify, status, rollback, deploy, prepare or deploy-reviewed')
     ident = uuid.uuid4().hex
     archive = STATE / (ident + '.tar.gz')
     digest = hashlib.sha256()
@@ -148,15 +169,9 @@ def dispatch(words, stream):
         if digest.hexdigest() != words[2]:
             raise ValueError('release archive checksum mismatch')
         job = dict(id=ident, revision=words[1], prepare_only=words[0] == 'prepare',
+                   reviewed_release=words[0] == 'deploy-reviewed',
                    immediate=immediate, status='queued', phase='received', bytes=size)
-        atomic(STATE / (ident + '.json'), job)
-        log = STATE / (ident + '.log')
-        log.touch(mode=0o600)
-        run(['systemd-run', '--quiet', '--collect', '--unit=codeme-deploy-' + ident,
-             '--property=UMask=0077', '--property=Type=exec', '--property=RuntimeMaxSec=10800',
-             '--property=StandardOutput=append:' + str(log), '--property=StandardError=append:' + str(log),
-             sys.executable, str(HOME / 'gateway.py'), '_worker', ident])
-        return job
+        return submit(job)
     except BaseException:
         archive.unlink(missing_ok=True)
         raise

@@ -19,6 +19,7 @@ import { resolveRouteDocumentTitle } from './title'
  */
 const routes: RouteRecordRaw[] = [
   { path: '/media-capabilities', name: 'MediaCapabilities', component: () => import('@/views/public/MediaCapabilitiesView.vue'), meta: { requiresAuth: false, title: '多媒体模型能力' } },
+  { path: '/media-playback/:taskId/artifacts/:artifactKey', name: 'MediaArtifactPlayback', component: () => import('@/views/MediaArtifactPlaybackView.vue'), meta: { requiresAuth: true, title: '媒体播放' } },
   { path: '/docs', name: 'MediaDocs', component: () => import('@/views/public/MediaDocsView.vue'), meta: { requiresAuth: false, title: 'Docs', titleKey: 'nav.interfaceDocs' } },
   { path: '/media-docs', redirect: to => ({ name: 'MediaDocs', query: to.query, hash: to.hash }) },
   { path: '/docs/imagevideo', redirect: to => ({ name: 'MediaDocs', query: to.query, hash: to.hash }) },
@@ -244,6 +245,11 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/service-billing', name: 'ServiceUsage',
+    component: () => import('@/views/ServiceBilling.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Service billing', titleKey: 'nav.serviceUsage' }
+  },
+  {
     path: '/usage',
     name: 'Usage',
     component: () => import('@/views/user/UsageView.vue'),
@@ -428,16 +434,6 @@ const routes: RouteRecordRaw[] = [
     name: 'CreativeStudio',
     component: () => import('@/views/user/CreativeStudioLaunchView.vue'),
     meta: { requiresAuth: false, title: '词元创意坊' }
-  },
-  {
-    path: '/image-studio',
-    name: 'ImageStudio',
-    component: () => import('@/views/user/ImageStudioLaunchView.vue'),
-    meta: {
-      requiresAuth: false,
-      title: 'Image Studio',
-      titleKey: 'nav.imageStudio',
-    }
   },
   {
     path: '/custom/:id',
@@ -687,6 +683,11 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'admin.promptAudit.description',
       requiresRiskControl: true
     }
+  },
+  {
+    path: '/admin/service-billing', name: 'ServiceBilling',
+    component: () => import('@/views/ServiceBilling.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Service billing', titleKey: 'nav.serviceBilling' }
   },
   {
     path: '/admin/usage',

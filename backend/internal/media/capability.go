@@ -346,9 +346,13 @@ func Normalize(cap Capability, operation string, p map[string]any) (Request, err
 		if v, ok := p["size"]; ok {
 			result.Conditions["size_tier"] = v
 		}
-		// Multiple outputs remain blocked until billing can reserve them accurately.
-		if n, ok := p["n"]; ok && stringValue(n) != "1" {
-			return result, fail(400, "unsupported_output_count", "Multiple-output billing is not configured")
+		count, err := requestedImages(cap, p)
+		if err != nil {
+			return result, err
+		}
+		if cap.MaxImageOutputs > 0 {
+			result.Parameters["n"] = count
+			result.Quantities["requested_images"] = []string{strconv.Itoa(count)}
 		}
 	}
 	refs := map[string][]any{"image": {}, "video": {}, "audio": {}}
@@ -496,6 +500,11 @@ func Normalize(cap Capability, operation string, p map[string]any) (Request, err
 	frameRoles := map[string]bool{}
 	ordinaryImages := 0
 	for kind, list := range refs {
+		if cap.MaxImageOutputs > 0 && kind == "image" {
+			if limit := cap.Materials[kind].MaxCount; limit != nil && len(list) > *limit {
+				return result, fail(413, "reference_limit", "Image reference count exceeds the provider limit")
+			}
+		}
 		if len(list) > 16 {
 			return result, fail(413, "reference_limit", "Global reference limit exceeded")
 		}

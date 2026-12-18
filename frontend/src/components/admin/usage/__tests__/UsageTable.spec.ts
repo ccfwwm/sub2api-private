@@ -145,6 +145,57 @@ const baseImageRow = {
 }
 
 describe('admin UsageTable tooltip', () => {
+  it('shows the raw input denominator, cache rate and zero writes only when enabled', async () => {
+    const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', input_tokens: 30990, cache_read_tokens: 166500, output_tokens: 633 }
+    const wrapper = mount(UsageTable, {
+      props: { data: [row, { ...baseImageRow, request_id: 'image' }], columns: [] },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    try {
+      const badge = '[data-testid="cache-rate"]'
+      expect(wrapper.find(badge).exists()).toBe(false)
+      await wrapper.setProps({ showCacheRate: true })
+      expect(wrapper.findAll(badge)).toHaveLength(1)
+      expect(wrapper.get(badge).text()).toBe('84.3%')
+      expect(wrapper.get(badge).classes()).toContain('bg-emerald-100')
+      await wrapper.get('.group.relative').trigger('mouseenter')
+      const tip = wrapper.get('.fixed')
+      expect(tip.text()).toContain((197490).toLocaleString())
+      expect(tip.text()).toContain((198123).toLocaleString())
+      expect(tip.get(badge).text()).toBe('84.3%')
+      expect(tip.findAll('span').some(el => el.text() === '0')).toBe(true)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it('counts writes once, preserves cache misses and distinguishes absent data', () => {
+    const token = { ...baseImageRow, image_count: 0, billing_mode: 'token' }
+    const rows = [
+      { ...token, input_tokens: 92922, cache_read_tokens: 281800, cache_creation_tokens: 359, cache_creation_5m_tokens: 359 },
+      { ...token, input_tokens: 30, cache_read_tokens: 40, cache_creation_tokens: 30, cache_creation_12h_tokens: 30 },
+      { ...token, input_tokens: 90, cache_read_tokens: 10 },
+      { ...token, input_tokens: 100 },
+      { ...token, cache_creation_tokens: 300 },
+      { ...token, cache_read_tokens: 900 },
+      token,
+      { ...token, input_tokens: 100, cache_read_tokens: undefined },
+    ]
+    const wrapper = mount(UsageTable, {
+      props: { data: rows.map((row, i) => ({ ...row, request_id: String(i) })), columns: [], showCacheRate: true },
+      global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+    })
+    try {
+      const badges = wrapper.findAll('[data-testid="cache-rate"]')
+      expect(badges.map(el => el.text())).toEqual(['75.1%', '40.0%', '10.0%', '0.0%', '0.0%', '100.0%', '—', '—'])
+      expect(badges[1].classes()).toContain('bg-blue-100')
+      expect(badges[2].classes()).toContain('bg-orange-100')
+      expect(badges[3].classes()).toContain('bg-gray-100')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('shows the two OpenAI cache-write buckets without Anthropic lifetime labels', async () => {
     const row = { ...baseImageRow, image_count: 0, billing_mode: 'token', cache_creation_tokens: 2399, cache_creation_30m_tokens: 9, cache_creation_12h_tokens: 2390 }
     const wrapper = mount(UsageTable, {

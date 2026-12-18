@@ -16,10 +16,23 @@
 4. 首次创建 root 所有的 `/var/lib/sub2api-login-firewall` 与空的 `banned.geo`。保留已有文件。将 `http.conf` 加入 Nginx 的 `http` 层，将 `server.conf` 加入 Sub2API 线上虚拟主机。通过 `nginx -t` 后平滑重载，再启动并启用 `sub2api-login-firewall.service`。主机必须提供 `nft`、`nginx`、`systemctl`。
 5. 在隔离环境验证正常登录、伪造代理头、永久封禁和解封。查看独立的 `inet sub2api_login` nftables 表与应用后台的两项同步状态。确认生产监听连接健康后开启配置。
 
-`nftables` 的规则覆盖宿主机直连 TCP 80 和 443。Nginx 的真实 IP 拒绝规则仅安装在 Sub2API 虚拟主机。状态文件用于本机重启恢复，服务重连只补读有索引的未确认变更。手动同步按选中的 IP 或待处理记录执行。
+`nftables` 的规则覆盖宿主机直连 TCP 80 和 443。Nginx 的真实 IP 拒绝规则仅安装在 Sub2API 虚拟主机。状态文件用于本机重启恢复。监听服务会在启动、重连和每隔 30 秒补读有索引的未确认变更。通知正常时，单条变更直接触发处理。
+
+## 容器地址变化
+
+数据库运行在本机 Docker 私有网络时，在宿主机的 `/etc/sub2api-login-firewall.env` 中同时设置以下两项，保留原有连接参数和受保护网段。
+
+```ini
+SUB2API_LOGIN_POSTGRES_CONTAINER=migration-sub-postgres
+SUB2API_LOGIN_POSTGRES_NETWORK=migration-sub-net
+```
+
+主机服务每次建立数据库连接时通过 Docker CLI 获取指定网络的私有 IPv4 地址。解析失败时停止本次连接，避免向旧地址发送认证信息。未配置这两项的环境继续使用原 DSN。主应用容器无需 Docker 权限。
+
+宿主机二进制需单独更新。先保存旧二进制和环境文件，安装与发布源码一致的新二进制后重启 `sub2api-login-firewall.service`。检查数据库通知连接、后台未完成数量、`inet sub2api_login` 两个地址集合与 `banned.geo`。用隔离环境验证封禁、重复同步、解封和漏通知补偿。回滚旧版时先核实 DSN 仍指向当前数据库，再恢复二进制并重启服务。
 
 ## 故障恢复
 
-- 单个入口失败会反映在列表中。修复后在面板同步该 IP 或重试待同步项。后台审计可与宿主机的 `journalctl -u sub2api-login-firewall` 对照。
+- 列表分别显示防火墙和 Nginx 的处理结果。解封后“同步解封”只重放移除操作。超过一分钟仍有待处理记录时，检查主机服务日志、容器网络和数据库权限。仅凭 systemd 显示运行中无法判断通知连接是否正常。
 - 关闭自动封禁可以停止接收新封禁。永久规则须通过解封操作撤销。应用回滚保留新增表和已生效的主机规则。
 - 受影响的管理人员可通过既有 SSH 管理入口登录宿主机。由运维在数据库中对相应记录更新 `active = false`、递增 `revision`、置两项同步状态为 `pending`，由同一事件流程解封。
