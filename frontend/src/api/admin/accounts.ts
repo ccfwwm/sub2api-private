@@ -615,6 +615,20 @@ export interface SyncUpstreamModelsResult {
   discovery_source?: 'upstream' | 'configured_fallback'
   grok_model_diagnostics?: GrokModelDiagnostics
 }
+export interface MediaModelCandidate {
+  model_id: string
+  sources: string[]
+  media_type?: string
+  configured: boolean
+  enabled: boolean
+  template_status: string
+  pricing_status: string
+  cannot_enable_reason?: string
+}
+export async function getMediaModelCandidates(id: number): Promise<MediaModelCandidate[]> {
+  const { data } = await apiClient.get<{ items: MediaModelCandidate[] }>(`/admin/accounts/${id}/models/candidates`)
+  return data.items || []
+}
 
 export interface UpstreamModelSyncWarning {
   code: string
@@ -1181,6 +1195,7 @@ export const accountsAPI = {
   setSchedulable,
   getAvailableModels,
   syncUpstreamModels,
+  getMediaModelCandidates,
   syncUpstreamModelsPreview,
   generateAuthUrl,
   exchangeCode,

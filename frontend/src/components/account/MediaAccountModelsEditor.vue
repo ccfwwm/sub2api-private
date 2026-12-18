@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { mediaProtocolsAPI } from '@/api/media-protocols'
 import type { MediaConfigRecord } from '@/api/media'
 import { useI18n } from 'vue-i18n'
@@ -7,16 +7,17 @@ import { adminAPI } from '@/api/admin'
 import { mediaAPI } from '@/api/media'
 import AccountTestModal from '@/components/admin/account/AccountTestModal.vue'
 import MediaParameterRulesEditor from '@/components/media/MediaParameterRulesEditor.vue'
-import { accountMediaCapabilities, mergeDiscoveredMediaModels, newMediaCapability, type MediaCapability } from '@/types/media'
+import { accountMediaCapabilities, newMediaCapability, type MediaCapability } from '@/types/media'
 import type { Account } from '@/types'
 const props = defineProps<{ modelValue: MediaCapability[]; accountId?: number; account?: Account; groupIds?: number[]; baseUrl: string; apiKey?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [MediaCapability[]] }>()
 const { locale } = useI18n()
 const tr = (zh: string, en: string) => (locale?.value ?? 'zh').startsWith('zh') ? zh : en
-const candidates = ref<string[]>([]), error = ref(''), loading = ref(false), selected = ref('')
+const candidates = ref<string[]>([]), error = ref(''), loading = ref(false), selected = ref(''), manualModel = ref('')
+const modelSearch = ref(''), modelStatusFilter = ref(''), modelTypeFilter = ref(''), modelTemplateFilter = ref(''), modelPage = ref(1), modelPageSize = 10
 const retryAfterRemaining = ref(0)
 let retryTimer: ReturnType<typeof setInterval> | undefined
-const advanced = ref<number | null>(props.modelValue[0]?.adapter ? null : 0), testingModel = ref<string | null>(null)
+const advanced = ref<number | null>(null), testingModel = ref<string | null>(null)
 const templates = ref<MediaConfigRecord[]>([])
 const importNotice = ref(''), bulkTemplate = ref(''), selectedModels = ref<string[]>([])
 const effectiveTemplates = ref<Record<string, string>>({})
@@ -55,20 +56,35 @@ const mappingConflict = computed(() => props.account && props.modelValue.some(c 
   const mapping = props.account?.credentials?.model_mapping as Record<string, string> | undefined
   return mapping?.[c.model] && mapping[c.model] !== c.upstream_model
 }))
-function edit(index: number, fn: (c: MediaCapability) => void) { const all: MediaCapability[] = JSON.parse(JSON.stringify(props.modelValue)); fn(all[index]); emit('update:modelValue', all) }
-function add(model = '') { if (model && props.modelValue.some(c => c.model === model)) return; emit('update:modelValue', [...props.modelValue, newMediaCapability(model)]); advanced.value = props.modelValue.length }
-function modelID(c: MediaCapability, value: string) {
-  if (!c.upstream_model || c.upstream_model === c.model) c.upstream_model = value
-  c.model = value
-}
+const filteredModels = computed(() => props.modelValue.filter(c => {
+  const query = modelSearch.value.trim().toLowerCase()
+  const templateState = c.template_ref ? 'bound' : 'missing'
+  return (!query || `${c.model} ${c.upstream_model}`.toLowerCase().includes(query)) &&
+    (!modelStatusFilter.value || (modelStatusFilter.value === 'enabled' ? c.enabled : !c.enabled)) &&
+    (!modelTypeFilter.value || c.media_type === modelTypeFilter.value) &&
+    (!modelTemplateFilter.value || templateState === modelTemplateFilter.value)
+}))
+const modelPages = computed(() => Math.max(1, Math.ceil(filteredModels.value.length / modelPageSize)))
+const pagedModels = computed(() => filteredModels.value.slice((modelPage.value - 1) * modelPageSize, modelPage.value * modelPageSize))
+function edit(index: number, fn: (c: MediaCapability) => void) { const model = pagedModels.value[index]; const actual = model ? props.modelValue.findIndex(item => item.model === model.model) : index; const all: MediaCapability[] = JSON.parse(JSON.stringify(props.modelValue)); if (actual < 0 || !all[actual]) return; fn(all[actual]); emit('update:modelValue', all) }
+function removeModel(model: string) { emit('update:modelValue', props.modelValue.filter(item => item.model !== model)) }
+function add(model = '') { if (model && props.modelValue.some(c => c.model === model)) return; emit('update:modelValue', [...props.modelValue, newMediaCapability(model)]); advanced.value = null }
+function modelID(c: MediaCapability, value: string) { c.model = value }
+watch([modelSearch, modelStatusFilter, modelTypeFilter, modelTemplateFilter], () => { modelPage.value = 1 })
+watch(modelPages, pages => { if (modelPage.value > pages) modelPage.value = pages })
 async function sync() {
   loading.value = true; error.value = ''
   try {
-    const result = props.accountId && !props.apiKey && props.baseUrl === String(props.account?.credentials?.base_url || '') ? await adminAPI.accounts.syncUpstreamModels(props.accountId) : await adminAPI.accounts.syncUpstreamModelsPreview({platform:'imagevideo',type:'apikey',base_url:props.baseUrl,api_key:props.apiKey || String(props.account?.credentials?.api_key || '')})
-    candidates.value = result.models
-    const merged = mergeDiscoveredMediaModels(props.modelValue, result.models)
-    importNotice.value = tr(`发现 ${result.models.length} 个模型，新增 ${merged.length - props.modelValue.length} 个待绑定模型。保存账号后生效。`, `Found ${result.models.length} models; added ${merged.length - props.modelValue.length} unbound models. Save the account to apply.`)
-    emit('update:modelValue', merged)
+    let discovered: string[]
+    if (props.accountId && !props.apiKey && props.baseUrl === String(props.account?.credentials?.base_url || '') && typeof adminAPI.accounts.getMediaModelCandidates === 'function') {
+      const rows = await adminAPI.accounts.getMediaModelCandidates(props.accountId)
+      discovered = rows.map(row => row.model_id)
+    } else {
+      const result = props.accountId && !props.apiKey && props.baseUrl === String(props.account?.credentials?.base_url || '') ? await adminAPI.accounts.syncUpstreamModels(props.accountId) : await adminAPI.accounts.syncUpstreamModelsPreview({platform:'imagevideo',type:'apikey',base_url:props.baseUrl,api_key:props.apiKey || String(props.account?.credentials?.api_key || '')})
+      discovered = result.models
+    }
+    candidates.value = [...new Set([...discovered, ...modelDirectory.value.map(item => item.model), ...props.modelValue.map(item => item.model)])].filter(Boolean)
+    importNotice.value = tr(`发现 ${discovered.length} 个模型，候选列表已刷新。请选择后再添加，未自动写入账号。`, `Found ${discovered.length} models. The candidate list was refreshed. Choose models to add; nothing was written automatically.`)
   } catch (e) {
     const failure = e as { status?: number; code?: string | number; reason?: string; retryAfterSeconds?: number; message?: string }
     const retrySeconds = Math.max(0, Math.min(24 * 60 * 60, Number(failure.retryAfterSeconds) || 0))
@@ -187,8 +203,9 @@ function addFromDirectory(item?: (typeof modelDirectory.value)[number]) {
   cap.template_ref = item.template ? { id: item.template.id || '', version: Number(item.template.version || 0) } : undefined
   cap.adapter = 'template'; cap.request_format = 'unified'; cap.media_type = item.mediaType
   cap.operations = [...item.operations]; cap.duration.required = item.mediaType === 'video'; cap.enabled = false
-  emit('update:modelValue', [...props.modelValue, cap]); advanced.value = props.modelValue.length
+  emit('update:modelValue', [...props.modelValue, cap]); advanced.value = null
 }
+function addManual() { const model = manualModel.value.trim(); if (!model || props.modelValue.some(cap => cap.model === model)) return; add(model); manualModel.value = '' }
 function effectiveTemplateLabel(c: MediaCapability) {
   if (effectiveTemplateState.value === 'loading') return tr('正在解析当前生效模板', 'Resolving effective template')
   if (effectiveTemplateState.value === 'error') return tr('模板来源解析失败', 'Template source could not be resolved')
@@ -230,9 +247,18 @@ function testStatus(c: MediaCapability) {
     <p v-if="importNotice" role="status" class="text-sm text-green-700">{{ importNotice }}</p>
     <div v-if="modelValue.length" class="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-3 dark:bg-dark-800"><label class="text-sm"><input type="checkbox" :checked="selectedModels.length === modelValue.length" @change="selectedModels = ($event.target as HTMLInputElement).checked ? modelValue.map(c=>c.model) : []" /> 全选模型</label><select v-model="bulkTemplate" class="input min-w-0 sm:max-w-sm" aria-label="批量协议模板"><option value="">选择批量绑定模板</option><option v-for="row in templates.filter(row=>row.published_version)" :key="row.id" :value="row.id">{{ row.config.name }}</option></select><button type="button" class="btn btn-secondary" :disabled="!selectedModels.length || !bulkTemplate" @click="bindSelected">绑定所选（{{ selectedModels.length }}）</button><span class="text-xs text-gray-500">批量绑定后请检查请求能力，模型保持停用。</span></div>
     <div v-if="groupIDs.length" class="rounded-lg border border-dashed p-3 dark:border-dark-600"><div class="flex flex-wrap items-end gap-3"><label class="text-sm">{{ tr('模型分组','Model group') }}<select v-model.number="selectedGroup" class="input mt-1 min-w-56" aria-label="选择模型分组"><option v-for="id in groupIDs" :key="id" :value="id">#{{ id }}</option></select></label><label class="min-w-64 flex-1 text-sm">{{ tr('按分组添加模型','Add from group directory') }}<select class="input mt-1 w-full" aria-label="按分组选择模型" @change="addFromDirectory(modelDirectory.find(item => item.model === ($event.target as HTMLSelectElement).value)!)"><option value="">{{ modelDirectory.length ? '选择已启用且有模板和价格的模型' : '当前分组暂无可添加模型' }}</option><option v-for="item in modelDirectory" :key="item.model" :value="item.model" :disabled="!item.enabled">{{ item.model }} · {{ item.mediaType || '未分类' }} · {{ item.operations.join('/') || item.reason }}</option></select></label></div><p class="mt-2 text-xs text-gray-500">候选目录来自分组有效配置，已绑定模型会被忽略。模板、操作或价格不完整的模型会显示原因并禁止添加。</p></div>
-    <div v-if="candidates.length" class="flex flex-wrap gap-2"><select v-model="selected" class="input max-w-md"><option value="">{{ tr('选择同步候选模型','Select imported model') }}</option><option v-for="m in candidates" :key="m">{{ m }}</option></select><button type="button" class="btn btn-secondary" :disabled="!selected || modelValue.some(c => c.model === selected)" @click="add(selected)">{{ tr('添加到账号','Add to account') }}</button></div>
+    <div class="flex flex-wrap gap-2"><select v-model="selected" class="input max-w-md" aria-label="模型候选"><option value="">{{ tr('选择同步候选模型','Select imported model') }}</option><option v-for="m in candidates" :key="m">{{ m }}</option></select><button type="button" class="btn btn-secondary" :disabled="!selected || modelValue.some(c => c.model === selected)" @click="add(selected)">{{ tr('添加到账号','Add to account') }}</button><input v-model="manualModel" class="input max-w-xs" :placeholder="tr('手动输入模型 ID','Enter model ID manually')" @keyup.enter="addManual" /><button type="button" class="btn btn-secondary" :disabled="!manualModel.trim()" @click="addManual">{{ tr('手动添加','Add manually') }}</button></div>
     <p v-if="!modelValue.length" class="text-sm text-gray-500">{{ tr('先同步候选模型或手动添加。','Discover models or add one manually.') }}</p>
-    <div v-else class="space-y-4"><template v-for="(c,i) in modelValue" :key="i">
+    <div v-else class="space-y-4">
+      <div class="flex flex-wrap items-end gap-2 rounded-lg border p-3 dark:border-dark-600">
+        <label class="min-w-56 flex-1 text-xs text-gray-500">搜索<input v-model="modelSearch" class="input mt-1 w-full" aria-label="搜索账号模型" placeholder="公开模型或上游模型" /></label>
+        <label class="text-xs text-gray-500">启用状态<select v-model="modelStatusFilter" class="input mt-1"><option value="">全部</option><option value="enabled">已启用</option><option value="disabled">已停用</option></select></label>
+        <label class="text-xs text-gray-500">媒体类型<select v-model="modelTypeFilter" class="input mt-1"><option value="">全部</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option></select></label>
+        <label class="text-xs text-gray-500">模板状态<select v-model="modelTemplateFilter" class="input mt-1"><option value="">全部</option><option value="bound">已绑定</option><option value="missing">缺少模板</option></select></label>
+        <span class="text-xs text-gray-500">{{ filteredModels.length }} 个模型 · 第 {{ modelPage }} / {{ modelPages }} 页</span>
+        <button type="button" class="btn btn-secondary" :disabled="modelPage <= 1" @click="modelPage--">上一页</button><button type="button" class="btn btn-secondary" :disabled="modelPage >= modelPages" @click="modelPage++">下一页</button>
+      </div>
+      <template v-for="(c,i) in pagedModels" :key="c.model">
       <article class="min-w-0 rounded-xl border p-4 dark:border-dark-600">
         <div class="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(180px,0.7fr)]">
           <label class="min-w-0 text-xs text-gray-500"><span class="mb-1.5 flex items-center gap-2"><input v-model="selectedModels" type="checkbox" :value="c.model" :aria-label="'选择模型 ' + c.model" />{{ tr('公开模型名称','Public model') }}</span><input class="input w-full min-w-0" :title="c.model" :aria-label="tr('模型名称','Model')" :value="c.model" @change="edit(i,c => modelID(c,val($event)))" /></label>
@@ -241,9 +267,9 @@ function testStatus(c: MediaCapability) {
         </div>
         <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-3 dark:border-dark-600">
           <div class="min-w-0 space-y-1 text-xs"><p class="break-words text-gray-600 dark:text-gray-300">{{ effectiveTemplateLabel(c) }}</p><p class="text-gray-400">{{ testStatus(c) }}</p></div>
-          <div class="flex flex-wrap gap-3 text-sm"><button type="button" class="text-primary-600 disabled:opacity-40" :disabled="!canTest" @click="testingModel = c.model">{{ tr('测试 / 查看','Test / view') }}</button><button type="button" class="text-primary-600" @click="advanced = advanced === i ? null : i">{{ advanced === i ? tr('收起配置','Collapse') : tr('配置请求能力','Configure capabilities') }}</button><button type="button" class="text-red-600" @click="emit('update:modelValue',modelValue.filter((_,index) => index !== i))">{{ tr('移除','Remove') }}</button></div>
+          <div class="flex flex-wrap gap-3 text-sm"><button type="button" data-testid="media-model-test" class="text-primary-600 disabled:opacity-40" :disabled="!canTest" @click="testingModel = c.model">{{ tr('测试 / 查看','Test / view') }}</button><button type="button" data-testid="media-model-edit" class="text-primary-600" @click="advanced = advanced === i ? null : i">{{ tr('配置请求能力','Configure capabilities') }}</button><button type="button" class="text-red-600" @click="removeModel(c.model)">{{ tr('移除','Remove') }}</button></div>
         </div>
-      <div v-if="advanced === i" class="mt-4 min-w-0 rounded-lg bg-gray-50 p-4 dark:bg-dark-800"><div class="grid min-w-0 gap-4 sm:grid-cols-2 [&>label]:min-w-0 [&_input]:w-full [&_select]:w-full">
+      <div v-if="advanced === i" class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-label="编辑媒体模型" @click.self="advanced = null"><div class="my-8 max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-xl bg-white p-4 shadow-2xl dark:bg-dark-800"><div class="mb-3 flex items-center justify-between"><h4 class="font-semibold">{{ tr('编辑媒体模型','Edit media model') }} · {{ c.model }}</h4><button type="button" class="text-gray-500" @click="advanced = null">×</button></div><div class="min-w-0 rounded-lg bg-gray-50 p-4 dark:bg-dark-800"><div class="grid min-w-0 gap-4 sm:grid-cols-2 [&>label]:min-w-0 [&_input]:w-full [&_select]:w-full">
         <label class="text-xs">协议模板<select class="input mt-1" aria-label="协议模板" :value="c.template_ref?.id || ''" @change="edit(i,c => chooseTemplate(c,val($event))); advanced = i"><option value="">请选择模板</option><option v-for="row in templates.filter(row => row.published_version)" :key="row.id" :value="row.id">{{ row.config.name }}</option></select><a class="block text-primary-600" :href="'/admin/media?tab=templates&account_id=' + (accountId || '')">管理协议模板</a></label>
         <p v-if="selectedTemplate(c)?.description" class="text-xs text-gray-500">{{ selectedTemplate(c)?.description }}</p>
         <label v-if="c.template_ref" class="text-xs">{{ tr('输出媒体类型','Output media type') }}<select class="input mt-1" :aria-label="tr('输出媒体类型','Output media type')" :value="c.media_type" @change="edit(i,c => selectMediaType(c,val($event)))"><option value="">{{ tr('请选择输出媒体类型','Choose output media type') }}</option><option v-if="c.media_type && !templateOptions(c,'media_types').includes(c.media_type)" :value="c.media_type">{{ c.media_type }} · {{ tr('当前配置','Current configuration') }}</option><option v-for="mediaType in templateOptions(c,'media_types')" :key="mediaType" :value="mediaType">{{ mediaType }}</option></select></label>
@@ -253,7 +279,7 @@ function testStatus(c: MediaCapability) {
         <template v-if="c.media_type === 'video'"><label class="text-xs">{{ tr('时长规则','Duration rule') }}<select class="input" :value="c.duration.mode" @change="edit(i,c => c.duration.mode = val($event))"><option value="fixed">{{ tr('固定','Fixed') }}</option><option value="enum">{{ tr('档位','Options') }}</option><option value="range">{{ tr('范围','Range') }}</option><option value="unknown">{{ tr('未知','Unknown') }}</option></select></label><label v-if="['fixed','enum'].includes(c.duration.mode)" class="text-xs">{{ tr('秒数','Seconds') }}<input class="input" :value="c.duration.values.join(', ')" @change="edit(i,c => c.duration.values = csv(val($event)).map(Number))" /></label><template v-if="c.duration.mode === 'range'"><label class="text-xs">{{ tr('最短秒数','Minimum seconds') }}<input type="number" min="1" class="input" :value="c.duration.min" @change="edit(i,c => c.duration.min = Number(val($event)))" /></label><label class="text-xs">{{ tr('最长秒数','Maximum seconds') }}<input type="number" min="1" class="input" :value="c.duration.max" @change="edit(i,c => c.duration.max = Number(val($event)))" /></label></template><label class="text-xs">{{ tr('默认秒数','Default seconds') }}<input type="number" min="1" class="input" :value="c.duration.default" @change="edit(i,c => c.duration.default = val($event) ? Number(val($event)) : null)" /></label><label class="flex items-center gap-2 text-xs"><input type="checkbox" :checked="c.duration.required" @change="edit(i,c => c.duration.required = ($event.target as HTMLInputElement).checked)" />{{ tr('请求必须指定时长','Explicit duration required') }}</label></template>
         <label v-if="c.media_type === 'image'" class="text-xs">{{ tr('图片像素尺寸','Image sizes') }}<input class="input" :value="c.sizes.join(', ')" @change="edit(i,c => c.sizes = csv(val($event)))" /></label>
         <template v-if="c.media_type && c.media_type !== 'audio'"><label v-for="field in ['resolutions','aspect_ratios','qualities'] as const" :key="field" class="text-xs">{{ ({resolutions:tr('分辨率档位','Resolution tiers'),aspect_ratios:tr('宽高比','Aspect ratios'),qualities:tr('质量','Quality')})[field] }}<input class="input" :value="c[field]?.join(', ')" @change="edit(i,c => c[field] = csv(val($event)))" /></label><label class="text-xs">{{ tr('分辨率规则','Resolution policy') }}<select class="input" :value="c.resolution_policy" @change="edit(i,c => c.resolution_policy = val($event))"><option value="optional">{{ tr('可选','Optional') }}</option><option value="required">{{ tr('必填','Required') }}</option><option value="omit">{{ tr('省略','Omit') }}</option></select></label></template>
-      </div><details class="mt-3 text-xs"><summary class="cursor-pointer">{{ tr('协议与执行限制覆盖','Protocol and execution overrides') }}</summary><div class="mt-3 grid gap-3 sm:grid-cols-2"><label>{{ tr('请求格式','Request formats') }}<input class="input" :value="c.formats.join(', ')" @change="edit(i,c => c.formats = csv(val($event)))" /></label><label>{{ tr('接口用途','Operations') }}<input class="input" :value="c.operations.join(', ')" @change="edit(i,c => c.operations = csv(val($event)))" /></label><label>{{ tr('允许产物域名','Allowed artifact hosts') }}<input class="input" :value="c.artifact_hosts.join(', ')" @change="edit(i,c => c.artifact_hosts = csv(val($event)))" /></label><label v-for="field in ['max_request_bytes','max_concurrent_tasks','observation_seconds'] as const" :key="field">{{ ({max_request_bytes:tr('请求上限 bytes','Request limit bytes'),max_concurrent_tasks:tr('任务并发','Task concurrency'),observation_seconds:tr('观察期限秒','Observation seconds')})[field] }}<input class="input" type="number" min="1" :value="c.limits[field]" @change="edit(i,c => c.limits[field] = Number(val($event)))" /></label><label>{{ tr('查询间隔秒','Poll interval seconds') }}<input class="input" type="number" min="1" max="300" :value="c.delivery.poll_seconds" @change="edit(i,c => c.delivery.poll_seconds = Number(val($event)))" /></label><label v-for="(_,target) in c.usage_fields" :key="target">{{ target }}<input class="input" :value="c.usage_fields[target]" @change="edit(i,c => c.usage_fields[target] = val($event))" /></label><template v-for="(material,kind) in c.materials" :key="kind"><label>{{ kind }} · {{ tr('素材数量上限','Maximum reference count') }}<input class="input" type="number" min="0" :value="material.max_count" @change="edit(i,c => c.materials[kind].max_count = Number(val($event)))" /></label><label>{{ tr('素材文件上限 bytes','Reference file limit bytes') }}<input class="input" type="number" min="1" :value="material.max_file_bytes" @change="edit(i,c => c.materials[kind].max_file_bytes = Number(val($event)))" /></label></template></div></details></div>
+      </div><details class="mt-3 text-xs"><summary class="cursor-pointer">{{ tr('协议与执行限制覆盖','Protocol and execution overrides') }}</summary><div class="mt-3 grid gap-3 sm:grid-cols-2"><label>{{ tr('请求格式','Request formats') }}<input class="input" :value="c.formats.join(', ')" @change="edit(i,c => c.formats = csv(val($event)))" /></label><label>{{ tr('接口用途','Operations') }}<input class="input" :value="c.operations.join(', ')" @change="edit(i,c => c.operations = csv(val($event)))" /></label><label>{{ tr('允许产物域名','Allowed artifact hosts') }}<input class="input" :value="c.artifact_hosts.join(', ')" @change="edit(i,c => c.artifact_hosts = csv(val($event)))" /></label><label v-for="field in ['max_request_bytes','max_concurrent_tasks','observation_seconds'] as const" :key="field">{{ ({max_request_bytes:tr('请求上限 bytes','Request limit bytes'),max_concurrent_tasks:tr('任务并发','Task concurrency'),observation_seconds:tr('观察期限秒','Observation seconds')})[field] }}<input class="input" type="number" min="1" :value="c.limits[field]" @change="edit(i,c => c.limits[field] = Number(val($event)))" /></label><label>{{ tr('查询间隔秒','Poll interval seconds') }}<input class="input" type="number" min="1" max="300" :value="c.delivery.poll_seconds" @change="edit(i,c => c.delivery.poll_seconds = Number(val($event)))" /></label><label v-for="(_,target) in c.usage_fields" :key="target">{{ target }}<input class="input" :value="c.usage_fields[target]" @change="edit(i,c => c.usage_fields[target] = val($event))" /></label><template v-for="(material,kind) in c.materials" :key="kind"><label>{{ kind }} · {{ tr('素材数量上限','Maximum reference count') }}<input class="input" type="number" min="0" :value="material.max_count" @change="edit(i,c => c.materials[kind].max_count = Number(val($event)))" /></label><label>{{ tr('素材文件上限 bytes','Reference file limit bytes') }}<input class="input" type="number" min="1" :value="material.max_file_bytes" @change="edit(i,c => c.materials[kind].max_file_bytes = Number(val($event)))" /></label></template></div></details></div></div></div>
     </article></template></div>
     <AccountTestModal v-if="account && testingModel !== null" :show="true" :account="account" :initial-model-id="testingModel" @close="testingModel = null" />
   </section>

@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { newMediaCapability } from '@/types/media'
 import Manager from '../MediaAccountsManager.vue'
 
-const api = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn(), update: vi.fn(), pricingStatus: vi.fn(), stepUp: vi.fn(), getAllIncludingInactive: vi.fn() }))
+const api = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn(), update: vi.fn(), pricingStatus: vi.fn(), stepUp: vi.fn(), getAllIncludingInactive: vi.fn(), toggleStatus: vi.fn(), setSchedulable: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { accounts: api, groups: api } }))
 vi.mock('@/api/media', () => ({ mediaAPI: api }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: { account_id: '2139' } }), useRouter: () => ({ replace: vi.fn() }) }))
@@ -19,6 +19,8 @@ beforeEach(() => {
   api.pricingStatus.mockResolvedValue([{ model: 'public-video', operation: 'video', matched: false, reason: 'price_not_configured' }])
   api.stepUp.mockImplementation(action => action())
   api.update.mockImplementation(async (_id, body) => ({ ...saved(), extra: body.extra }))
+  api.toggleStatus.mockImplementation(async (_id, status) => ({ ...saved(), status }))
+  api.setSchedulable.mockImplementation(async (_id, schedulable) => ({ ...saved(), schedulable }))
 })
 describe('account model administration', () => {
   it('loads the linked account outside the list page and explains missing pricing without step-up', async () => {
@@ -49,6 +51,19 @@ describe('account model administration', () => {
     expect(api.update).toHaveBeenCalledWith(2139, { extra: { unrelated: 'newer value', media_models: changed } })
     expect(api.stepUp).toHaveBeenCalledOnce()
     expect(wrapper.text()).toContain('账号模型已保存')
+    wrapper.unmount()
+  })
+  it('updates account status and scheduling independently', async () => {
+    const row = { ...saved(), status: 'active', schedulable: true }
+    api.list.mockResolvedValue({ items: [row], total: 1 })
+    const wrapper = mount(Manager, options); await flushPromises()
+    const buttons = wrapper.find('[data-testid="media-account-list"]').findAll('button')
+    await buttons.find(button => button.text().includes('active'))!.trigger('click'); await flushPromises()
+    await buttons.find(button => button.text().includes('schedulable'))!.trigger('click'); await flushPromises()
+    expect(api.toggleStatus).toHaveBeenCalledWith(2139, 'inactive')
+    expect(api.setSchedulable).toHaveBeenCalledWith(2139, false)
+    expect(wrapper.text()).toContain('inactive · 已关闭')
+    expect(wrapper.text()).toContain('unschedulable · 不参与调度')
     wrapper.unmount()
   })
 })

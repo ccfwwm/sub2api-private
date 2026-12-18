@@ -22,21 +22,26 @@ import (
 )
 
 type MediaTestResult struct {
-	ID             string           `json:"test_id"`
-	AccountID      int64            `json:"account_id"`
-	Model          string           `json:"model"`
-	UpstreamModel  string           `json:"upstream_model,omitempty"`
-	Kind           string           `json:"test_kind"`
-	Operation      string           `json:"operation"`
-	State          string           `json:"status"`
-	StartedAt      time.Time        `json:"started_at"`
-	CompletedAt    *time.Time       `json:"completed_at,omitempty"`
-	Error          string           `json:"error,omitempty"`
-	Artifacts      []media.Artifact `json:"artifacts"`
-	ConfigChanged  bool             `json:"config_changed"`
-	Request        map[string]any   `json:"request,omitempty"`
-	UpstreamID     string           `json:"upstream_task_id,omitempty"`
-	UpstreamStatus string           `json:"upstream_status,omitempty"`
+	ID              string           `json:"test_id"`
+	AccountID       int64            `json:"account_id"`
+	Model           string           `json:"model"`
+	UpstreamModel   string           `json:"upstream_model,omitempty"`
+	Kind            string           `json:"test_kind"`
+	Operation       string           `json:"operation"`
+	State           string           `json:"status"`
+	Stage           string           `json:"stage,omitempty"`
+	StartedAt       time.Time        `json:"started_at"`
+	CompletedAt     *time.Time       `json:"completed_at,omitempty"`
+	Error           string           `json:"error,omitempty"`
+	Artifacts       []media.Artifact `json:"artifacts"`
+	ConfigChanged   bool             `json:"config_changed"`
+	Request         map[string]any   `json:"request,omitempty"`
+	UpstreamID      string           `json:"upstream_task_id,omitempty"`
+	UpstreamStatus  string           `json:"upstream_status,omitempty"`
+	TimeoutAt       *time.Time       `json:"timeout_at,omitempty"`
+	LastPolledAt    *time.Time       `json:"last_polled_at,omitempty"`
+	RecoveryCount   int              `json:"recovery_count,omitempty"`
+	FinalDiagnostic string           `json:"final_diagnostic,omitempty"`
 }
 type mediaTestRecord struct {
 	Result      MediaTestResult   `json:"result"`
@@ -252,16 +257,21 @@ func (s *AccountTestService) beginBasicTest(c *gin.Context, account *Account, mo
 	if kind == "" {
 		kind = "minimal"
 	}
+	stage := "connection_check"
+	if kind == "discovery" {
+		stage = "model_discovery"
+	}
 	if account.IsSyntheticUITest() {
 		kind = "simulated"
 	}
 	if mode == "realtime" {
 		kind = "connection"
 	}
-	record := &mediaTestRecord{Result: MediaTestResult{ID: "mt_" + strings.ReplaceAll(uuid.NewString(), "-", ""), AccountID: account.ID, Model: model, Kind: kind, Operation: mode, State: "in_progress", StartedAt: time.Now().UTC(), Artifacts: []media.Artifact{}, Request: map[string]any{}}, Fingerprint: basicTestFingerprint(account)}
-	if kind == "connection" {
+	record := &mediaTestRecord{Result: MediaTestResult{ID: "mt_" + strings.ReplaceAll(uuid.NewString(), "-", ""), AccountID: account.ID, Model: model, Kind: kind, Operation: mode, State: "in_progress", Stage: stage, StartedAt: time.Now().UTC(), Artifacts: []media.Artifact{}, Request: map[string]any{}}, Fingerprint: basicTestFingerprint(account)}
+	c.Set("account_test_id", record.Result.ID)
+	if kind == "connection" || kind == "discovery" {
 		record.Result.Operation = "connection"
-		record.Result.Request = map[string]any{"method": "GET", "path": "/v1/models", "generation_attempted": false}
+		record.Result.Request = map[string]any{"method": "GET", "path": "/v1/models", "generation_attempted": false, "discovery": kind == "discovery"}
 		if account.Platform == PlatformImageVideo {
 			if cap, err := accountTestCapability(account, model); err == nil {
 				record.Capability = cap
@@ -289,12 +299,16 @@ func (s *AccountTestService) finishBasicTest(c *gin.Context) {
 		return
 	}
 	record.Result.State = "unknown"
+	record.Result.Stage = "recovery_query"
 	if c.GetBool("account_test_completed_success") {
 		record.Result.State = "completed"
+		record.Result.Stage = "completed"
 	}
 	if err := c.GetString("basic_test_error"); err != "" {
 		record.Result.State = "failed"
+		record.Result.Stage = "completed"
 		record.Result.Error = redactAccountTestError(c, err)
+		record.Result.FinalDiagnostic = record.Result.Error
 	}
 	now := time.Now().UTC()
 	record.Result.CompletedAt = &now
@@ -446,7 +460,7 @@ func (s *AccountTestService) testMediaAccount(c *gin.Context, account *Account, 
 			summary[key] = value
 		}
 	}
-	r := &mediaTestRecord{Result: MediaTestResult{ID: id, AccountID: account.ID, Model: model, UpstreamModel: cap.UpstreamModel, Kind: opts.TestKind, Operation: op, State: "submitting", StartedAt: time.Now().UTC(), Artifacts: []media.Artifact{}, Request: summary}, Capability: cap, Fingerprint: testFingerprint(account, cap), Parameters: p, Files: map[string]string{}}
+	r := &mediaTestRecord{Result: MediaTestResult{ID: id, AccountID: account.ID, Model: model, UpstreamModel: cap.UpstreamModel, Kind: opts.TestKind, Operation: op, State: "submitting", Stage: "generation_submit", StartedAt: time.Now().UTC(), Artifacts: []media.Artifact{}, Request: summary}, Capability: cap, Fingerprint: testFingerprint(account, cap), Parameters: p, Files: map[string]string{}}
 	if r.Result.Kind == "" {
 		r.Result.Kind = "minimal"
 	}
@@ -460,7 +474,8 @@ func (s *AccountTestService) testMediaAccount(c *gin.Context, account *Account, 
 	}
 	t.recordSummary(r)
 	go t.work(r, true)
-	s.sendEvent(c, TestEvent{Type: "test_start", Model: model, Data: map[string]any{"test_id": id, "test_kind": r.Result.Kind, "public_model": cap.Model, "upstream_model": cap.UpstreamModel}})
+	c.Set("account_test_id", id)
+	s.sendEvent(c, TestEvent{Type: "test_start", TestID: id, Stage: "generation_submit", Model: model, Data: map[string]any{"test_id": id, "test_kind": r.Result.Kind, "public_model": cap.Model, "upstream_model": cap.UpstreamModel}})
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	last := ""
@@ -474,7 +489,7 @@ func (s *AccountTestService) testMediaAccount(c *gin.Context, account *Account, 
 				return s.sendErrorAndEnd(c, e.Error())
 			}
 			if current.State != last {
-				s.sendEvent(c, TestEvent{Type: "status", Text: current.State, Data: current})
+				s.sendEvent(c, TestEvent{Type: "status", TestID: current.ID, State: current.State, Stage: current.Stage, UpstreamTaskID: current.UpstreamID, Text: current.State, Data: current})
 				last = current.State
 			}
 			if current.State == "completed" || current.State == "failed" || current.State == "unknown" {
@@ -503,15 +518,30 @@ func (t *mediaAccountTester) work(r *mediaTestRecord, submit bool) {
 	if r.Capability.Limits.ObservationSeconds != nil {
 		seconds = *r.Capability.Limits.ObservationSeconds
 	}
-	deadline := r.Result.StartedAt.Add(time.Duration(seconds) * time.Second)
+	deadlineBase := r.Result.StartedAt
+	if !submit {
+		// A recovery query gets a fresh observation window. The original start
+		// time remains part of the durable record for diagnostics, while a
+		// process restart must not make the resumed poll expire immediately.
+		deadlineBase = time.Now().UTC()
+	}
+	deadline := deadlineBase.Add(time.Duration(seconds) * time.Second)
+	timeoutAt := deadline.UTC()
+	r.Result.TimeoutAt = &timeoutAt
 	ctx, cancel := context.WithDeadline(context.Background(), deadline)
 	defer cancel()
 	finish := func(state string, err error) {
 		r.Result.State = state
+		if state == "completed" || state == "failed" {
+			r.Result.Stage = "completed"
+		} else if state == "unknown" {
+			r.Result.Stage = "recovery_query"
+		}
 		now := time.Now().UTC()
 		r.Result.CompletedAt = &now
 		if err != nil {
 			r.Result.Error = logredact.RedactText(err.Error(), "api_key", "authorization")
+			r.Result.FinalDiagnostic = r.Result.Error
 		}
 		if saveErr := t.save(r); saveErr != nil {
 			slog.Error("media_test_persist", "test_id", r.Result.ID)
@@ -558,6 +588,7 @@ func (t *mediaAccountTester) work(r *mediaTestRecord, submit bool) {
 		}
 		r.Result.Artifacts = result.Artifacts
 		r.Result.State = "in_progress"
+		r.Result.Stage = "async_polling"
 		r.Result.UpstreamID, r.Result.UpstreamStatus = result.ID, result.Status
 		if err = t.save(r); err != nil {
 			slog.Error("media_test_persist", "test_id", r.Result.ID)
@@ -614,6 +645,9 @@ func (t *mediaAccountTester) work(r *mediaTestRecord, submit bool) {
 			finish("unknown", fmt.Errorf("account configuration changed; task not resubmitted"))
 			return
 		}
+		r.Result.Stage = "async_polling"
+		nowPolled := time.Now().UTC()
+		r.Result.LastPolledAt = &nowPolled
 		result, err = t.adapter.Poll(ctx, media.StoredTask{ID: r.Result.ID, UpstreamID: r.UpstreamID, Snapshot: media.Snapshot{Capability: r.Capability}}, a)
 		if err != nil {
 			continue
@@ -653,16 +687,116 @@ func (t *mediaAccountTester) recordSummary(r *mediaTestRecord) {
 	_ = t.service.accountRepo.UpdateExtra(ctx, r.Result.AccountID, map[string]any{"media_last_test": summary, "media_test_results": byModel})
 }
 
+func (s *AccountTestService) ListMediaTestResults(ctx context.Context, accountID int64, model, state string, page, pageSize int) ([]MediaTestResult, int, error) {
+	return s.ListMediaTestResultsFiltered(ctx, accountID, model, state, nil, nil, page, pageSize)
+}
+
+func (s *AccountTestService) ListMediaTestResultsFiltered(ctx context.Context, accountID int64, model, state string, startedAfter, startedBefore *time.Time, page, pageSize int) ([]MediaTestResult, int, error) {
+	if s.mediaTests == nil {
+		return nil, 0, fmt.Errorf("test storage unavailable")
+	}
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	entries, err := os.ReadDir(s.mediaTests.blobs.Root)
+	if err != nil {
+		return nil, 0, err
+	}
+	all := make([]MediaTestResult, 0)
+	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "mt_") {
+			continue
+		}
+		r, e := s.mediaTests.read(entry.Name())
+		if e != nil || r.Result.AccountID != accountID {
+			continue
+		}
+		if model != "" && r.Result.Model != model || state != "" && r.Result.State != state {
+			continue
+		}
+		if startedAfter != nil && r.Result.StartedAt.Before(*startedAfter) || startedBefore != nil && r.Result.StartedAt.After(*startedBefore) {
+			continue
+		}
+		all = append(all, r.Result)
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].StartedAt.After(all[j].StartedAt) })
+	total := len(all)
+	start := (page - 1) * pageSize
+	if start > total {
+		start = total
+	}
+	end := start + pageSize
+	if end > total {
+		end = total
+	}
+	return all[start:end], total, nil
+}
+
+func (s *AccountTestService) RecoverMediaTest(ctx context.Context, accountID int64, id string) (*MediaTestResult, error) {
+	if s.mediaTests == nil {
+		return nil, fmt.Errorf("test storage unavailable")
+	}
+	r, err := s.mediaTests.read(id)
+	if err != nil || r.Result.AccountID != accountID {
+		return nil, fmt.Errorf("test not found")
+	}
+	if r.UpstreamID == "" {
+		return nil, fmt.Errorf("no upstream task ID recorded; submission acceptance is uncertain")
+	}
+	if r.Result.State == "completed" || r.Result.State == "failed" {
+		result := r.Result
+		return &result, nil
+	}
+	s.mediaTests.mu.Lock()
+	// Re-read while holding the in-process lock so two recovery clicks cannot
+	// launch duplicate polling workers from stale file snapshots.
+	if latest, readErr := s.mediaTests.read(id); readErr == nil {
+		r = latest
+	}
+	if active := s.mediaTests.active[accountID]; active != "" {
+		if active == id {
+			s.mediaTests.mu.Unlock()
+			result := r.Result
+			return &result, nil
+		}
+		s.mediaTests.mu.Unlock()
+		return nil, fmt.Errorf("another test is already running")
+	}
+	s.mediaTests.active[accountID] = id
+	s.mediaTests.mu.Unlock()
+	r.Result.State = "in_progress"
+	r.Result.Stage = "recovery_query"
+	r.Result.RecoveryCount++
+	r.Result.Error = ""
+	r.Result.FinalDiagnostic = ""
+	r.Result.CompletedAt = nil
+	if err := s.mediaTests.save(r); err != nil {
+		s.mediaTests.mu.Lock()
+		delete(s.mediaTests.active, accountID)
+		s.mediaTests.mu.Unlock()
+		return nil, err
+	}
+	go s.mediaTests.work(r, false)
+	result := r.Result
+	return &result, nil
+}
+
 func (s *AccountTestService) testConnectionOnly(c *gin.Context, account *Account) error {
 	if account.IsSyntheticUITest() {
 		return s.sendErrorAndEnd(c, "Simulated account cannot verify a real upstream connection")
 	}
-	if account.Type != AccountTypeAPIKey {
-		return s.sendErrorAndEnd(c, "This authentication protocol has no separate model-list connectivity check; use minimum generation")
-	}
 	base, err := s.validateUpstreamBaseURL(account.GetCredential("base_url"))
-	if err != nil {
+	if err != nil && account.GetCredential("base_url") != "" {
 		return s.sendErrorAndEnd(c, "Invalid upstream Base URL")
+	}
+	if strings.TrimSpace(base) == "" {
+		return s.sendErrorAndEnd(c, "This authentication protocol does not expose a model-list endpoint; no connectivity result is available and generation was not attempted")
 	}
 	endpoint := strings.TrimRight(base, "/")
 	if !strings.HasSuffix(endpoint, "/v1") {
@@ -674,6 +808,12 @@ func (s *AccountTestService) testConnectionOnly(c *gin.Context, account *Account
 		return s.sendErrorAndEnd(c, err.Error())
 	}
 	key := account.GetCredential("api_key")
+	if key == "" {
+		key = account.GetCredential("access_token")
+	}
+	if key == "" {
+		key = account.GetCredential("token")
+	}
 	if key == "" {
 		return s.sendErrorAndEnd(c, "API key required")
 	}

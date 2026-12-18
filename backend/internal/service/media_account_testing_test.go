@@ -156,6 +156,33 @@ func TestMediaTestPinnedTemplatePollAndResumeNeverResubmit(t *testing.T) {
 	require.NotContains(t, r.Result.Error, "configuration changed")
 }
 
+func TestMediaTestListFiltersAndRecoveryRequiresRecordedUpstreamTask(t *testing.T) {
+	cap, ok := media.ModelPreset("omni-flash")
+	require.True(t, ok)
+	svc, tester := testMediaTester(t, cap, "https://example.invalid")
+	first := testMediaRecord(t, svc, cap)
+	first.Result.ID = "mt_first"
+	first.Result.Model = "first-model"
+	first.Result.State = "completed"
+	first.Result.StartedAt = time.Now().UTC().Add(-time.Minute)
+	require.NoError(t, tester.save(first))
+	second := testMediaRecord(t, svc, cap)
+	second.Result.ID = "mt_second"
+	second.Result.Model = "second-model"
+	second.Result.State = "unknown"
+	second.Result.StartedAt = time.Now().UTC()
+	require.NoError(t, tester.save(second))
+
+	items, total, err := svc.ListMediaTestResults(context.Background(), 42, "second-model", "unknown", 1, 20)
+	require.NoError(t, err)
+	require.Equal(t, 1, total)
+	require.Len(t, items, 1)
+	require.Equal(t, "mt_second", items[0].ID)
+
+	_, err = svc.RecoverMediaTest(context.Background(), 42, "mt_second")
+	require.ErrorContains(t, err, "no upstream task ID recorded")
+}
+
 func (r mediaTestRepo) GetByID(context.Context, int64) (*Account, error)         { return r.account, nil }
 func (r mediaTestRepo) UpdateExtra(context.Context, int64, map[string]any) error { return nil }
 

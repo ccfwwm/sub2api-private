@@ -18,4 +18,10 @@ describe('media protocol admin API', () => {
       '/admin/media/templates/rollback'
     ])
   })
+
+  it('requests protocol lists with the shared paginated query shape', async () => {
+    request.get.mockResolvedValue({ data: { items: [], total: 0, page: 2, page_size: 10, pages: 1 } })
+    await expect(mediaProtocolsAPI.listPage('templates', { q: 'video', status: 'enabled', operation: 'video', mode: 'async', page: 2, page_size: 10 })).resolves.toMatchObject({ page: 2, page_size: 10 })
+    expect(request.get).toHaveBeenCalledWith('/admin/media/templates', { params: { q: 'video', status: 'enabled', operation: 'video', mode: 'async', page: 2, page_size: 10 } })
+  })
 })

@@ -94,7 +94,8 @@ func (h *MediaHandler) AdminProtocolList(c *gin.Context) {
 		mediaError(c, err)
 		return
 	}
-	rows, err := h.Engine.Store.Configs(c.Request.Context(), protocolConfigKind(c), false)
+	kind := protocolConfigKind(c)
+	rows, err := h.Engine.Store.Configs(c.Request.Context(), kind, false)
 	if err != nil {
 		mediaError(c, err)
 		return
@@ -108,7 +109,7 @@ func (h *MediaHandler) AdminProtocolList(c *gin.Context) {
 			}
 			rows[i].PublishedConfig = published.Config
 		}
-		if protocolConfigKind(c) == "template" {
+		if kind == "template" {
 			for _, builtin := range media.BuiltinTemplates() {
 				if rows[i].ID == builtin.ID {
 					rows[i].BuiltinCurrent, _ = json.Marshal(builtin)
@@ -116,7 +117,172 @@ func (h *MediaHandler) AdminProtocolList(c *gin.Context) {
 			}
 		}
 	}
+	// Query parameters are optional for backwards compatibility. When any
+	// list controls are present return the shared paginated shape used by the
+	// admin list views. The legacy no-query response remains an array for older
+	// clients and import tools.
+	q := strings.TrimSpace(strings.ToLower(c.Query("q")))
+	status := strings.TrimSpace(strings.ToLower(c.Query("status")))
+	mediaType := strings.TrimSpace(strings.ToLower(c.Query("media_type")))
+	operation := strings.TrimSpace(strings.ToLower(c.Query("operation")))
+	mode := strings.TrimSpace(strings.ToLower(c.Query("mode")))
+	accountID := strings.TrimSpace(c.Query("account_id"))
+	groupID := strings.TrimSpace(c.Query("group_id"))
+	templateConfigs := map[string]map[string]any{}
+	if kind == "binding" && (mediaType != "" || operation != "" || q != "") {
+		templates, templateErr := h.Engine.Store.Configs(c.Request.Context(), "template", true)
+		if templateErr != nil {
+			mediaError(c, templateErr)
+			return
+		}
+		for _, template := range templates {
+			var config map[string]any
+			if json.Unmarshal(template.Config, &config) == nil {
+				templateConfigs[template.ID] = config
+			}
+		}
+	}
+	filtered := make([]media.ConfigRecord, 0, len(rows))
+	for _, row := range rows {
+		var object map[string]any
+		_ = json.Unmarshal(row.Config, &object)
+		name, _ := object["name"].(string)
+		bindingTemplate := templateConfigs[templateReferenceID(object)]
+		searchText := row.ID + " " + name + " " + templateReferenceID(object)
+		if bindingTemplate != nil {
+			if templateName, ok := bindingTemplate["name"].(string); ok {
+				searchText += " " + templateName
+			}
+		}
+		modeValue := stringValue(object["mode"])
+		if kind == "binding" && bindingTemplate != nil {
+			modeValue = stringValue(bindingTemplate["mode"])
+		}
+		matches := func(value string, needle string) bool {
+			return needle == "" || strings.Contains(strings.ToLower(value), needle)
+		}
+		if !matches(searchText, q) || status != "" && strings.ToLower(row.Status) != status || (kind != "binding" && !containsExact(stringSlice(object["media_types"]), mediaType)) || (kind != "binding" && !containsExact(stringSlice(object["operations"]), operation)) || !matches(modeValue, mode) {
+			continue
+		}
+		if kind == "binding" {
+			if accountID != "" && scalarString(object["account_id"]) != accountID {
+				continue
+			}
+			if groupID != "" && scalarString(object["group_id"]) != groupID {
+				continue
+			}
+		}
+		if kind == "binding" && operation != "" {
+			// Binding records refer to a template. Resolve the referenced template
+			// before applying operation/media filters so image does not match image_edit.
+			if !containsExact(stringSlice(bindingTemplate["operations"]), operation) {
+				continue
+			}
+		}
+		if kind == "binding" && mediaType != "" {
+			if !containsExact(stringSlice(bindingTemplate["media_types"]), mediaType) {
+				continue
+			}
+		}
+		filtered = append(filtered, row)
+	}
+	if q != "" || status != "" || mediaType != "" || operation != "" || mode != "" || accountID != "" || groupID != "" || c.Query("page") != "" || c.Query("page_size") != "" {
+		page := parsePositiveInt(c.Query("page"), 1)
+		pageSize := parsePositiveInt(c.Query("page_size"), 20)
+		if pageSize > 100 {
+			pageSize = 100
+		}
+		total := len(filtered)
+		pages := (total + pageSize - 1) / pageSize
+		if pages == 0 {
+			pages = 1
+		}
+		if page > pages {
+			page = pages
+		}
+		start := (page - 1) * pageSize
+		end := start + pageSize
+		if start > total {
+			start = total
+		}
+		if end > total {
+			end = total
+		}
+		response.Success(c, gin.H{"items": filtered[start:end], "total": total, "page": page, "page_size": pageSize, "pages": pages})
+		return
+	}
 	response.Success(c, rows)
+}
+
+func parsePositiveInt(value string, fallback int) int {
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 1 {
+		return fallback
+	}
+	return n
+}
+
+func stringValue(value any) string {
+	if text, ok := value.(string); ok {
+		return text
+	}
+	return ""
+}
+
+func scalarString(value any) string {
+	switch v := value.(type) {
+	case string:
+		return v
+	case float64:
+		return strconv.FormatInt(int64(v), 10)
+	case json.Number:
+		return v.String()
+	default:
+		return ""
+	}
+}
+func stringSlice(value any) []string {
+	items, ok := value.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if text, ok := item.(string); ok {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
+func containsExact(values []string, needle string) bool {
+	if needle == "" {
+		return true
+	}
+	for _, value := range values {
+		if strings.EqualFold(strings.TrimSpace(value), needle) {
+			return true
+		}
+	}
+	return false
+}
+
+func templateReferenceID(object map[string]any) string {
+	for _, key := range []string{"template_id", "template_ref", "template"} {
+		value := object[key]
+		if key == "template_id" {
+			if ref := stringValue(value); ref != "" {
+				return ref
+			}
+			continue
+		}
+		if nested, ok := value.(map[string]any); ok {
+			if ref := stringValue(nested["id"]); ref != "" {
+				return ref
+			}
+		}
+	}
+	return ""
 }
 
 func (h *MediaHandler) AdminTemplateUpdate(c *gin.Context) {

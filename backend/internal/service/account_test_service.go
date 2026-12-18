@@ -51,12 +51,16 @@ const (
 
 // TestEvent represents a SSE event for account testing
 type TestEvent struct {
-	Type     string `json:"type"`
-	Text     string `json:"text,omitempty"`
-	Model    string `json:"model,omitempty"`
-	Status   string `json:"status,omitempty"`
-	Code     string `json:"code,omitempty"`
-	ImageURL string `json:"image_url,omitempty"`
+	Type           string `json:"type"`
+	TestID         string `json:"test_id,omitempty"`
+	State          string `json:"state,omitempty"`
+	Stage          string `json:"stage,omitempty"`
+	UpstreamTaskID string `json:"upstream_task_id,omitempty"`
+	Text           string `json:"text,omitempty"`
+	Model          string `json:"model,omitempty"`
+	Status         string `json:"status,omitempty"`
+	Code           string `json:"code,omitempty"`
+	ImageURL       string `json:"image_url,omitempty"`
 	// AudioURL / VideoURL are data: or https URLs for in-browser media players.
 	AudioURL string `json:"audio_url,omitempty"`
 	VideoURL string `json:"video_url,omitempty"`
@@ -419,7 +423,7 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 	ctx := c.Request.Context()
 	testOpts := firstAccountTestOptions(opts)
 	c.Set("account_test_prompt", strings.TrimSpace(prompt))
-	if testOpts.TestKind != "" && testOpts.TestKind != "minimal" && testOpts.TestKind != "custom" && testOpts.TestKind != "connection" {
+	if testOpts.TestKind != "" && testOpts.TestKind != "minimal" && testOpts.TestKind != "custom" && testOpts.TestKind != "connection" && testOpts.TestKind != "discovery" {
 		return s.sendErrorAndEnd(c, "Invalid test type")
 	}
 
@@ -430,11 +434,11 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 	}
 	bindAccountTestPlatform(c, account)
 	c.Set("account_test_credentials", account.Credentials)
-	if account.Platform != PlatformImageVideo || testOpts.TestKind == "connection" {
+	if account.Platform != PlatformImageVideo || testOpts.TestKind == "connection" || testOpts.TestKind == "discovery" {
 		s.beginBasicTest(c, account, modelID, mode, testOpts.TestKind)
 		defer s.finishBasicTest(c)
 	}
-	if testOpts.TestKind == "connection" {
+	if testOpts.TestKind == "connection" || testOpts.TestKind == "discovery" {
 		return s.testConnectionOnly(c, account)
 	}
 	if account.Platform == PlatformImageVideo {
@@ -3382,6 +3386,16 @@ func (s *AccountTestService) testOpenAIImageOAuth(c *gin.Context, ctx context.Co
 }
 
 func (s *AccountTestService) sendEvent(c *gin.Context, event TestEvent) {
+	if event.TestID == "" {
+		event.TestID = c.GetString("account_test_id")
+	}
+	if event.State == "" {
+		if record, ok := c.Get("basic_test_record"); ok {
+			if r, ok := record.(*mediaTestRecord); ok {
+				event.State, event.Stage, event.UpstreamTaskID = r.Result.State, r.Result.Stage, r.Result.UpstreamID
+			}
+		}
+	}
 	if event.Type == "test_complete" {
 		if suppress, ok := c.Get(accountTestSuppressCompletionContextKey); ok {
 			if suppressCompletion, _ := suppress.(bool); suppressCompletion {

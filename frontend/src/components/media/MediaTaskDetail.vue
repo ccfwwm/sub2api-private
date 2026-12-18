@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { amountText, netUnits } from './mediaBilling'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { mediaAPI, type MediaTaskReview, type MediaTaskRecord } from '@/api/media'
-const props = defineProps<{ record: MediaTaskRecord | null; admin?: boolean }>()
+const props = defineProps<{ record: MediaTaskRecord | null; taskId?: string; admin?: boolean }>()
 const emit = defineEmits<{ close: []; updated: [] }>()
 const { locale } = useI18n()
 const tr = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
@@ -43,8 +43,9 @@ let detailVersion = 0
 let refreshTimer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => { sequence++; clearTimeout(refreshTimer) })
 async function loadDetails(initial = false) {
-  if (!props.record) return
-  const generation = sequence, version = ++detailVersion, id = props.record.task.id
+  const taskID = props.taskId || props.record?.task.id
+  if (!taskID) return
+  const generation = sequence, version = ++detailVersion, id = taskID
   if (initial) loading.value = true
   try {
     const result = props.admin ? await mediaAPI.detail(id) : await mediaAPI.userDetail(id)
@@ -60,15 +61,15 @@ async function loadDetails(initial = false) {
 }
 function scheduleRefresh() {
   clearTimeout(refreshTimer)
-  if (!props.record || !['queued','in_progress'].includes(current.value?.task.status ?? '')) return
+  if (!(props.taskId || props.record) || !['queued','submitting','in_progress','upstream_accepted','reconciling'].includes(current.value?.task.status ?? '')) return
   refreshTimer = setTimeout(() => { if (!busy.value && !document.hidden) void loadDetails(); else scheduleRefresh() }, 3000)
 }
-watch(() => [props.record?.task.id, props.admin], async () => {
+watch(() => [props.taskId || props.record?.task.id, props.admin], async () => {
   const generation = ++sequence
   clearTimeout(refreshTimer); detailVersion++
   review.value = null; access.value = {}; copied.value = ''; error.value = ''; notice.value = ''; amount.value = ''; reason.value = ''; decision.value = 'failed'; upstream.value = ''; action.value = 'review'; disposition.value = 'refund'; operationKey.value = crypto.randomUUID(); busy.value = false; loading.value = false
   artifactBusy.value = ''; artifactErrors.value = {}
-  if (!props.record || generation !== sequence) return
+  if (!(props.taskId || props.record) || generation !== sequence) return
   await loadDetails(true)
 }, { immediate: true })
 async function preview(key: string) {
@@ -143,7 +144,7 @@ async function reconcileRecordedTask() {
 }
 </script>
 <template>
-  <BaseDialog :show="!!record" width="extra-wide" :title="tr('媒体任务详情','Media task details')" @close="emit('close')">
+  <BaseDialog :show="!!record || !!taskId" width="extra-wide" :title="tr('媒体任务详情','Media task details')" @close="emit('close')">
     <p v-if="loading" class="text-sm text-gray-500">{{ tr('正在读取最新状态…','Loading latest status…') }}</p>
     <p v-if="error" role="alert" class="mb-3 text-sm text-red-600">{{ error }}</p>
     <p v-if="notice" role="status" class="mb-3 text-sm text-primary-700 dark:text-primary-300">{{ notice }}</p>

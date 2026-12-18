@@ -5,6 +5,13 @@ import { mediaPreviewTimeoutMs } from '@/utils/mediaPreview'
 export { mediaPreviewTimeoutMs } from '@/utils/mediaPreview'
 
 export type ProtocolKind = 'templates' | 'bindings'
+export interface ProtocolListQuery { q?: string; status?: string; media_type?: string; operation?: string; mode?: string; account_id?: number | string; group_id?: number | string; page?: number; page_size?: number }
+export interface ProtocolListPage { items: MediaConfigRecord[]; total: number; page: number; page_size: number; pages: number }
+async function fetchProtocolList(kind: ProtocolKind, params: ProtocolListQuery = {}): Promise<ProtocolListPage> {
+  const payload = (await apiClient.get<ProtocolListPage | MediaConfigRecord[]>(`/admin/media/${kind}`, { params })).data
+  if (Array.isArray(payload)) return { items: payload, total: payload.length, page: 1, page_size: payload.length || 20, pages: 1 }
+  return payload
+}
 export interface ProtocolTemplate {
   id: string; name: string; version: string; status: string; schema_version: number
   media_types: string[]; operations: string[]; mode: string; poll_seconds: number
@@ -16,7 +23,10 @@ export const mediaProtocolsAPI = {
   async updateTemplate(body: Record<string, unknown>) { return (await apiClient.post<MediaConfigRecord>('/admin/media/templates/current', body)).data },
  async effective(group_id: number) {return (await apiClient.get(`/admin/media/bindings/effective`,{params:{group_id}})).data},
   async pricingStatus(group_id: number, account_id: number) { return (await apiClient.get<MediaPricingStatus[]>('/admin/media/pricing-status', { params: { group_id, account_id } })).data },
-  async list(kind: ProtocolKind) { return (await apiClient.get<MediaConfigRecord[]>(`/admin/media/${kind}`)).data },
+  async listPage(kind: ProtocolKind, params: ProtocolListQuery = {}) {
+    return fetchProtocolList(kind, params)
+  },
+  async list(kind: ProtocolKind, params: ProtocolListQuery = {}) { return (await fetchProtocolList(kind, params)).items },
   async save(kind: ProtocolKind, body: Record<string, unknown>) { return (await apiClient.post<MediaConfigRecord>(`/admin/media/${kind}`, body)).data },
   async import(kind: ProtocolKind, body: Record<string, unknown>) { return (await apiClient.post<MediaConfigRecord>(`/admin/media/${kind}/import`, body)).data },
   async publish(kind: ProtocolKind, body: Record<string, unknown>) { return (await apiClient.post<MediaConfigRecord>(`/admin/media/${kind}/publish`, body)).data },

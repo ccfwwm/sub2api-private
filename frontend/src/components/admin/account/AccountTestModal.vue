@@ -45,6 +45,7 @@
         <label class="text-sm font-medium">{{ tr('测试类型', 'Test type') }}</label>
         <select v-model="testKind" class="input" :disabled="status === 'connecting'">
           <option value="connection">{{ tr('连接检查（不生成）', 'Connection check (no generation)') }}</option>
+          <option value="discovery">{{ tr('模型发现（不生成）', 'Model discovery (no generation)') }}</option>
           <option value="minimal">{{ tr('最小生成', 'Minimum generation') }}</option>
           <option value="custom">{{ tr('自定义生成', 'Custom generation') }}</option>
         </select>
@@ -55,13 +56,14 @@
         <TextArea v-model="customParameters" :label="tr('参数 JSON（可选）', 'Parameters JSON (optional)')" rows="3" :disabled="status === 'connecting'" />
       </div>
       <div v-if="savedTest" class="min-w-0 space-y-1 overflow-hidden rounded-lg border p-3 text-xs">
-        <div>{{ savedTest.test_kind }} · {{ tr('公开模型','Public model') }} {{ savedTest.model }} · {{ tr('上游模型','Upstream model') }} {{ savedTest.upstream_model || savedTest.request?.upstream_model || savedTest.model }} · {{ savedTest.operation }} · {{ savedTest.status }}</div>
+        <div>{{ savedTest.test_kind }} · {{ tr('公开模型','Public model') }} {{ savedTest.model }} · {{ tr('上游模型','Upstream model') }} {{ savedTest.upstream_model || savedTest.request?.upstream_model || savedTest.model }} · {{ savedTest.operation }} · {{ savedTest.status }} · {{ savedTest.stage || tr('阶段未知','stage unknown') }}</div>
         <div class="break-all font-mono text-gray-500">{{ tr('测试记录 ID', 'Test record ID') }}: {{ savedTest.test_id }}</div>
         <div>{{ tr('开始时间', 'Started') }}: {{ new Date(savedTest.started_at).toLocaleString() }} · {{ Math.max(0, Math.round((new Date(savedTest.completed_at || Date.now()).getTime() - new Date(savedTest.started_at).getTime()) / 1000)) }} s</div>
         <div v-if="savedTest.upstream_task_id">{{ tr('上游任务', 'Upstream task') }}: {{ savedTest.upstream_task_id }} · {{ savedTest.upstream_status }}</div>
         <pre class="max-h-44 overflow-auto whitespace-pre-wrap break-all">{{ JSON.stringify(savedTest.request, null, 2) }}</pre>
         <div v-if="savedTest.config_changed" class="text-amber-600">{{ tr('配置已变化，结果对应旧配置。', 'Configuration changed; result belongs to previous settings.') }}</div>
         <button type="button" class="text-primary-600" @click="viewSavedTest(savedTest.test_id)">{{ tr('刷新记录', 'Refresh record') }}</button>
+        <button v-if="savedTest.status === 'unknown' && savedTest.upstream_task_id" type="button" class="ml-3 text-amber-700" @click="recoverSavedTest(savedTest.test_id)">{{ tr('恢复查询', 'Recover query') }}</button>
       </div>
       <!-- Grok: mode first, then optional model / mode params -->
       <div v-if="isGrokAccount" class="space-y-1.5">
@@ -450,16 +452,18 @@ const errorMessage = ref('')
 const availableModels = ref<ClaudeModel[]>([])
 const selectedModelId = ref('')
 const testPrompt = ref('')
-const testKind = ref<'connection' | 'minimal' | 'custom'>('minimal')
+const testKind = ref<'connection' | 'discovery' | 'minimal' | 'custom'>('minimal')
 const customParameters = ref('{}')
 const testOperation = ref('')
 interface SavedTest {
   test_id: string; model: string; upstream_model?: string; status: string; test_kind: string; operation: string
+  stage?: string; timeout_at?: string; last_polled_at?: string; recovery_count?: number; final_diagnostic?: string
   started_at: string; completed_at?: string; error?: string; config_changed: boolean
   upstream_task_id?: string; upstream_status?: string; request: Record<string, unknown>
   artifacts: { type: string; content_url: string; mime_type?: string; available: boolean }[]
 }
 const savedTest = ref<SavedTest | null>(null)
+const activeTestID = ref('')
 const isMediaAccount = computed(() => props.account?.platform === 'imagevideo')
 const mediaCapability = computed(() => accountMediaCapabilities(props.account?.extra, props.account?.credentials).find(c => c.model === selectedModelId.value))
 const mediaKind = computed(() => isMediaAccount.value ? mediaCapability.value?.media_type || 'text' : supportsImageTest.value ? 'image' : supportsGrokVideoTest.value ? 'video' : 'text')
@@ -535,22 +539,32 @@ async function retryPreview(type: string, item: PreviewMedia) {
 }
 async function applySavedTest(result: SavedTest) {
   savedTest.value = result
-  status.value = ['submitting', 'in_progress'].includes(result.status) ? 'connecting' : result.status === 'completed' ? 'success' : 'error'
-  errorMessage.value = result.error || ''
+  activeTestID.value = result.test_id
+  status.value = ['queued', 'submitting', 'in_progress'].includes(result.status) ? 'connecting' : result.status === 'completed' ? 'success' : 'error'
+  errorMessage.value = result.error || (result.status === 'unknown' ? tr('上游受理结果待核对，请使用“恢复查询”，不会自动重新提交。', 'Upstream acceptance is uncertain. Use “Recover query”. No new generation is submitted automatically.') : '')
   for (const artifact of result.artifacts || []) if (artifact.available) await addPreview(artifact.type, artifact.content_url, artifact.mime_type)
 }
 async function viewSavedTest(id = 'latest') {
   if (!props.account || !props.show) return
   const accountID = props.account.id
   try {
-    const response = await fetch(buildApiUrl(`/admin/accounts/${accountID}/tests/${id}`), {headers:{Authorization:`Bearer ${localStorage.getItem('auth_token')}`, [ADMIN_UI_REQUEST_HEADER]:'1'}})
+    const headers = { Authorization: `Bearer ${localStorage.getItem('auth_token')}`, [ADMIN_UI_REQUEST_HEADER]: '1' }
+    if (id === 'latest' && props.initialModelId) {
+      const listResponse = await fetch(buildApiUrl(`/admin/accounts/${accountID}/tests?model=${encodeURIComponent(props.initialModelId)}&page=1&page_size=1`), { headers })
+      if (listResponse.ok) {
+        const listBody = await listResponse.json() as { data?: { items?: SavedTest[] } }
+        const latest = listBody.data?.items?.[0]
+        if (latest?.test_id) id = latest.test_id
+      }
+    }
+    const response = await fetch(buildApiUrl(`/admin/accounts/${accountID}/tests/${id}`), {headers})
     if (response.status === 404) return
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     const body = await response.json()
     if (!props.show || props.account?.id !== accountID) return
     const result = body.data as SavedTest
     await applySavedTest(result)
-    if (['submitting','in_progress'].includes(result.status)) pollTimer = setTimeout(() => { void viewSavedTest(result.test_id) }, 3000)
+    if (['queued','submitting','in_progress'].includes(result.status)) pollTimer = setTimeout(() => { void viewSavedTest(result.test_id) }, 3000)
   } catch { errorMessage.value = tr('测试记录读取失败，可重新查看；不会重复生成。','Failed to read test. Reopen to retry viewing; generation is not repeated.') }
 }
 onBeforeUnmount(() => { stopPolling(); abortStream(); clearPreviews() })
@@ -643,7 +657,7 @@ const modelOptionsForMode = computed(() => {
   return []
 })
 
-const supportsPromptInput = computed(() => testKind.value !== 'connection' && (!isGrokAccount.value || !['stt', 'realtime'].includes(grokTestMode.value)))
+const supportsPromptInput = computed(() => !['connection', 'discovery'].includes(testKind.value) && (!isGrokAccount.value || !['stt', 'realtime'].includes(grokTestMode.value)))
 
 const supportsImageUpload = computed(
   () => isGrokAccount.value && (grokTestMode.value === 'image' || grokTestMode.value === 'video')
@@ -789,6 +803,7 @@ const promptInputHint = computed(() => {
 
 const testModeSummary = computed(() => {
   if (testKind.value === 'connection') return tr('连接检查', 'Connection check')
+  if (testKind.value === 'discovery') return tr('模型发现', 'Model discovery')
   if (isMediaAccount.value) return `${tr('提示词', 'Prompt')}: ${testPrompt.value || defaultPrompt.value}`
   if (isGrokAccount.value) {
     switch (grokTestMode.value) {
@@ -814,7 +829,8 @@ const testModeSummary = computed(() => {
 
 const canStartTest = computed(() => {
   if (status.value === 'connecting') return false
-  if (testKind.value === 'connection') return true
+  if (testKind.value === 'connection' || testKind.value === 'discovery') return true
+  if (isMediaAccount.value && (!mediaCapability.value?.template_ref || !mediaCapability.value?.operations?.length)) return false
   if (isGrokAccount.value) {
     if (
       grokTestMode.value === 'search' ||
@@ -913,6 +929,16 @@ const resetState = () => {
   generatedAudios.value = []
   generatedVideos.value = []
   previewImageUrl.value = ''
+  activeTestID.value = ''
+}
+
+async function recoverSavedTest(id: string) {
+  if (!props.account) return
+  try {
+    const response = await fetch(buildApiUrl(`/admin/accounts/${props.account.id}/tests/${id}/recover`), { method: 'POST', headers: { Authorization: `Bearer ${localStorage.getItem('auth_token')}`, [ADMIN_UI_REQUEST_HEADER]: '1' } })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const body = await response.json(); await applySavedTest(body.data as SavedTest); await viewSavedTest(id)
+  } catch (cause) { errorMessage.value = (cause as Error).message || tr('恢复查询失败', 'Recovery query failed') }
 }
 
 const handleClose = () => {
@@ -1031,31 +1057,42 @@ const startTest = async () => {
     const decoder = new TextDecoder()
     let buffer = ''
 
+    const consume = async (line: string) => {
+      if (!line.startsWith('data:')) return
+      const jsonStr = line.slice(5).trim()
+      if (!jsonStr) return
+      try { await handleEvent(JSON.parse(jsonStr)) } catch (e) { console.error('Failed to parse SSE event:', e) }
+    }
+
     while (true) {
       const { done, value } = await reader.read()
-      if (done) break
+      if (done) {
+        buffer += decoder.decode()
+        for (const line of buffer.split(/\r?\n/)) await consume(line)
+        break
+      }
 
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop() || ''
 
       for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const jsonStr = line.slice(6).trim()
-          if (jsonStr) {
-            try {
-              const event = JSON.parse(jsonStr)
-              await handleEvent(event)
-            } catch (e) {
-              console.error('Failed to parse SSE event:', e)
-            }
-          }
-        }
+        await consume(line)
       }
+    }
+    if (activeTestID.value && savedTest.value && !['completed','failed'].includes(savedTest.value.status)) {
+      await viewSavedTest(activeTestID.value)
     }
   } catch (error: unknown) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       status.value = 'idle'
+      return
+    }
+    if (activeTestID.value) {
+      status.value = 'connecting'
+      addLine(tr('连接已断开，正在查询原测试记录…', 'Stream disconnected. Continuing with the original test record…'), 'text-yellow-300')
+      stopPolling()
+      pollTimer = setTimeout(() => { void viewSavedTest(activeTestID.value) }, 1500)
       return
     }
     status.value = 'error'
@@ -1067,6 +1104,10 @@ const startTest = async () => {
 
 const handleEvent = async (event: {
   type: string
+  test_id?: string
+  state?: string
+  stage?: string
+  upstream_task_id?: string
   text?: string
   model?: string
   success?: boolean
@@ -1075,9 +1116,12 @@ const handleEvent = async (event: {
   audio_url?: string
   video_url?: string
   mime_type?: string
-  data?: SavedTest | { test_id: string; test_kind: string; public_model?: string; upstream_model?: string }
+  data?: SavedTest | { test_id?: string; test_kind?: string; public_model?: string; upstream_model?: string; status?: string; stage?: string; upstream_task_id?: string }
 }) => {
-  if (event.data && 'status' in event.data) await applySavedTest(event.data)
+  const eventTestID = event.test_id || (event.data && 'test_id' in event.data ? event.data.test_id : '')
+  if (eventTestID) activeTestID.value = eventTestID
+  if (event.data && 'status' in event.data && event.data.status) await applySavedTest({ ...(event.data as SavedTest), test_id: eventTestID || (event.data as SavedTest).test_id })
+  else if (eventTestID && savedTest.value) savedTest.value = { ...savedTest.value, test_id: eventTestID, status: event.state || savedTest.value.status, stage: event.stage || savedTest.value.stage, upstream_task_id: event.upstream_task_id || savedTest.value.upstream_task_id }
   switch (event.type) {
     case 'test_start':
       addLine(t('admin.accounts.connectedToApi'), 'text-green-400')

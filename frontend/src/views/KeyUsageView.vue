@@ -540,8 +540,15 @@ let ringFrame = 0
 let ringDelay = 0
 let disposed = false
 function stopRingAnimation() {
-  if (ringFrame) window.cancelAnimationFrame(ringFrame)
+  if (ringFrame) {
+    window.cancelAnimationFrame(ringFrame)
+    // Test environments and some embedded webviews polyfill RAF with a
+    // timeout. Clearing both handles makes unmount cleanup deterministic.
+    window.clearTimeout(ringFrame)
+    ringFrame = 0
+  }
   window.clearTimeout(ringDelay)
+  ringDelay = 0
 }
 
 interface RingItem {
@@ -568,7 +575,9 @@ function triggerRingAnimation(items: RingItem[]) {
   nextTick(() => {
     if (disposed) return
     ringFrame = window.requestAnimationFrame(() => {
+      if (unmounted || disposed) return
       ringDelay = window.setTimeout(() => {
+        if (unmounted || disposed) return
         ringAnimated.value = true
 
         // Animate percentage numbers
@@ -577,7 +586,7 @@ function triggerRingAnimation(items: RingItem[]) {
         const targets = items.map(item => item.isBalance ? 0 : item.pct)
 
         function tick() {
-          if (unmounted) return
+          if (unmounted || disposed) return
           const elapsed = performance.now() - startTime
           const p = Math.min(elapsed / duration, 1)
           const ease = 1 - Math.pow(1 - p, 3)
@@ -931,6 +940,10 @@ function formatResetTime(resetAt: string | null | undefined): string {
 }
 
 onMounted(() => {
+  // These flags live at module scope so the animation callbacks can check
+  // them without capturing a component instance. Reset them for each mount.
+  unmounted = false
+  disposed = false
   if (!appStore.publicSettingsLoaded) {
     appStore.fetchPublicSettings()
   }

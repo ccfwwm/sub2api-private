@@ -1050,7 +1050,7 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 			}()
 			// 池请求的 attempt 局部 ctx 携带选中平台：forward 内的渠道定价作用域
 			// 与计费 QuotaPlatform 都跟随实际平台，不写回 c.Request。
-			forwardCtx := c.Request.Context()
+			forwardCtx := attemptCtx
 			if isPoolAttempt {
 				forwardCtx = attemptPolicy.AttemptCtx
 			}

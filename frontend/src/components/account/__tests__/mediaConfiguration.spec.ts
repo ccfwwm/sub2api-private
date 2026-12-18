@@ -7,6 +7,8 @@ const templateAPI = vi.hoisted(() => ({list:vi.fn(),effective:vi.fn()}))
 vi.mock('@/api/media-protocols',()=>({mediaProtocolsAPI:templateAPI}))
 const accountAPI = vi.hoisted(() => ({ syncUpstreamModels: vi.fn(), syncUpstreamModelsPreview: vi.fn() }))
 vi.mock('@/api/admin',()=>({adminAPI:{accounts:accountAPI}}))
+const mediaAPI = vi.hoisted(() => ({ pricingStatus: vi.fn().mockResolvedValue([]) }))
+vi.mock('@/api/media',()=>({ mediaAPI }))
 vi.mock('vue-i18n',async original=>({...await original<Record<string,unknown>>(),useI18n:()=>({locale:{value:'zh'}})}))
 
 describe('动态媒体模板配置',()=>{
@@ -55,16 +57,17 @@ describe('账号模板输出配置',()=>{
  }
  it('requires explicit output type and operations for a multi-type template',async()=>{
   const wrapper=await editor()
-  await wrapper.get('[aria-label="协议模板"]').setValue('multi-parts')
+  await wrapper.find('[data-testid="media-model-edit"]').trigger('click')
+  await wrapper.get('[role="dialog"] [aria-label="协议模板"]').setValue('multi-parts')
   const selected=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
   expect(selected[0]).toMatchObject({media_type:'',operations:[],template_ref:{id:'multi-parts',version:2},enabled:false})
   await wrapper.setProps({modelValue:selected})
-  await wrapper.get('[aria-label="输出媒体类型"]').setValue('audio')
+  await wrapper.get('[role="dialog"] [aria-label="输出媒体类型"]').setValue('audio')
   const audio=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
   expect(audio[0].media_type).toBe('audio')
   expect(audio[0].operations).toEqual([])
   await wrapper.setProps({modelValue:audio})
-  await wrapper.get('[aria-label="启用操作 audio"]').setValue(true)
+  await wrapper.get('[role="dialog"] [aria-label="启用操作 audio"]').setValue(true)
   const enabled=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
   expect(enabled[0]).toMatchObject({media_type:'audio',operations:['audio'],model:'arbitrary-model',upstream_model:'arbitrary-model'})
   expect(wrapper.find('[aria-label="启用操作 speech"]').exists()).toBe(false)
@@ -74,11 +77,12 @@ describe('账号模板输出配置',()=>{
   const cap=newMediaCapability('looks-like-an-image-model')
   cap.template_rules=[{phase:'wire',op:'default',target:'generationConfig.speechConfig',value:{voice:'chosen'}}]
   const wrapper=await editor(cap)
-  await wrapper.get('[aria-label="协议模板"]').setValue('gemini-audio-parts')
+  await wrapper.find('[data-testid="media-model-edit"]').trigger('click')
+  await wrapper.get('[role="dialog"] [aria-label="协议模板"]').setValue('gemini-audio-parts')
   const selected=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
   expect(selected[0]).toMatchObject({media_type:'audio',operations:['audio'],template_ref:{id:'gemini-audio-parts',version:1},template_rules:cap.template_rules})
   await wrapper.setProps({modelValue:selected})
-  await wrapper.get('[aria-label="账号模板规则覆盖"]').setValue('[{"phase":"wire","op":"default","target":"optional","value":false}]')
+  await wrapper.get('[role="dialog"] [aria-label="账号模板规则覆盖"]').setValue('[{"phase":"wire","op":"default","target":"optional","value":false}]')
   const changed=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
   expect(changed[0].template_rules).toEqual([{phase:'wire',op:'default',target:'optional',value:false}])
   wrapper.unmount()
@@ -87,7 +91,8 @@ describe('账号模板输出配置',()=>{
   const cap=newMediaCapability('public')
   cap.media_type='audio';cap.operations=['audio']
   const wrapper=await editor(cap)
-  await wrapper.get('[aria-label="协议模板"]').setValue('multi-parts')
+  await wrapper.find('[data-testid="media-model-edit"]').trigger('click')
+  await wrapper.get('[role="dialog"] [aria-label="协议模板"]').setValue('multi-parts')
   const selected=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
   expect(selected[0]).toMatchObject({media_type:'audio',operations:['audio']})
   wrapper.unmount()
@@ -117,17 +122,21 @@ describe('账号模板输出配置',()=>{
   expect(wrapper.text()).toContain('Mixed parts')
   wrapper.unmount()
  })
- it('imports all discovered models in one action without replacing existing bindings',async()=>{
+ it('refreshes candidates without writing models until selected',async()=>{
   accountAPI.syncUpstreamModelsPreview.mockResolvedValue({models:['arbitrary-model','new-video','new-image','new-video']})
   const cap=newMediaCapability('arbitrary-model');cap.template_ref={id:'multi-parts',version:2};cap.enabled=true
   const wrapper=await editor(cap)
   await wrapper.findAll('button').find(button=>button.text()==='一键拉取全部模型')!.trigger('click')
   await flushPromises()
-  const merged=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
-  expect(merged.map(item=>item.model)).toEqual(['arbitrary-model','new-video','new-image'])
-  expect(merged[0]).toEqual(cap)
-  expect(merged.slice(1).every(item=>!item.enabled && !item.template_ref)).toBe(true)
-  expect(wrapper.get('[role="status"]').text()).toContain('新增 2 个')
+  expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  expect(wrapper.get('[role="status"]').text()).toContain('候选列表已刷新')
+  const candidate = wrapper.get('[aria-label="模型候选"]')
+  await candidate.setValue('new-video')
+  await wrapper.findAll('button').find(button=>button.text()==='添加到账号')!.trigger('click')
+  const added=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
+  expect(added.map(item=>item.model)).toEqual(['arbitrary-model','new-video'])
+  expect(added[0]).toEqual(cap)
+  expect(added[1]).toMatchObject({model:'new-video',enabled:false})
   wrapper.unmount()
  })
 })

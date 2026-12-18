@@ -16,6 +16,7 @@ const loading = ref(false), saving = ref(false), error = ref(''), notice = ref('
 const pricing = ref<MediaPricingStatus[]>([]), pricingError = ref(''), pricingLoading = ref(false)
 const group = ref(''), scopeGroup = ref(String(route.query.group_id || ''))
 const groups = ref<AdminGroup[]>([]), groupsError = ref(''), listLoading = ref(false)
+const toggling = ref<number | null>(null)
 const dirty = computed(() => account.value && JSON.stringify(models.value) !== JSON.stringify(accountMediaCapabilities(account.value.extra, account.value.credentials)))
 let generation = 0, listGeneration = 0, priceGeneration = 0, loadingId = 0
 async function list() {
@@ -50,6 +51,20 @@ function choose(id: number) {
   if (dirty.value && !window.confirm('当前模型配置尚未保存，切换账号会放弃这些修改。')) return
   void router.replace({ query: { ...route.query, group_id: scopeGroup.value || undefined, account_id: String(id) } })
   if (account.value?.id !== id) void load(id)
+}
+async function toggleActive(row: AccountListItem) {
+  const previous = row.status
+  toggling.value = row.id
+  try { const updated = await adminAPI.accounts.toggleStatus(row.id, previous === 'active' ? 'inactive' : 'active'); accounts.value = accounts.value.map(item => item.id === row.id ? { ...item, status: updated.status } : item); if (account.value?.id === row.id) account.value = { ...account.value, status: updated.status } }
+  catch (cause) { listError.value = (cause as Error).message }
+  finally { toggling.value = null }
+}
+async function toggleSchedule(row: AccountListItem) {
+  const previous = row.schedulable
+  toggling.value = row.id
+  try { const updated = await adminAPI.accounts.setSchedulable(row.id, !previous); accounts.value = accounts.value.map(item => item.id === row.id ? { ...item, schedulable: updated.schedulable } : item); if (account.value?.id === row.id) account.value = { ...account.value, schedulable: updated.schedulable } }
+  catch (cause) { listError.value = (cause as Error).message }
+  finally { toggling.value = null }
 }
 async function chooseGroup(value: string) {
   if (dirty.value && !window.confirm('当前模型配置尚未保存，切换分组会放弃这些修改。')) return
@@ -100,6 +115,11 @@ function pricingLabel(model: string) {
   if (!rows.length) return '保存模型并配置请求操作后匹配'
   return rows.map(row => `${row.operation}：${row.matched ? '已匹配 · ' + row.price_id : row.reason === 'price_conflict' ? '定价冲突' : '未匹配价格'}`).join('；')
 }
+function modelSummary(row: AccountListItem) {
+  const caps = accountMediaCapabilities(row.extra, row.credentials)
+  const latest = (row.extra as Record<string, unknown> | undefined)?.media_last_test as Record<string, unknown> | undefined
+  return { total: caps.length, enabled: caps.filter(cap => cap.enabled).length, latest: latest ? `${String(latest.model || '')} · ${String(latest.status || '')}` : '未测试' }
+}
 watch(() => route.query.account_id, id => { if (Number(id) > 0 && Number(id) !== account.value?.id) void load(Number(id)) })
 onMounted(() => { void initialize() })
 </script>
@@ -115,6 +135,7 @@ onMounted(() => { void initialize() })
     <p v-if="groupsError" role="alert" class="text-red-600">分组列表：{{ groupsError }} <button class="underline" @click="initialize">重新加载</button></p>
     <p v-if="!listLoading && !listError && !accounts.length && !account" class="rounded-lg border border-dashed bg-white p-6 text-sm text-gray-500 dark:bg-dark-800">当前分组没有媒体账号。请选择其他分组，或在账号管理中添加图片音频视频账号。</p>
     <p v-if="listError" role="alert" class="text-red-600">账号列表：{{ listError }}</p>
+    <div v-if="accounts.length" class="overflow-x-auto rounded-lg border bg-white dark:border-dark-600 dark:bg-dark-800" data-testid="media-account-list"><table class="min-w-full text-sm"><thead><tr class="border-b text-left dark:border-dark-600"><th class="p-3">账号</th><th class="p-3">平台</th><th class="p-3">账号状态</th><th class="p-3">调度状态</th><th class="p-3">模型数</th><th class="p-3">已启用</th><th class="p-3">最近测试</th><th class="p-3">操作</th></tr></thead><tbody><tr v-for="row in accounts" :key="row.id" class="border-b last:border-0 dark:border-dark-700"><td class="p-3"><button class="text-primary-600 hover:underline" @click="choose(row.id)">{{ row.name }} · #{{ row.id }}</button></td><td class="p-3">{{ row.platform }}</td><td class="p-3"><button class="rounded-full px-2 py-1 text-xs" :class="row.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'" :disabled="toggling === row.id" @click="toggleActive(row)">{{ row.status === 'active' ? 'active · 已启用' : 'inactive · 已关闭' }}</button></td><td class="p-3"><button class="rounded-full px-2 py-1 text-xs" :class="row.schedulable ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'" :disabled="toggling === row.id" @click="toggleSchedule(row)">{{ row.schedulable ? 'schedulable · 参与调度' : 'unschedulable · 不参与调度' }}</button></td><td class="p-3">{{ modelSummary(row).total }}</td><td class="p-3">{{ modelSummary(row).enabled }}</td><td class="p-3 text-xs">{{ modelSummary(row).latest }}</td><td class="p-3"><button class="text-primary-600 hover:underline" @click="choose(row.id)">编辑模型</button></td></tr></tbody></table></div>
     <p v-if="error" role="alert" class="text-red-600">{{ error }}</p>
     <p v-if="notice" role="status" class="text-green-700">{{ notice }}</p>
     <p v-if="loading" class="text-sm text-gray-500">正在读取账号…</p>

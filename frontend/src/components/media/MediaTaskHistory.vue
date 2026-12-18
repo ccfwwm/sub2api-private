@@ -17,7 +17,7 @@ const props = withDefaults(defineProps<{ admin?: boolean; startDate?: string; en
 const { locale } = useI18n()
 const tr = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const tasks = ref<MediaTaskRecord[]>([]), total = ref(0), loading = ref(false), error = ref(''), copied = ref('')
-const selected = ref<MediaTaskRecord | null>(null), page = ref(1), pageSize = ref(getPersistedPageSize()), sortOrder = ref<'asc' | 'desc'>('desc')
+const selected = ref<MediaTaskRecord | null>(null), selectedTaskId = ref(''), page = ref(1), pageSize = ref(getPersistedPageSize()), sortOrder = ref<'asc' | 'desc'>('desc')
 type ArtifactLink = { url: string; expires_at: number }
 type PreviewItem = { row: MediaTaskRecord; key: string; type: string; mimeType: string; url: string }
 const artifactLinks = ref<Record<string, ArtifactLink>>({})
@@ -180,7 +180,7 @@ async function refresh() {
     if (version !== requestVersion) return
     tasks.value = result.items; total.value = result.total
     if (result.total > 0 && page.value > result.pages) { page.value = result.pages; await refresh(); return }
-    if (selected.value) selected.value = result.items.find(r => r.task.id === selected.value?.task.id) || null
+    if (selectedTaskId.value) selected.value = result.items.find(r => r.task.id === selectedTaskId.value) || selected.value
   } catch (e) { if (version === requestVersion) error.value = (e as {message?:string}).message || String(e) }
   finally { if (version === requestVersion) loading.value = false }
 }
@@ -260,10 +260,10 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
         <span v-if="artifact.unavailable_reason === 'missing_at_migration'">{{ tr('历史文件未迁移','File unavailable after migration') }}</span>
         <span v-else-if="artifact.unavailable_reason === 'expired'">{{ tr('已到期','Expired') }}</span>
         <span v-else-if="artifact.expires_at">{{ tr('下载截止','Download until') }} {{ new Date(artifact.expires_at).toLocaleString() }}</span>
-      </div><button class="text-sm text-primary-600 hover:underline dark:text-primary-400" @click="selected = row">{{ tr('详情','Details') }}</button></template>
+      </div><button data-testid="media-task-details" class="text-sm text-primary-600 hover:underline dark:text-primary-400" @click.stop="selected = row; selectedTaskId = row.task.id">{{ tr('详情','Details') }}</button></template>
     </DataTable>
     <Pagination v-if="total > 0" :page="page" :total="total" :page-size="pageSize" show-jump @update:page="page = $event; refresh()" @update:page-size="pageSize = $event; apply()" />
-    <MediaTaskDetail :record="selected" :admin="admin" @close="selected = null" @updated="refresh" />
+    <MediaTaskDetail :record="selected" :task-id="selectedTaskId" :admin="admin" @close="selected = null; selectedTaskId = ''" @updated="refresh" />
     <BaseDialog :show="Boolean(previewItem)" :title="previewItem ? `${tr('媒体预览','Media preview')} · ${previewItem.key}` : tr('媒体预览','Media preview')" width="wide" close-on-click-outside @close="previewItem = null">
       <div v-if="previewItem" class="space-y-4">
         <img v-if="previewItem.type === 'image'" :src="previewItem.url" :alt="previewItem.key" class="mx-auto max-h-[70vh] max-w-full rounded-xl object-contain" referrerpolicy="no-referrer" />
