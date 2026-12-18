@@ -179,7 +179,7 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		// Async image task polling only reads data that already belongs to the
 		// authenticated key and must remain available after the completed
 		// generation consumes the key's remaining balance.
-		skipBilling := c.Request.URL.Path == "/v1/usage" || billingInfoRequest || isAsyncImageTaskRead(c.Request.Method, c.Request.URL.Path) || isMediaTaskRead(c.Request.Method, c.Request.URL.Path) || c.Request.URL.Path == "/v1/sub2api/estimates" || delegatedMediaBilling(c, apiKey)
+		skipBilling := c.Request.URL.Path == "/v1/usage" || billingInfoRequest || isAsyncImageTaskRead(c.Request.Method, c.Request.URL.Path) || isMediaTaskRead(c.Request.Method, c.Request.URL.Path) || c.Request.URL.Path == "/v1/sub2api/estimates" || delegatedMediaBilling(c, apiKey) || isStagedFileDelete(c.Request.Method, c.Request.URL.Path)
 		if apiKey.LegacyImageCompat && c.Request.Method == "GET" {
 			switch c.FullPath() {
 			case "/v1/image-tasks", "/v1/image-tasks/:id", "/v1/images/generations/:id", "/v1/key-balance", "/v1/balance", "/v1/models":
@@ -341,6 +341,8 @@ func isOpenAICompatibleAPIKeyRequest(c *gin.Context) bool {
 		"/openai/v1/responses",
 		"/responses",
 		"/backend-api/codex/responses",
+		"/v1/files",
+		"/files",
 	} {
 		if path == root || strings.HasPrefix(path, root+"/") {
 			return true
@@ -354,6 +356,13 @@ func isAsyncImageTaskRead(method, path string) bool {
 		return false
 	}
 	return strings.HasPrefix(path, "/v1/images/tasks/") || strings.HasPrefix(path, "/images/tasks/")
+}
+
+func isStagedFileDelete(method, path string) bool {
+	if method != http.MethodDelete {
+		return false
+	}
+	return strings.HasPrefix(path, "/v1/files/") || strings.HasPrefix(path, "/files/")
 }
 
 // GetAPIKeyFromContext 从上下文中获取API key
