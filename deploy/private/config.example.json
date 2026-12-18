@@ -7,7 +7,6 @@
   "release_token_file": "/etc/sub2api-deployer/release-token",
   "health_urls": [
     "https://code.aicodeme.cn/health",
-    "https://code.aicodeme.xyz/health",
-    "https://fast.aicodeme.cn/health"
+    "https://code.aicodeme.xyz/health"
   ]
 }

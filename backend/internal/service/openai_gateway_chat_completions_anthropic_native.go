@@ -341,6 +341,8 @@ func (s *OpenAIGatewayService) handleCCStreamingFromNativeAnthropic(
 	var usage ClaudeUsage
 	var firstTokenMs *int
 	firstChunk := true
+	timing := newSSEStreamTiming(c, startTime)
+	defer timing.log()
 	clientDisconnected := false
 
 	scanner := bufio.NewScanner(resp.Body)
@@ -414,6 +416,7 @@ func (s *OpenAIGatewayService) handleCCStreamingFromNativeAnthropic(
 	}
 
 	processAnthropicEvent := func(event *apicompat.AnthropicStreamEvent) bool {
+		timing.observeAnthropicEvent(event)
 		if firstChunk {
 			firstChunk = false
 			ms := int(time.Since(startTime).Milliseconds())
