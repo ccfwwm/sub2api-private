@@ -1555,8 +1555,8 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 					return nil, true, selectErr
 				}
 				selection.preserveStickyBinding = stickySpillover
-				if sessionHash != "" && !stickySpillover && !gatewayProfitControlGateActive(ctx) {
-					_ = s.setStickySessionAccountID(ctx, groupID, sessionHash, fresh.ID, openaiStickySessionTTL)
+				if !stickySpillover {
+					s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, fresh, requiredTransport)
 				}
 				return selection, true, nil
 			}
@@ -1595,8 +1595,8 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 					return nil, selectErr
 				}
 				selection.preserveStickyBinding = stickySpillover
-				if sessionHash != "" && !stickySpillover && !gatewayProfitControlGateActive(ctx) {
-					_ = s.setStickySessionAccountID(ctx, groupID, sessionHash, fresh.ID, openaiStickySessionTTL)
+				if !stickySpillover {
+					s.bindLegacyStickyCandidate(ctx, groupID, sessionHash, fresh, requiredTransport)
 				}
 				return selection, nil
 			}
