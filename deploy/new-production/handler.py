@@ -334,6 +334,10 @@ def rollback(ident, phase):
 def switch_images(version, target, original, services, phase, previous_version):
     if (COMPOSE.parent / 'data/image-worker-drain').exists():
         raise ValueError('existing drain marker requires inspection')
+    # Keep the application graceful-shutdown budget explicit for both the
+    # candidate and the retained previous slot during blue/green cutover.
+    target['services']['app'].setdefault('environment', {})['SERVER_SHUTDOWN_TIMEOUT_SECONDS'] = '90'
+    target['services']['app']['stop_grace_period'] = '100s'
     before = service_start_times()
 
     def check(expected):
