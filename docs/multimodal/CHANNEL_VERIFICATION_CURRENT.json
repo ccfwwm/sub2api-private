@@ -1,17 +1,17 @@
 {
-  "version": "v1.4.2",
+  "version": "v1.4.3",
   "status": "recorded",
   "acceptance_state": "Creative Studio authorization and account isolation were verified in staging. The live v1.3.44 model gateway separately returned DeepSeek SSE, generated and edited GPT Image results, and delivered a settled Seedance MP4. The audio task entered manual review and is excluded from launch.",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
-  "verified_at": "2026-12-06T21:56:17.086511+08:00",
-  "new_paid_submissions": 0,
-  "requests_attempted": 0,
+  "verified_at": "2026-12-19T20:15:07+08:00",
+  "new_paid_submissions": 1,
+  "requests_attempted": 1,
   "credentials_recorded": false,
   "environment": "Isolated integration environment plus one ordinary account on the live model gateway.",
-  "source_release": "v1.4.2",
-  "reuse_scope": "Historical channel evidence carried forward for v1.4.2. No new paid model requests were made for this release. The record provides no new evidence of live service charges or credential acceptance.",
+  "source_release": "v1.4.3",
+  "reuse_scope": "本版本新增一次真实图片异步联调，用户异步请求经兼容入口转为媒体任务，使用同步上游并完成结算。",
   "prior_cases_source_release": "v1.3.19",
-  "reused_for_release": true,
+  "reused_for_release": false,
   "cases": [
     {
       "label": "v1326-direct-and-hk-text-acceptance",
@@ -224,6 +224,22 @@
         "expires_at": "2026-11-07T20:39:28.50561+08:00",
         "temporary_monitor_deleted": true
       },
+      "credentials_recorded": false
+    },
+    {
+      "label": "chatgpt-template-sync-upstream-user-async",
+      "verification": "real_generation",
+      "status": "completed",
+      "endpoint": "https://chatgpt.aicodeme.xyz",
+      "model": "gpt-image-2.6",
+      "account_id": 2614,
+      "group_id": 81,
+      "submission_http": 200,
+      "task_id": "mt_d2e3ec34-4610-4e3e-bbb5-141c1d9c360d",
+      "generation_status": "completed",
+      "upstream_status_code": 200,
+      "settled_usd": "0.04000000",
+      "delivery": "standard media artifact endpoint",
       "credentials_recorded": false
     }
   ],
