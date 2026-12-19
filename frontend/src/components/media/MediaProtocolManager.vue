@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import MediaParameterRulesEditor from './MediaParameterRulesEditor.vue'
 import MediaMaterialsEditor from './MediaMaterialsEditor.vue'
@@ -53,7 +54,22 @@ let paidTaskGeneration = 0
 const testKey = ref(crypto.randomUUID())
 const draft = computed<Record<string, unknown> | null>(() => { try { const value = JSON.parse(json.value); return value && !Array.isArray(value) && typeof value === 'object' ? value : null } catch { return null } })
 const savedJSON = ref('')
-const dirty = computed(() => !!json.value && json.value !== savedJSON.value)
+const editorOpen = ref(false)
+const dirty = computed(() => editorOpen.value && json.value !== savedJSON.value)
+const mediaNames: Record<string, string> = { image: '图片', video: '视频', audio: '音频' }
+const modeNames: Record<string, string> = { async: '异步轮询', sync_json: '同步 JSON', sync_binary: '同步媒体' }
+function mediaLabel(row: MediaConfigRecord) {
+  const types = row.config.media_types
+  return Array.isArray(types) ? types.map(type => mediaNames[type] || type).join(' / ') : '—'
+}
+function closeEditor() {
+  if (busy.value || (dirty.value && !window.confirm('模板尚未保存，确定放弃修改？'))) return
+  editorOpen.value = false
+  selected.value = null; json.value = ''; savedJSON.value = ''; error.value = ''; notice.value = ''
+  deleting.value = false; conflict.value = false; mode.value = 'form'
+  result.value = undefined; previewStage.value = 'idle'; previewReady.value = false; previewKeyID.value = ''
+  if (!paidTaskPending.value && paidSubmitState.value !== 'uncertain') { newTest(); keyID.value = '' }
+}
 const accountFilter = ref(String(route.query.account_id || '')), groupFilter = ref(String(route.query.group_id || ''))
 const rows = computed(() => kind.value === 'templates' ? templates.value : bindings.value.filter(row => (!accountFilter.value || String(row.config.account_id) === accountFilter.value || (groupFilter.value && !Number(row.config.account_id))) && (!groupFilter.value || String(row.config.group_id) === groupFilter.value)))
 const visibleRows = computed(() => {
@@ -72,7 +88,7 @@ const visibleRows = computed(() => {
   })
 })
 const pagedRows = computed(() => serverPaging.value ? visibleRows.value : visibleRows.value.slice((listPage.value - 1) * listPageSize, listPage.value * listPageSize))
-watch(() => route.query.account_id, value => { accountFilter.value = String(value || ''); selected.value = null; json.value = '' })
+watch(() => route.query.account_id, value => { accountFilter.value = String(value || '') })
 watch(() => route.query.group_id, value => { groupFilter.value = String(value || ''); effectiveGroup.value = String(value || '') })
 watch([kind, search, mediaFilter, statusFilter, operationFilter, modeFilter, accountFilter, groupFilter], () => {
   listPage.value = 1
@@ -135,7 +151,9 @@ async function fetchPage(kindName: ProtocolKind, params: Record<string, string |
   const items = await api.list(kindName)
   return { items, total: items.length, page: 1, page_size: items.length || listPageSize, pages: 1 }
 }
+let listGeneration = 0
 async function refresh() {
+  const generation = ++listGeneration
   const common = {
     q: search.value.trim() || undefined,
     status: statusFilter.value || undefined,
@@ -152,6 +170,7 @@ async function refresh() {
     ? { ...common, page: listPage.value, page_size: listPageSize }
     : { page: 1, page_size: 1 }
   const results = await Promise.allSettled([fetchPage('templates', templateParams), fetchPage('bindings', bindingParams)])
+  if (generation !== listGeneration) return
   const failures: string[] = []
   if (results[0].status === 'fulfilled') templates.value = results[0].value.items.filter(row => row.status !== 'archived'); else failures.push('模板：' + String(results[0].reason?.message || results[0].reason))
   if (results[1].status === 'fulfilled') bindings.value = results[1].value.items; else failures.push('绑定：' + String(results[1].reason?.message || results[1].reason))
@@ -165,12 +184,13 @@ async function refresh() {
   error.value = failures.join('；')
   listLoaded.value = true
 }
-async function select(row: MediaConfigRecord) { selected.value = row; const object = { ...row.config }; delete object.version; delete object.status; delete object.builtin_revision; json.value = JSON.stringify(object, null, 2); savedJSON.value = json.value; deleting.value = false; conflict.value = false }
+async function select(row: MediaConfigRecord) { editorOpen.value = true; selected.value = row; const object = { ...row.config }; delete object.version; delete object.status; delete object.builtin_revision; json.value = JSON.stringify(object, null, 2); savedJSON.value = json.value; deleting.value = false; conflict.value = false }
 async function selectRow(row: MediaConfigRecord) {
   if (dirty.value && !window.confirm('当前有未保存修改，切换模板会丢失这些修改。继续吗？')) return
   await select(row)
 }
 function create() {
+  editorOpen.value = true
   selected.value = null; deleting.value = false; mode.value = 'form'; error.value = ''; notice.value = ''; conflict.value = false
   const object = kind.value === 'templates' ? { id: `custom-${crypto.randomUUID()}`, name: '自定义协议模板', description: '', schema_version: 1, media_types: ['video'], operations: ['video'], mode: 'async', auth: { mode: 'bearer' }, submit: { method: 'POST', path: '/v1/videos', encoding: 'json' }, query: { method: 'GET', path: '/v1/videos/{task_id}' }, response: { task_id: ['id'], status: ['status'], states: { queued: 'in_progress', completed: 'completed', failed: 'failed' }, urls: ['url'] }, poll_seconds: 10, materials: [], rules: [] } : { id: `binding-${crypto.randomUUID()}`, group_id: Number(groupFilter.value || 0), account_id: Number(accountFilter.value || 0), model: '', upstream_model: '', rules: [] }
   json.value = JSON.stringify(object, null, 2)
@@ -273,7 +293,7 @@ async function remove() {
   if (!selected.value) return
   if (kind.value === 'templates') await api.updateTemplate({id:selected.value.id,expected_version:selected.value.version,expected_config:selected.value.config,delete:true})
   else await api.archive(kind.value,selected.value.id,selected.value.version)
-    selected.value = null; json.value = ''; savedJSON.value = ''; deleting.value = false
+  editorOpen.value = false; selected.value = null; json.value = ''; savedJSON.value = ''; deleting.value = false
   await refresh(); notice.value = '已删除。'
 }
 async function download() {
@@ -286,6 +306,7 @@ async function upload(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return
   const imported = JSON.parse(await file.text()), object = imported.versions?.[0]?.config ?? imported
   if (!object || typeof object !== 'object' || !object.id) throw new Error('无效的模板或绑定文件')
+  editorOpen.value = true; savedJSON.value = ''; mode.value = 'form'
   json.value = JSON.stringify({ ...object, id: `${object.id}-import-${Date.now()}` }, null, 2); selected.value = null; deleting.value = false
 }
 async function preview(effective = false) {
@@ -335,21 +356,51 @@ onMounted(() => action(refresh))
 </script>
 
 <template>
-  <section class="space-y-4 rounded-lg border bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-dark-800" aria-label="管理员协议模板">
-    <header class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-xl font-semibold">{{ kind === 'bindings' ? '媒体能力 / 模型绑定' : '协议模板' }}</h2><p class="mt-1 text-sm text-gray-500">{{ kind === 'bindings' ? '查看分组和账号的有效绑定、模板与请求能力；账号模型页负责日常绑定和启用。' : '管理请求协议、素材映射与任务响应。模型绑定在“账号模型”中完成。' }}</p></div><div class="flex gap-2"><button class="btn btn-primary" @click="create"><Icon name="plus" size="sm" />新建</button><label class="btn btn-secondary cursor-pointer">导入<input type="file" accept="application/json,.json" class="hidden" @change="action(() => upload($event))" /></label><button class="btn btn-secondary" :title="kind === 'bindings' ? '刷新绑定' : '刷新模板'" :aria-label="kind === 'bindings' ? '刷新绑定' : '刷新模板'" :disabled="busy" @click="action(refresh)"><Icon name="refresh" size="sm" /></button></div></header>
+  <section class="card space-y-4 p-3 sm:p-5" aria-label="管理员协议模板">
+    <header class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-lg font-semibold">{{ kind === 'bindings' ? '媒体能力 / 模型绑定' : '协议模板' }}</h2><p class="mt-1 text-sm text-gray-500">{{ kind === 'bindings' ? '查看分组和账号的有效绑定、模板与请求能力；账号模型页负责日常绑定和启用。' : '管理请求协议、素材映射与任务响应。模型绑定在“账号模型”中完成。' }}</p></div><div class="flex gap-2"><button class="btn btn-primary" @click="create"><Icon name="plus" size="sm" />新建</button><label class="btn btn-secondary cursor-pointer focus-within:ring-2 focus-within:ring-primary-500">导入<input type="file" accept="application/json,.json" class="sr-only" @change="action(() => upload($event))" /></label><button class="btn btn-secondary" :title="kind === 'bindings' ? '刷新绑定' : '刷新模板'" :aria-label="kind === 'bindings' ? '刷新绑定' : '刷新模板'" :disabled="busy" @click="action(refresh)"><Icon name="refresh" size="sm" /></button></div></header>
     <div v-if="kind === 'bindings'" class="flex flex-wrap items-end gap-3"><label class="text-sm">账号筛选<input v-model="accountFilter" type="number" min="1" class="input block" aria-label="绑定账号筛选" /></label><label class="text-sm">分组筛选<input v-model="groupFilter" type="number" min="1" class="input block" /></label><RouterLink v-if="accountFilter" class="text-sm text-primary-600" :to="{path:'/admin/media',query:{tab:'accounts',account_id:accountFilter}}">编辑账号 #{{ accountFilter }} 的模型</RouterLink></div>
-    <p v-if="error" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950">{{ error }}</p><p v-if="notice" role="status" class="rounded-lg bg-primary-50 p-3 text-sm text-primary-700 dark:bg-primary-950">{{ notice }}</p>
+    <p v-if="!editorOpen && error" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950">{{ error }}</p><p v-if="!editorOpen && notice" role="status" class="rounded-lg bg-primary-50 p-3 text-sm text-primary-700 dark:bg-primary-950">{{ notice }}</p>
     <details v-if="kind === 'bindings'"><summary>查看分组实际继承配置</summary><input v-model="effectiveGroup" type="number" class="input" placeholder="分组 ID" /><button class="btn btn-secondary" @click="action(async()=>{effectiveResult=await api.effective(Number(effectiveGroup))})">解析当前绑定</button><pre class="max-h-96 overflow-auto text-xs">{{JSON.stringify(effectiveResult,null,2)}}</pre></details>
     <div class="min-w-0 space-y-4" data-testid="protocol-list">
-      <aside class="min-w-0 rounded-xl border p-4 dark:border-dark-600">
-        <label class="relative block"><span class="sr-only">搜索模板</span><input v-model="search" class="input w-full" aria-label="搜索模板" placeholder="搜索名称或 ID" /></label>
-        <div class="my-3 grid gap-2"><select v-model="mediaFilter" class="input w-full" aria-label="模板媒体类型"><option value="">全部类型</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option></select><select v-model="statusFilter" class="input w-full" aria-label="协议状态"><option value="">全部状态</option><option value="enabled">已发布</option><option value="draft">草稿</option><option value="disabled">已停用</option></select><select v-model="operationFilter" class="input w-full" aria-label="协议操作"><option value="">全部操作</option><option value="image">image</option><option value="image_edit">image_edit</option><option value="video">video</option><option value="audio">audio</option><option value="speech">speech</option><option value="chat_music">chat_music</option></select><select v-if="kind === 'templates'" v-model="modeFilter" class="input w-full" aria-label="响应模式"><option value="">全部响应模式</option><option value="async">异步轮询</option><option value="sync_json">同步 JSON</option><option value="sync_binary">同步媒体</option></select></div>
-        <p class="mb-2 text-xs text-gray-500">{{ serverPaging ? listTotal : visibleRows.length }} {{ kind === 'bindings' ? '个绑定' : '个模板' }}</p>
-        <div class="max-h-[650px] overflow-auto"><p v-if="!visibleRows.length" class="border border-dashed p-4 text-sm text-gray-500">{{ rows.length ? '没有符合筛选的模板。' : '暂无协议模板，点击新建或导入。' }}</p><button v-for="row in pagedRows" :key="row.id" data-testid="protocol-row" class="block w-full border-b px-3 py-3 text-left text-sm transition-colors dark:border-dark-600" :class="selected?.id === row.id ? 'border-l-2 border-l-primary-500 bg-primary-50 dark:bg-primary-950' : 'hover:bg-gray-50 dark:hover:bg-dark-700'" :aria-pressed="selected?.id === row.id" @click="action(() => selectRow(row))"><span class="flex items-start justify-between gap-2"><strong class="min-w-0 break-words">{{ row.config.name || row.config.model || row.id }}</strong><span class="shrink-0 rounded px-1.5 py-0.5 text-xs" :class="row.published_version ? 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'">{{ statusLabel(row.status) }}</span></span><span class="mt-1 block truncate text-xs text-gray-400" :title="row.id">{{ row.id }}</span><span class="mt-2 block text-xs text-gray-500">{{ (row.config.media_types as string[] || []).join(' / ') }} · {{ String(row.config.mode || '') }}</span><span class="mt-1 block text-xs text-gray-400">{{ String(row.config.description || '') }}</span></button></div><div class="mt-3 flex items-center justify-between text-xs"><button class="btn btn-secondary" :disabled="listPage <= 1" @click="listPage--">上一页</button><span>第 {{ listPage }} / {{ listPages }} 页</span><button class="btn btn-secondary" :disabled="listPage >= listPages" @click="listPage++">下一页</button></div>
+      <aside class="min-w-0 space-y-3">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-[minmax(14rem,2fr)_repeat(4,minmax(0,1fr))]">
+          <label class="col-span-full xl:col-span-1"><input v-model="search" type="search" class="input" aria-label="搜索模板" placeholder="搜索名称或 ID" /></label>
+          <select v-model="mediaFilter" class="input w-full" aria-label="模板媒体类型"><option value="">全部类型</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option></select>
+          <select v-model="statusFilter" class="input w-full" aria-label="协议状态"><option value="">全部状态</option><option value="enabled">已发布</option><option value="draft">草稿</option><option value="disabled">已停用</option></select>
+          <select v-model="operationFilter" class="input w-full" aria-label="协议操作"><option value="">全部操作</option><option value="image">image</option><option value="image_edit">image_edit</option><option value="video">video</option><option value="audio">audio</option><option value="speech">speech</option><option value="chat_music">chat_music</option></select>
+          <select v-if="kind === 'templates'" v-model="modeFilter" class="input w-full" aria-label="响应模式"><option value="">全部响应模式</option><option value="async">异步轮询</option><option value="sync_json">同步 JSON</option><option value="sync_binary">同步媒体</option></select>
+        </div>
+        <div class="overflow-hidden rounded-xl border border-gray-200 dark:border-dark-600">
+          <div class="protocol-grid hidden bg-gray-50 text-xs font-medium text-gray-500 dark:bg-dark-700 dark:text-gray-300 lg:grid">
+            <span>名称 / ID</span><span>媒体类型</span><span>响应模式</span><span>说明</span><span>状态</span><span>操作</span>
+          </div>
+          <p v-if="!visibleRows.length" role="status" class="p-8 text-center text-sm text-gray-500">
+            {{ !listLoaded ? '正在加载…' : search || mediaFilter || statusFilter || operationFilter || modeFilter ? '没有符合筛选的模板。' : '暂无协议模板，点击新建或导入。' }}
+          </p>
+          <button v-for="row in pagedRows" :key="row.id" data-testid="protocol-row" aria-haspopup="dialog"
+            class="protocol-grid grid w-full items-center border-t border-gray-100 text-left text-sm transition-colors first-of-type:border-0 hover:bg-primary-50/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 dark:border-dark-700 dark:hover:bg-dark-700"
+            @click="action(() => selectRow(row))">
+            <span class="col-span-2 min-w-0 lg:col-span-1">
+              <strong class="block break-words font-medium">{{ row.config.name || row.config.model || row.id }}</strong>
+              <span class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400" :title="row.id">{{ row.id }}</span>
+            </span>
+            <span class="text-xs">{{ mediaLabel(row) }}</span>
+            <span class="text-xs">{{ modeNames[String(row.config.mode)] || row.config.mode || '—' }}</span>
+            <span class="col-span-2 line-clamp-2 break-words text-xs leading-5 text-gray-500 dark:text-gray-400 lg:col-span-1" :title="String(row.config.description || '')">{{ row.config.description || '—' }}</span>
+            <span class="w-fit rounded-md px-2 py-1 text-xs" :class="row.status === 'enabled' ? 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'">{{ statusLabel(row.status) }}</span>
+            <span class="text-primary-700 dark:text-primary-300">编辑</span>
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+          <span class="mr-auto">{{ serverPaging ? listTotal : visibleRows.length }} {{ kind === 'bindings' ? '个绑定' : '个模板' }}</span>
+          <button class="btn btn-sm btn-secondary" :disabled="listPage <= 1" @click="listPage--">上一页</button>
+          <span>第 {{ listPage }} / {{ listPages }} 页</span>
+          <button class="btn btn-sm btn-secondary" :disabled="listPage >= listPages" @click="listPage++">下一页</button>
+        </div>
       </aside>
-      <div v-if="json" class="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true" :aria-label="kind === 'bindings' ? '编辑模型绑定' : '编辑协议模板'" @click.self="json = ''">
-      <div class="my-8 min-w-0 max-h-[92vh] w-full max-w-7xl overflow-y-auto space-y-4 rounded-xl bg-white p-5 pb-20 shadow-2xl dark:bg-dark-800">
-        <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-semibold">{{ draft?.name || '新模板' }}</h3><p class="text-xs text-gray-500">{{ selected ? '编辑当前协议模板' : '新模板 · 尚未保存' }}<span v-if="dirty" class="ml-2 text-amber-600">· 有未保存修改</span></p></div><div class="flex gap-2"><div class="flex rounded-lg border p-1 dark:border-dark-600"><button class="rounded px-3 py-1 text-sm" :class="mode === 'form' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'form'">表单</button><button class="rounded px-3 py-1 text-sm" :class="mode === 'json' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'json'">JSON</button></div><button class="btn btn-secondary" @click="copy">复制模板</button><button v-if="selected" class="btn btn-secondary" @click="action(download)">导出模板</button></div></div>
+      <BaseDialog :show="editorOpen" width="full" :title="kind === 'bindings' ? '编辑模型绑定' : selected ? '编辑协议模板' : '新建协议模板'" close-on-click-outside @close="closeEditor">
+      <div class="min-w-0 space-y-4 [&_label]:min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-semibold">{{ draft?.name || '新模板' }}</h3><p class="text-xs text-gray-500">{{ selected ? '编辑当前协议模板' : '新模板 · 尚未保存' }}<span v-if="dirty" class="ml-2 text-amber-600">· 有未保存修改</span></p></div><div class="flex flex-wrap gap-2"><div class="flex rounded-lg border p-1 dark:border-dark-600"><button class="rounded px-3 py-1 text-sm" :class="mode === 'form' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'form'">表单</button><button class="rounded px-3 py-1 text-sm" :class="mode === 'json' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'json'">JSON</button></div><button class="btn btn-secondary" @click="copy">复制模板</button><button v-if="selected" class="btn btn-secondary" @click="action(download)">导出模板</button></div></div>
         <div v-if="mode === 'form' && draft" class="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <h4 class="border-t pt-4 font-semibold sm:col-span-2 xl:col-span-3 dark:border-dark-600">基础信息</h4>
           <p class="text-xs leading-relaxed text-gray-500 sm:col-span-2 xl:col-span-3">先确认模板用途、媒体类型和操作范围。保存后供账号模型和分组直接使用。可复制模板创建另一套独立配置。</p>
@@ -391,21 +442,7 @@ onMounted(() => action(refresh))
           <p class="text-xs text-gray-500 sm:col-span-2">建议顺序：先填写提交/查询路径，再设素材目标字段，然后用真实响应样例预览解析；保存即可更新当前模板。模板只引用账号密钥，不能填写真实密钥。</p>
         </div>
         <textarea v-if="mode === 'json' || !draft" v-model="json" class="input min-h-[460px] w-full font-mono text-xs" aria-label="完整协议配置 JSON" />
-        <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t bg-white/95 py-4 dark:border-dark-600 dark:bg-dark-800">
-          <button class="btn btn-primary" :disabled="busy || !draft" @click="action(save, true)">{{ busy ? '处理中…' : '保存模板' }}</button>
-          <button v-if="selected" class="btn btn-secondary text-red-600" :disabled="busy" @click="deleting = true">删除模板</button>
-          <span class="text-xs text-gray-500">保存后直接生效，已有任务继续使用提交时的配置。</span>
-        </div>
-        <div v-if="conflict" class="flex flex-wrap items-center gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200" role="alert">
-          <span>原模板已更新，当前输入仍保留。</span>
-          <button class="btn btn-secondary" :disabled="busy" @click="action(refreshConflict)">刷新原模板</button>
-          <button class="btn btn-secondary" :disabled="busy" @click="copy">另存为副本</button>
-        </div>
-        <div v-if="deleting" role="alertdialog" aria-label="确认删除模板" class="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:bg-red-950">
-          <p class="text-sm">确认删除“{{ selected?.config.name || selected?.id }}”？使用此模板的模型将解除绑定并停用，需重新配置后启用。已有任务不受影响。</p>
-          <button class="btn btn-secondary" :disabled="busy" @click="deleting = false">取消</button>
-          <button class="btn btn-primary ml-2" :disabled="busy" @click="action(remove, true)">确认删除</button>
-        </div>
+
         <details v-if="kind === 'bindings'"><summary>批量发布相同模板</summary><p class="text-xs">每行一个公开模型，默认上游映射为相同 ID。每项仍独立检查账号及冲突；价格保持原设置。</p><textarea v-model="bulkModels" class="input min-h-24 w-full" /><button class="btn btn-primary" :disabled="busy || !draft" @click="action(bulkBind, true)">发布这些模型的绑定</button></details>
         <details>
           <summary>实际绑定、估价与发送摘要（只读）</summary>
@@ -423,9 +460,40 @@ onMounted(() => action(refresh))
         <details v-if="kind === 'templates'"><summary>免费预览、模型发现与付费测试</summary><div class="space-y-3 py-3"><label class="block">操作<input v-model="operation" class="input" /></label><label class="block">上游模型<input v-model="upstreamModel" class="input" /></label><label class="block">统一输入<textarea v-model="previewInput" class="input min-h-28 w-full font-mono text-xs" /></label><label class="block">响应样例<textarea v-model="sample" class="input min-h-20 w-full font-mono text-xs" /></label><label class="block text-sm"><input v-model="online" type="checkbox" aria-label="允许素材 GET" /> 允许为编码转换执行素材 GET（不会调用生成接口）</label><button class="btn btn-secondary" :disabled="busy" @click="action(preview)">免费预览（不建任务、不扣费）</button><p v-if="previewStage !== 'idle'" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite"><strong>{{ ({ preparing: '正在准备免费预览', sending: '正在上传素材并进行免费预览', ready: '免费预览完成', failed: '免费预览未完成' } as Record<string, string>)[previewStage] }}</strong><br>请求约 {{ (previewBytes / 1048576).toFixed(2) }} MiB · 超时上限 {{ Math.round(previewTimeoutMs / 1000) }} 秒。预览只做参数/映射/估价检查，不创建任务、不扣费；超时后可以安全重试。</p><div class="flex flex-wrap gap-2"><input v-model="discoveryAccount" class="input" placeholder="账号 ID" /><input v-model="discoveryGroup" class="input" placeholder="分组 ID" /><button class="btn btn-secondary" :disabled="busy" @click="action(async () => { result = await api.discover({ template: draft, account_id: Number(discoveryAccount), group_id: Number(discoveryGroup) }) })">发现候选模型（不启用）</button></div><p class="text-sm">真实测试使用 API Key 对应的已发布绑定及价格，通过标准媒体提交端点和任务查询链路。草稿不会直接发送；HTTP 202 只表示本站已持久化受理。</p><input v-model="keyID" class="input" type="password" autocomplete="off" placeholder="输入中转 API Key" /><label class="block text-sm"><input v-model="paid" type="checkbox" aria-label="确认本次生成可能收费" /> 确认本次生成可能收费</label><p class="break-all text-xs">请求约 {{ (paidRequestBytes / 1048576).toFixed(2) }} MiB · 幂等 ID：{{ testKey }} · 恢复时重用当前请求和此 ID</p><div class="flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="busy || !paid || !keyID || !!paidTask || paidSubmitState === 'uncertain' || paidSubmitState === 'sending'" @click="action(submitPaidTest, true)">提交真实生成请求</button><button v-if="paidSubmitState === 'uncertain'" class="btn btn-secondary" :disabled="busy" @click="action(recoverPaidTest, true)">恢复 / 查询原任务</button><button v-if="paidTask" class="btn btn-secondary" :disabled="paidTaskLoading" @click="action(() => refreshPaidTask())">{{ paidTaskLoading ? '正在查询…' : '查询原任务' }}</button><button class="btn btn-secondary" :disabled="paidTaskPending || paidSubmitState === 'sending' || paidSubmitState === 'uncertain'" @click="newTest">明确开始另一次测试</button></div><p v-if="paidSubmitState === 'sending'" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite">正在向本站标准媒体接口提交。素材较大时会按请求体大小延长传输超时；任务 ID 返回后再由后台提交上游。</p><p v-if="paidSubmitState === 'uncertain'" class="rounded border p-3 text-sm text-amber-700 dark:border-dark-600" role="status" aria-live="polite">本站受理结果不明确。不要新建请求；恢复操作会重用相同请求体和幂等 ID。</p><p v-if="paidSubmitState === 'rejected'" class="rounded border p-3 text-sm text-red-700 dark:border-dark-600" role="status" aria-live="polite">本站明确拒绝了请求；此状态没有任务 ID。修正输入或绑定后可明确开始新测试。</p><p v-if="paidTask" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite"><strong>{{ paidTaskStage }}</strong><br>任务 ID：{{ paidTask.id }} · 状态：{{ paidTask.status }} · 阶段：{{ paidTask.submission_phase || '历史任务' }}<br>{{ paidTaskBilling }}<br>{{ paidTask.status === 'failed' ? paidTask.diagnostic || '查看失败原因与账单。' : paidTask.status === 'completed' ? '成品已就绪，请查看下方文件并核对账单。' : '本站后台会继续处理；刷新只查询原任务，不会重复提交。' }}</p><div v-if="paidTask?.data?.length" class="space-y-2 rounded border p-3 dark:border-dark-600"><h4 class="font-medium">成品与下载</h4><div v-for="artifact in paidTask.data" :key="artifact.key" class="flex flex-wrap items-center gap-2 text-sm"><span>{{ artifact.key }} · {{ artifact.mime_type }} · {{ artifact.size_bytes ?? '未知' }} B · {{ artifact.available ? '可用' : '处理中或不可用' }}</span><button v-if="artifact.available" class="btn btn-secondary" :disabled="paidArtifactLoading === artifact.key" @click="loadPaidArtifact(artifact)">{{ paidArtifactLoading === artifact.key ? '正在准备…' : paidArtifactAccess[artifact.key] ? '刷新下载链接' : '获取成品链接' }}</button><a v-if="paidArtifactAccess[artifact.key]?.url" class="btn btn-primary" :href="paidArtifactAccess[artifact.key].url" target="_blank" rel="noopener">打开 / 下载成品</a><span v-if="paidArtifactErrors[artifact.key]" class="text-red-600">{{ paidArtifactErrors[artifact.key] }}</span></div></div><p v-if="paidTaskError" role="alert" class="text-sm text-red-600">{{ paidTaskError }}</p><p v-if="paidTask?.diagnostic" class="text-sm text-amber-700">失败诊断：{{ paidTask.diagnostic }}</p></div></details>
         <details v-if="result || paidTaskReview" class="rounded-lg border p-3 dark:border-dark-600"><summary>预览和任务的完整 JSON / 上下游证据（默认折叠）</summary><div class="mt-3 grid gap-3"><pre v-if="result" class="max-h-96 overflow-auto rounded bg-gray-50 p-3 text-xs dark:bg-gray-900">{{ JSON.stringify(result, null, 2) }}</pre><pre v-if="paidTaskReview" class="max-h-96 overflow-auto rounded bg-gray-50 p-3 text-xs dark:bg-gray-900">{{ JSON.stringify({ incoming_request: paidTaskReview.incoming_request, normalized_request: paidTaskReview.normalized_request, prepared_request: paidTaskReview.prepared_request, upstream_request: paidTaskReview.upstream_request, submission: paidTaskReview.submission, upstream_response: paidTaskReview.upstream_response, task: paidTaskReview.record.task }, null, 2) }}</pre></div></details>
       </div>
-      </div>
-      <div v-if="!json" class="flex min-h-24 items-center justify-center rounded-xl border border-dashed text-sm text-gray-500">从列表选择协议模板，或新建模板。</div>
+      <template #footer>
+        <div class="max-h-[35vh] w-full space-y-2 overflow-auto">
+          <p v-if="error" role="alert" class="break-words text-sm text-red-600">{{ error }}</p>
+          <p v-if="notice" role="status" class="text-sm text-primary-700 dark:text-primary-300">{{ notice }}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button class="btn btn-primary" :disabled="busy || !draft" @click="action(save, true)">{{ busy ? '处理中…' : '保存模板' }}</button>
+          <button v-if="selected" class="btn btn-secondary text-red-600" :disabled="busy" @click="deleting = true">删除模板</button>
+          <span class="hidden text-xs text-gray-500 sm:inline">保存后直接生效，已有任务继续使用提交时的配置。</span>
+        </div>
+        <div v-if="conflict" class="flex flex-wrap items-center gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200" role="alert">
+          <span>原模板已更新，当前输入仍保留。</span>
+          <button class="btn btn-secondary" :disabled="busy" @click="action(refreshConflict)">刷新原模板</button>
+          <button class="btn btn-secondary" :disabled="busy" @click="copy">另存为副本</button>
+        </div>
+        <div v-if="deleting" role="alertdialog" aria-label="确认删除模板" class="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:bg-red-950">
+          <p class="text-sm">确认删除“{{ selected?.config.name || selected?.id }}”？使用此模板的模型将解除绑定并停用，需重新配置后启用。已有任务不受影响。</p>
+          <button class="btn btn-secondary" :disabled="busy" @click="deleting = false">取消</button>
+          <button class="btn btn-primary ml-2" :disabled="busy" @click="action(remove, true)">确认删除</button>
+        </div>
+        </div>
+      </template>
+      </BaseDialog>
     </div>
     <TotpStepUpDialog :controller="stepUp" />
   </section>
 </template>
+
+<style scoped>
+.protocol-grid {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem 1rem;
+  padding: .8rem 1rem;
+}
+@media (min-width: 1024px) {
+  .protocol-grid { grid-template-columns: minmax(0, 1.4fr) 6rem 6rem minmax(0, 1fr) 5rem 3rem; }
+}
+</style>

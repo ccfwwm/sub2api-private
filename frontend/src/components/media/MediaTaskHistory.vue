@@ -8,6 +8,8 @@ import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
 import MediaTaskDetail from './MediaTaskDetail.vue'
+import type { AdminUser } from '@/types'
+import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryModal.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -16,6 +18,22 @@ import { imagevideoModels } from '@/data/imagevideoDocs'
 const props = withDefaults(defineProps<{ admin?: boolean; startDate?: string; endDate?: string }>(), { admin: false })
 const { locale } = useI18n()
 const tr = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
+const balanceUser = ref<AdminUser | null>(null)
+const pendingUser = ref<number | null>(null)
+const userError = ref('')
+async function showUser(id: number) {
+  if (!props.admin || !id || pendingUser.value === id) return
+  pendingUser.value = id
+  userError.value = ''
+  try {
+    const user = await adminAPI.users.getById(id, true)
+    if (pendingUser.value === id) balanceUser.value = user
+  } catch {
+    if (pendingUser.value === id) userError.value = tr('无法读取用户信息，请重试。', 'Could not load user. Please try again.')
+  } finally {
+    if (pendingUser.value === id) pendingUser.value = null
+  }
+}
 const tasks = ref<MediaTaskRecord[]>([]), total = ref(0), loading = ref(false), error = ref(''), copied = ref('')
 const selected = ref<MediaTaskRecord | null>(null), selectedTaskId = ref(''), page = ref(1), pageSize = ref(getPersistedPageSize()), sortOrder = ref<'asc' | 'desc'>('desc')
 type ArtifactLink = { url: string; expires_at: number }
@@ -222,7 +240,7 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
       <button class="btn btn-secondary" :aria-expanded="showFilters" @click="showFilters = !showFilters">{{ showFilters ? tr('收起筛选','Hide filters') : tr('筛选与列设置','Filters and columns') }}</button>
       <button class="btn btn-secondary" :disabled="loading" @click="refresh">{{ tr('刷新','Refresh') }}</button>
     </div>
-    <div :class="showFilters ? 'flex' : 'hidden sm:flex'" class="flex-wrap items-end gap-4 border-b border-gray-100 p-4 dark:border-dark-700/50 sm:p-6">
+    <div :class="showFilters ? 'flex' : 'hidden sm:flex'" class="flex-wrap items-end gap-3 border-b border-gray-100 p-4 dark:border-dark-700/50">
       <div v-if="admin" class="w-full sm:w-52"><label class="input-label">{{ tr('用户','User') }}</label><input v-model="names.user" list="media-users" class="input" :placeholder="tr('按邮箱搜索用户…','Search by email…')" @input="onSearch('user')" /><datalist id="media-users"><option v-for="s in suggestions.user" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist></div>
       <div class="w-full sm:w-52"><label class="input-label">{{ tr('API 密钥','API key') }}</label><input v-model="names.key" list="media-keys" class="input" :placeholder="tr('按名称搜索密钥…','Search by name…')" @input="onSearch('key')" /><datalist id="media-keys"><option v-for="s in suggestions.key" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist></div>
       <div class="w-full sm:w-60"><label class="input-label">{{ tr('模型','Model') }}</label><input v-model="filters.model" list="media-models" class="input" :placeholder="tr('全部模型','All models')" @change="apply" /><datalist id="media-models"><option v-for="model in modelOptions" :key="model" :value="model" /></datalist></div>
@@ -232,7 +250,7 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
       <div class="w-full sm:w-40"><label class="input-label">{{ tr('任务状态','Task status') }}</label><Select v-model="filters.status" :options="statusOptions" @change="apply" /></div>
       <div class="w-full sm:w-40"><label class="input-label">{{ tr('账务状态','Billing state') }}</label><Select v-model="filters.settlement_state" :options="settlementOptions" @change="apply" /></div>
       <div class="w-full sm:w-60"><label class="input-label">{{ tr('任务 ID','Task ID') }}</label><input v-model="filters.task_id" class="input" :placeholder="tr('完整任务 ID','Exact task ID')" @change="apply" /></div>
-      <div class="ml-auto flex items-center gap-2">
+      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
         <button class="btn btn-secondary" :disabled="loading" @click="refresh">{{ tr('刷新','Refresh') }}</button>
         <button class="btn btn-secondary" :disabled="loading || exporting || total === 0" @click="exportTasks">{{ exporting ? tr('导出中…','Exporting…') : tr('导出筛选结果','Export filtered') }}</button>
         <button class="btn btn-secondary" @click="reset">{{ tr('重置','Reset') }}</button>
@@ -240,13 +258,20 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
       </div>
     </div>
     <p v-if="error" role="alert" class="p-4 text-sm text-red-600">{{ error }} <button class="underline" @click="refresh">{{ tr('重试','Retry') }}</button></p>
+    <p v-if="userError" role="alert" class="p-3 text-sm text-red-600">{{ userError }}</p>
     <DataTable :columns="columns" :data="tasks" :loading="loading" :row-key="r => r.task.id" :expandable-actions="false" :server-side-sort="true" default-sort-key="created_at" default-sort-order="desc" @sort="handleSort">
-      <template #cell-user="{ row }"><span class="text-primary-600 dark:text-primary-400">{{ row.user_email || `#${row.user_id}` }}</span></template>
-      <template #cell-account="{ row }">{{ row.account_name || `#${row.account_id}` }}</template>
-      <template #cell-key="{ row }">{{ row.api_key_name || `#${row.api_key_id}` }}</template>
+      <template #cell-user="{ row }">
+        <button v-if="admin && row.user_id" type="button" class="rounded py-1 text-left font-medium text-primary-700 hover:underline focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-300"
+          aria-haspopup="dialog" :aria-busy="pendingUser === row.user_id" @click.stop="showUser(row.user_id)">
+          {{ row.user_email || '#' + row.user_id }}<span v-if="pendingUser === row.user_id">…</span>
+        </button>
+        <span v-else>{{ row.user_email || '—' }}</span>
+      </template>
+      <template #cell-account="{ row }">{{ row.account_name || (row.account_id ? '#' + row.account_id : '—') }}</template>
+      <template #cell-key="{ row }">{{ row.api_key_name || (row.api_key_id ? '#' + row.api_key_id : '—') }}</template>
       <template #cell-model="{ row }"><p class="font-medium">{{ row.task.model }}</p></template>
       <template #cell-task_id="{ row }"><button class="max-w-64 truncate text-xs text-gray-500 hover:text-primary-600 dark:text-dark-300 dark:hover:text-primary-400" :title="row.task.id" @click="copyID(row.task.id)">{{ copied === row.task.id ? tr('已复制','Copied') : row.task.id }}</button></template>
-      <template #cell-group="{ row }"><span class="rounded bg-primary-50 px-2 py-1 text-xs text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">{{ row.group_name || `#${row.group_id}` }}</span></template>
+      <template #cell-group="{ row }"><span class="rounded bg-primary-50 px-2 py-1 text-xs text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">{{ row.group_name || (row.group_id ? '#' + row.group_id : '—') }}</span></template>
       <template #cell-type="{ row }">{{ typeOptions.find(o => o.value === row.media_type)?.label || row.media_type }}</template>
       <template #cell-preview="{ row }"><div class="flex flex-wrap items-center gap-1.5"><button v-for="artifact in row.task.data" :key="artifact.key" type="button" class="media-action media-action-preview" :disabled="!canAccessArtifact(row, artifact) || artifactBusy === artifactID(row, artifact.key)" :title="`${tr('预览','Preview')} ${artifactLabel(artifact)}`" @click="previewArtifact(row, artifact)"><Icon :name="iconForArtifact(artifact.type)" size="sm" /><span class="sr-only">{{ artifactLabel(artifact) }}</span></button><span v-if="!row.task.data.length" class="text-xs text-gray-400">—</span></div></template>
       <template #cell-export="{ row }"><div class="flex max-w-72 flex-col gap-1"><template v-for="artifact in row.task.data" :key="artifact.key"><a v-if="canAccessArtifact(row, artifact)" :href="artifactPlaybackUrl(row, artifact)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" class="media-link" :title="artifactPlaybackUrl(row, artifact)"><Icon :name="iconForArtifact(artifact.type)" size="xs" /><span class="truncate">{{ tr('播放', 'Play') }} · {{ artifactLabel(artifact) }}</span></a><span v-else class="text-xs text-gray-400">{{ artifact.unavailable_reason === 'expired' ? tr('已到期','Expired') : tr('暂无链接','No link') }}</span></template><span v-if="!row.task.data.length" class="text-xs text-gray-400">—</span></div></template>
@@ -263,6 +288,7 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
       </div><button data-testid="media-task-details" class="text-sm text-primary-600 hover:underline dark:text-primary-400" @click.stop="selected = row; selectedTaskId = row.task.id">{{ tr('详情','Details') }}</button></template>
     </DataTable>
     <Pagination v-if="total > 0" :page="page" :total="total" :page-size="pageSize" show-jump @update:page="page = $event; refresh()" @update:page-size="pageSize = $event; apply()" />
+    <UserBalanceHistoryModal v-if="admin" :show="!!balanceUser" :user="balanceUser" hide-actions @close="balanceUser = null" />
     <MediaTaskDetail :record="selected" :task-id="selectedTaskId" :admin="admin" @close="selected = null; selectedTaskId = ''" @updated="refresh" />
     <BaseDialog :show="Boolean(previewItem)" :title="previewItem ? `${tr('媒体预览','Media preview')} · ${previewItem.key}` : tr('媒体预览','Media preview')" width="wide" close-on-click-outside @close="previewItem = null">
       <div v-if="previewItem" class="space-y-4">

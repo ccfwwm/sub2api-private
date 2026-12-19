@@ -8,7 +8,7 @@ vi.mock('@/api/media-protocols', () => ({ mediaProtocolsAPI: api, mediaPreviewTi
 vi.mock('@/api/media', () => ({ mediaAPI: { detail: api.detail, artifactAccess: api.artifactAccess }, MediaTask: {} }))
 vi.mock('vue-router', () => ({ useRoute: () => route }))
 vi.mock('@/composables/useStepUp', () => ({ useStepUp: () => ({ run: (fn: () => Promise<void>) => fn() }), isStepUpCancelled: () => false }))
-const options = { global: { stubs: { TotpStepUpDialog: true, RouterLink: true } } }
+const options = { global: { stubs: { teleport: true, TotpStepUpDialog: true, RouterLink: true } } }
 async function click(wrapper: VueWrapper, label: string) {
   const button = wrapper.findAll('button').find(candidate => candidate.text() === label)
   expect(button, label).toBeDefined(); await button!.trigger('click'); await flushPromises()

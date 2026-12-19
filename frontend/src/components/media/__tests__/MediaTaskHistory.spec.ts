@@ -6,9 +6,9 @@ import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
 import type { MediaTaskQuery } from '@/api/media'
 
-const api = vi.hoisted(() => ({ page: vi.fn(), artifactAccess: vi.fn(), searchKey: vi.fn(), searchUser: vi.fn(), groups: vi.fn(), keys: vi.fn(), saveAs: vi.fn(), xlsxWrite: vi.fn(() => new Uint8Array([1])) }))
+const api = vi.hoisted(() => ({ user: vi.fn(), page: vi.fn(), artifactAccess: vi.fn(), searchKey: vi.fn(), searchUser: vi.fn(), groups: vi.fn(), keys: vi.fn(), saveAs: vi.fn(), xlsxWrite: vi.fn(() => new Uint8Array([1])) }))
 vi.mock('@/api/media', () => ({ mediaAPI: { taskPage: api.page, artifactAccess: api.artifactAccess } }))
-vi.mock('@/api/admin', () => ({ adminAPI: { usage: { searchApiKeys: api.searchKey, searchUsers: api.searchUser }, groups: { list: api.groups } } }))
+vi.mock('@/api/admin', () => ({ adminAPI: { users: { getById: api.user }, usage: { searchApiKeys: api.searchKey, searchUsers: api.searchUser }, groups: { list: api.groups } } }))
 vi.mock('@/api', () => ({ keysAPI: { list: api.keys }, userGroupsAPI: { getAvailable: async () => [{ id: 66, name: '图片音频视频分组' }] } }))
 vi.mock('file-saver', () => ({ saveAs: api.saveAs }))
 vi.mock('xlsx', () => ({
@@ -20,8 +20,8 @@ vi.mock('xlsx', () => ({
   },
   write: api.xlsxWrite,
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: ref('zh'), t: (key: string) => key }) }))
-const create = (admin = false) => mount(MediaTaskHistory, { props: { admin, startDate: '2026-10-14', endDate: '2026-10-14' }, global: { stubs: { MediaTaskDetail: true } } })
+vi.mock('vue-i18n', async (importOriginal) => ({ ...await importOriginal<typeof import('vue-i18n')>(), useI18n: () => ({ locale: ref('zh'), t: (key: string) => key }) }))
+const create = (admin = false) => mount(MediaTaskHistory, { props: { admin, startDate: '2026-10-14', endDate: '2026-10-14' }, global: { stubs: { MediaTaskDetail: true, UserBalanceHistoryModal: true } } })
 
 describe('Media task table', () => {
   beforeEach(() => {
@@ -35,7 +35,7 @@ describe('Media task table', () => {
       const count = query.status === 'failed' ? 0 : 45
       const items = Array.from({ length: Math.max(0, Math.min(size, count-(page-1)*size)) }, (_, i) => ({
         task: { id: `task-${(page-1)*size+i}`, model: 'grok-imagine-video', status: 'completed', created_at: 123, completed_at: 133, data: [], billing: { state: 'settled', accepted: '0', settled: '1', refunded: '0' } },
-        media_type: 'video', api_key_name: '自己的 Key', group_name: '图片音频视频分组', user_email: 'owner@test', account_name: 'supplier'
+        media_type: 'video', api_key_name: '自己的 Key', group_name: '图片音频视频分组', user_id: 82, user_email: 'owner@test', account_name: 'supplier'
       }))
       return { items, total: count, pages: Math.max(1, Math.ceil(count/size)), page, page_size: size }
     })
@@ -72,6 +72,18 @@ describe('Media task table', () => {
     await w.setProps({ endDate: '2026-10-15' }); await flushPromises()
     const q = api.page.mock.lastCall?.[1]
     expect(new Date(q.end_time).getTime()-new Date(q.start_time).getTime()).toBe(2*86400000)
+    w.unmount()
+  })
+  it('opens read-only balance history from a media task and allows retry after failure', async () => {
+    const w = create(true); await flushPromises()
+    const user = { id: 82, email: 'owner@test' }
+    api.user.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(user)
+    const button = w.get('tbody button[aria-haspopup="dialog"]')
+    await button.trigger('click'); await flushPromises()
+    expect(w.get('[role="alert"]').text()).toContain('无法读取用户')
+    await button.trigger('click'); await flushPromises()
+    expect(api.user).toHaveBeenCalledWith(82, true)
+    expect(w.getComponent({ name: 'UserBalanceHistoryModal' }).props()).toMatchObject({ user, show: true, hideActions: true })
     w.unmount()
   })
   it('shows administrator names and persists optional cost columns', async () => {

@@ -6,13 +6,15 @@ import Manager from '../MediaAccountsManager.vue'
 const api = vi.hoisted(() => ({ list: vi.fn(), getById: vi.fn(), update: vi.fn(), pricingStatus: vi.fn(), stepUp: vi.fn(), getAllIncludingInactive: vi.fn(), toggleStatus: vi.fn(), setSchedulable: vi.fn() }))
 vi.mock('@/api/admin', () => ({ adminAPI: { accounts: api, groups: api } }))
 vi.mock('@/api/media', () => ({ mediaAPI: api }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: { account_id: '2139' } }), useRouter: () => ({ replace: vi.fn() }) }))
+const route = vi.hoisted(() => ({ query: {} as Record<string, string>, replace: vi.fn() }))
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => route }))
 vi.mock('@/composables/useStepUp', () => ({ useStepUp: () => ({ run: api.stepUp }), isStepUpCancelled: () => false }))
 const models = [newMediaCapability('public-video')]
 const saved = () => ({ id: 2139, platform: 'imagevideo', name: 'Direct account', group_ids: [19], extra: { media_models: models, unrelated: 'keep' }, credentials: { base_url: 'https://example.invalid', api_key: '[redacted]' } })
-const options = { global: { stubs: { MediaAccountModelsEditor: { name: 'MediaAccountModelsEditor', props: ['modelValue'], template: '<div>Model editor</div>' }, TotpStepUpDialog: true, RouterLink: true } } }
+const options = { global: { stubs: { teleport: true, MediaAccountModelsEditor: { name: 'MediaAccountModelsEditor', props: ['modelValue'], template: '<div>Model editor</div>' }, TotpStepUpDialog: true, RouterLink: true } } }
 beforeEach(() => {
   vi.resetAllMocks()
+  route.query = { account_id: '2139' }
   api.getAllIncludingInactive.mockResolvedValue([{ id: 19, name: 'Media group', platform: 'imagevideo', status: 'active' }, { id: 20, name: 'Other media', platform: 'imagevideo', status: 'active' }])
   api.list.mockResolvedValue({ items: [], total: 0 })
   api.getById.mockImplementation(async () => saved())
@@ -23,6 +25,20 @@ beforeEach(() => {
   api.setSchedulable.mockImplementation(async (_id, schedulable) => ({ ...saved(), schedulable }))
 })
 describe('account model administration', () => {
+  it('opens on explicit selection only, closes and reopens the same account', async () => {
+    route.query = {}
+    api.list.mockResolvedValue({ items: [saved()], total: 1 })
+    const wrapper = mount(Manager, options); await flushPromises()
+    expect(api.getById).not.toHaveBeenCalled()
+    for (const button of wrapper.findAll('[aria-haspopup="dialog"]')) {
+      await button.trigger('click'); await flushPromises()
+      expect(wrapper.get('[role="dialog"]').text()).toContain('Model editor')
+      await wrapper.get('[aria-label="Close modal"]').trigger('click')
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+      expect(route.replace).toHaveBeenLastCalledWith({ query: { account_id: undefined } })
+    }
+    wrapper.unmount()
+  })
   it('loads the linked account outside the list page and explains missing pricing without step-up', async () => {
     const wrapper = mount(Manager, options); await flushPromises()
     expect(api.getById).toHaveBeenCalledWith(2139)
@@ -58,12 +74,12 @@ describe('account model administration', () => {
     api.list.mockResolvedValue({ items: [row], total: 1 })
     const wrapper = mount(Manager, options); await flushPromises()
     const buttons = wrapper.find('[data-testid="media-account-list"]').findAll('button')
-    await buttons.find(button => button.text().includes('active'))!.trigger('click'); await flushPromises()
-    await buttons.find(button => button.text().includes('schedulable'))!.trigger('click'); await flushPromises()
+    await buttons.find(button => button.text() === '已启用')!.trigger('click'); await flushPromises()
+    await buttons.find(button => button.text() === '参与调度')!.trigger('click'); await flushPromises()
     expect(api.toggleStatus).toHaveBeenCalledWith(2139, 'inactive')
     expect(api.setSchedulable).toHaveBeenCalledWith(2139, false)
-    expect(wrapper.text()).toContain('inactive · 已关闭')
-    expect(wrapper.text()).toContain('unschedulable · 不参与调度')
+    expect(wrapper.text()).toContain('已关闭')
+    expect(wrapper.text()).toContain('不参与调度')
     wrapper.unmount()
   })
 })

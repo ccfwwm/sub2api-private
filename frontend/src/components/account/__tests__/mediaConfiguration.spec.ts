@@ -51,7 +51,7 @@ describe('账号模板输出配置',()=>{
   ])
  })
  async function editor(cap=newMediaCapability('arbitrary-model')) {
-  const wrapper=mount(MediaAccountModelsEditor,{props:{modelValue:[cap],baseUrl:'https://example.invalid'},global:{stubs:{AccountTestModal:true}}})
+  const wrapper=mount(MediaAccountModelsEditor,{props:{modelValue:[cap],baseUrl:'https://example.invalid'},global:{stubs:{teleport:true, AccountTestModal:true}}})
   await flushPromises()
   return wrapper
  }
@@ -116,7 +116,7 @@ describe('账号模板输出配置',()=>{
   templateAPI.list.mockImplementation(async (kind: string) => kind === 'bindings'
    ? [{id:'account-model-binding',config:{account_id:7,model:'arbitrary-model'}}]
    : [{id:'multi-parts',published_version:2,config:{name:'Mixed parts'},published_config:{name:'Mixed parts'}}])
-  const wrapper=mount(MediaAccountModelsEditor,{props:{modelValue:[newMediaCapability('arbitrary-model')],accountId:7,account:{id:7,group_ids:[19]} as never,baseUrl:'https://example.invalid'},global:{stubs:{AccountTestModal:true}}})
+  const wrapper=mount(MediaAccountModelsEditor,{props:{modelValue:[newMediaCapability('arbitrary-model')],accountId:7,account:{id:7,group_ids:[19]} as never,baseUrl:'https://example.invalid'},global:{stubs:{teleport:true, AccountTestModal:true}}})
   await flushPromises()
   expect(templateAPI.effective).toHaveBeenCalledWith(19)
   expect(wrapper.text()).toContain('Mixed parts')

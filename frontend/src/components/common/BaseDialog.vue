@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <Transition name="modal">
+    <Transition name="modal" @after-leave="finishClose">
       <div
         v-if="show"
         class="modal-overlay"
@@ -13,6 +13,8 @@
         <!-- Modal panel -->
         <div
           ref="dialogRef"
+          tabindex="-1"
+          @keydown.tab="trapFocus"
           :class="['modal-content', widthClasses, { 'modal-content-workspace': props.width === 'workspace' }]"
           @click.stop
         >
@@ -116,7 +118,8 @@ const handleClose = () => {
 }
 
 const handleEscape = (event: KeyboardEvent) => {
-  if (props.show && props.closeOnEscape && event.key === 'Escape' && [...openDialogs].pop() === dialogId) {
+  if (!event.defaultPrevented && props.show && props.closeOnEscape && event.key === 'Escape' && [...openDialogs].pop() === dialogId) {
+    event.preventDefault()
     emit('close')
   }
 }
@@ -127,38 +130,43 @@ const updateScrollLock = (isOpen: boolean) => {
   document.body.classList.toggle('modal-open', openDialogs.size > 0)
 }
 
-// Prevent body scroll when modal is open and manage focus
-watch(
-  () => props.show,
-  async (isOpen) => {
-    if (isOpen) {
-      // 保存当前焦点元素
-      previousActiveElement = document.activeElement as HTMLElement
-      // 使用CSS类而不是直接操作style,更易于管理多个对话框
-      updateScrollLock(true)
+const focusable = 'button:enabled, [href], input:enabled, select:enabled, textarea:enabled, [tabindex]:not([tabindex="-1"])'
+function trapFocus(event: KeyboardEvent) {
+  const panel = dialogRef.value
+  if (!panel || [...openDialogs].pop() !== dialogId || event.defaultPrevented) return
+  const items = Array.from(panel.querySelectorAll<HTMLElement>(focusable))
+    .filter(item => item.tabIndex >= 0 && item.getClientRects().length)
+  const first = items[0] ?? panel
+  const last = items.at(-1) ?? panel
+  if (document.activeElement === (event.shiftKey ? first : last) || !items.length) {
+    event.preventDefault()
+    const target = event.shiftKey ? last : first
+    target.focus()
+  }
+}
 
-      // 等待DOM更新后设置焦点到对话框
-      await nextTick()
-      if (modalBodyRef.value) {
-        modalBodyRef.value.scrollTop = 0
-      }
-      if (dialogRef.value) {
-        const firstFocusable = dialogRef.value.querySelector<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        )
-        firstFocusable?.focus()
-      }
-    } else {
-      updateScrollLock(false)
-      // 恢复之前的焦点
-      if (previousActiveElement && typeof previousActiveElement.focus === 'function') {
-        previousActiveElement.focus()
-      }
-      previousActiveElement = null
-    }
-  },
-  { immediate: true }
-)
+function finishClose() {
+  if (props.show) return
+  const top = [...openDialogs].pop() === dialogId
+  updateScrollLock(false)
+  if (top && previousActiveElement?.isConnected) previousActiveElement.focus({ preventScroll: true })
+  previousActiveElement = null
+}
+
+watch(() => props.show, async isOpen => {
+  if (!isOpen) {
+    if (!dialogRef.value) finishClose()
+    return
+  }
+  if (!openDialogs.has(dialogId)) previousActiveElement = document.activeElement as HTMLElement
+  updateScrollLock(true)
+  await nextTick()
+  if (!props.show || !dialogRef.value || [...openDialogs].pop() !== dialogId) return
+  if (modalBodyRef.value) modalBodyRef.value.scrollTop = 0
+  const first = dialogRef.value.querySelector<HTMLElement>(focusable)
+  const target = first ?? dialogRef.value
+  target.focus({ preventScroll: true })
+}, { immediate: true })
 
 onMounted(() => {
   document.addEventListener('keydown', handleEscape)

@@ -23,22 +23,31 @@ function navigate(id: string) { void router.replace({ query: { ...route.query, t
 </script>
 <template>
   <AppLayout>
-    <div class="w-full space-y-6 p-4 lg:p-6">
+    <div class="media-admin min-w-0 space-y-4 p-3 sm:p-5">
       <header class="flex flex-wrap items-start justify-between gap-3">
         <div><h1 class="text-2xl font-semibold">{{ tr('媒体管理', 'Media management') }}</h1><p class="mt-2 text-sm text-gray-500">{{ tr('拉取账号模型 → 绑定协议模板 → 配置请求能力 → 测试并启用。价格按公开模型名匹配渠道定价。', 'Discover models, bind templates, configure request capabilities, then test and enable. Public model names match channel pricing.') }}</p></div>
         <RouterLink class="btn btn-secondary" to="/admin/channels/pricing">{{ tr('渠道定价', 'Channel pricing') }}</RouterLink>
       </header>
-      <div class="grid min-w-0 gap-5 lg:grid-cols-[180px_minmax(0,1fr)]">
-        <nav :aria-label="tr('媒体管理分区', 'Media sections')" class="flex gap-2 overflow-auto rounded-xl border p-2 dark:border-dark-600 lg:sticky lg:top-4 lg:h-fit lg:flex-col">
-          <button v-for="item in tabs" :key="item.id" class="rounded-lg px-4 py-3 text-left text-sm whitespace-nowrap" :class="tab === item.id ? 'bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300' : 'hover:bg-gray-50 dark:hover:bg-dark-800'" :aria-current="tab === item.id ? 'page' : undefined" @click="navigate(item.id)">{{ item.name }}</button>
+      <div class="min-w-0 space-y-4">
+        <nav :aria-label="tr('媒体管理分区', 'Media sections')" class="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-dark-600">
+          <button v-for="item in tabs" :key="item.id" class="shrink-0 border-b-2 px-2 py-2.5 text-sm font-medium transition-colors sm:px-4" :class="tab === item.id ? 'border-primary-500 text-primary-700 dark:text-primary-300' : 'border-transparent text-gray-500 hover:text-primary-600 dark:text-gray-400'" :aria-current="tab === item.id ? 'page' : undefined" @click="navigate(item.id)">{{ item.name }}</button>
         </nav>
-        <main class="min-w-0">
+        <main :key="tab" class="min-w-0 media-panel">
           <MediaAccountsManager v-if="tab === 'accounts'" />
           <MediaProtocolManager v-else-if="tab === 'templates'" />
           <MediaDiagnostics v-else-if="tab === 'diagnostics'" />
-          <div v-else class="space-y-5"><MediaRetentionSetting /><MediaTaskHistory admin /></div>
+          <div v-else class="space-y-4"><MediaRetentionSetting /><div class="card"><MediaTaskHistory admin /></div></div>
         </main>
       </div>
     </div>
   </AppLayout>
 </template>
+
+<style scoped>
+.media-panel { animation: media-in 210ms cubic-bezier(.22,1,.36,1); }
+@keyframes media-in { from { opacity: 0; transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) {
+  .media-panel { animation: media-fade 150ms ease-out; }
+  @keyframes media-fade { from { opacity: 0; } }
+}
+</style>

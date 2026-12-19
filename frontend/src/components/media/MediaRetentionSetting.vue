@@ -41,10 +41,10 @@ onMounted(load)
 </script>
 
 <template>
-  <form class="card space-y-2 p-4" @submit.prevent="save">
-    <label for="media-retention-days" class="font-medium">{{ tr('媒体作品保留天数', 'Media retention in days') }}</label>
-    <p id="media-retention-help" class="text-sm text-gray-500">{{ tr('从作品首次可下载时起算。修改后对存量作品同步生效。已清理的文件无法恢复。', 'Applies to existing works from their first delivery. Deleted files cannot be restored.') }}</p>
-    <div class="flex items-center gap-2">
+  <form class="card flex flex-wrap items-center justify-between gap-3 p-4" @submit.prevent="save">
+    <div class="space-y-1"><label for="media-retention-days" class="font-medium">{{ tr('媒体作品保留天数', 'Media retention in days') }}</label>
+    <p id="media-retention-help" class="text-sm text-gray-500">{{ tr('从作品首次可下载时起算。修改后对存量作品同步生效。已清理的文件无法恢复。', 'Applies to existing works from their first delivery. Deleted files cannot be restored.') }}</p></div>
+    <div class="flex flex-wrap items-center gap-2">
       <input id="media-retention-days" v-model.number="days" class="input w-28" type="number" min="1" max="3650" step="1" required aria-describedby="media-retention-help" :disabled="busy || saved === null" />
       <button type="submit" class="btn btn-primary" :disabled="busy || saved === null || days === saved">{{ tr('保存', 'Save') }}</button>
       <button v-if="!busy && saved === null" type="button" class="btn btn-secondary" @click="load">{{ tr('重新加载', 'Retry') }}</button>

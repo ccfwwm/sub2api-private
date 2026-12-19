@@ -422,13 +422,13 @@
   }
 
   .modal-title {
-    @apply text-lg font-semibold text-gray-900 dark:text-white;
+    @apply min-w-0 truncate text-lg font-semibold text-gray-900 dark:text-white;
   }
 
   .modal-body {
     @apply px-4 py-3;
     @apply sm:px-6 sm:py-4;
-    @apply flex-1 overflow-y-auto;
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain;
   }
 
   .modal-footer {
@@ -443,51 +443,25 @@
     overflow: hidden;
   }
 
-  .modal-enter-active {
-    transition: opacity 250ms ease-out;
+  .modal-enter-active, .modal-enter-active .modal-content {
+    transition: opacity 230ms cubic-bezier(.22, 1, .36, 1), transform 230ms cubic-bezier(.22, 1, .36, 1);
   }
 
-  .modal-leave-active {
-    transition: opacity 200ms ease-in;
+  .modal-leave-active, .modal-leave-active .modal-content {
+    transition: opacity 150ms cubic-bezier(.4, 0, 1, 1), transform 150ms cubic-bezier(.4, 0, 1, 1);
   }
 
-  .modal-enter-from,
-  .modal-leave-to {
-    opacity: 0;
-  }
-
-  .modal-enter-active .modal-content {
-    transition: transform 250ms ease-out, opacity 250ms ease-out;
-  }
-
-  .modal-leave-active .modal-content {
-    transition: transform 200ms ease-in, opacity 200ms ease-in;
-  }
-
-  .modal-enter-from .modal-content,
-  .modal-leave-to .modal-content {
-    transform: scale(0.95);
-    opacity: 0;
-  }
-
-  .modal-enter-to .modal-content,
-  .modal-leave-from .modal-content {
-    transform: scale(1);
-    opacity: 1;
+  .modal-enter-from, .modal-leave-to { opacity: 0; }
+  .modal-enter-from .modal-content, .modal-leave-to .modal-content {
+    transform: translateY(8px) scale(.986);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .modal-enter-active,
-    .modal-leave-active,
-    .modal-enter-active .modal-content,
-    .modal-leave-active .modal-content {
-      transition-duration: 1ms;
-      transition-delay: 0ms;
-    }
-
-    .modal-enter-from .modal-content,
-    .modal-leave-to .modal-content {
+    .modal-enter-active, .modal-leave-active { transition: opacity 150ms ease; }
+    .modal-enter-from .modal-content, .modal-leave-to .modal-content,
+    .btn:active {
       transform: none;
+      scale: none;
     }
   }
 
