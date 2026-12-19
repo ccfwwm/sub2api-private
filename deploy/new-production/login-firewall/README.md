@@ -23,7 +23,7 @@
 数据库运行在本机 Docker 私有网络时，在宿主机的 `/etc/sub2api-login-firewall.env` 中同时设置以下两项，保留原有连接参数和受保护网段。
 
 ```ini
-SUB2API_LOGIN_POSTGRES_CONTAINER=migration-sub-postgres
+SUB2API_LOGIN_POSTGRES_CONTAINER=sub2api-postgres
 SUB2API_LOGIN_POSTGRES_NETWORK=migration-sub-net
 ```
 

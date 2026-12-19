@@ -28,8 +28,8 @@ def retention_window(conn, lock=False):
 
 MIGRATION_END = datetime(2026, 11, 17, 16, tzinfo=timezone.utc)
 STATE = Path('/var/lib/codeme-deploy/sub2api')
-LIVE = 'migration-sub-app-production'
-DB = 'migration-sub-postgres'
+LIVE = 'sub2api-app'
+DB = 'sub2api-postgres'
 BASE = Path('/srv/migration-20261117/sub2api/data/media')
 TERMINAL = """t.state IN ('completed','failed') AND t.settlement_state IN ('settled','released')
  AND (t.lease_until IS NULL OR t.lease_until <= now())"""

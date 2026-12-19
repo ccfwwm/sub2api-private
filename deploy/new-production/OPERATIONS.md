@@ -1,10 +1,27 @@
-# Migrated production deployment
+# Sub2API production deployment
 
 Production runs on the host known locally as `aicodeme`. After changing hosts, check the connection through **Sub2API Release** from `main` with `verify_only=true` and the current live tag. This exercises the same SSH configuration as automatic deployment, compares the live version with the tag and skips building, publishing and deploying. **Production Deployment** with `action=verify` checks the standalone path.
 
 Repository and `production` environment settings use `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`. Each repository has its own forced-command key. Keep strict host-key verification enabled. Never reuse a key from the retired host.
 
 GitHub builds, scans and publishes the hardened images. A formal release triggers production deployment after publication. The root-owned gateway pulls immutable image digests, verifies their source revisions and compares the complete migration inventory. It always updates the application and updates documentation only when its image changes. It checks local health, the public version and the PostgreSQL and Redis start times. The application handles in-flight requests during graceful shutdown.
+
+## Hot deployment
+
+The project is `sub2api`. The live containers are `sub2api-app`, `sub2api-docs`, `sub2api-postgres` and `sub2api-redis`. The first two use local `sub2api-app:vX.Y.Z` and `sub2api-docs:vX.Y.Z` tags after digest and source validation. Reused documentation retains its original tag. PostgreSQL and Redis remain outside Compose. Their local tags identify the database and cache versions. Containers originally created by ID retain that ID in the Docker image column.
+
+Install `hot_release.py` beside the root-owned `handler.py`. The host Compose file contains the active application and documentation services, each with a `_blue` or `_green` suffix. The networks, environment files, mounts, service aliases and security limits remain host-managed. A short-lived orphan warning about the retiring slot is expected. Keep both slots until the new route passes verification.
+
+| Service | Stable listener | Blue | Green | Nginx upstream |
+| --- | --- | --- | --- | --- |
+| app | 127.0.0.1:8081 | 18081 | 28081 | sub2api_backend |
+| docs | 127.0.0.1:8082 | 18082 | 28082 | sub2api_docs_backend |
+
+Nginx serves the stable loopback listeners using `sub2api-loopback.conf`. Each upstream includes one root-owned file at `/etc/nginx/snippets/sub2api-active-<service>.conf` containing only the current loopback server directive. The public sites use the same upstreams. The local health response header `X-Sub2API-Peer` identifies the active port.
+
+The gateway starts the candidate on the free port. It checks the image, isolation, health, version and upstream policy before reloading Nginx. It verifies the actual loopback peers and public version, then waits for three consecutive idle samples from the previous application's internal deployment status before retiring it. The shared data directory stays writable for both processes. Leave its drain marker absent during blue/green changes.
+
+If verification fails, the gateway restores the previous upstream, Compose configuration and container names before retiring the rejected slot. If draining exceeds 15 minutes, the previous process remains available for inspection and the job reports `failed_needs_inspection`. Check the live version, peer headers, active request count and job receipt before retiring a leftover slot. A manual rollback uses the same hot switch and checks the receipt's image identities and migration inventory.
 
 For the Image Studio sidebar, place a root-owned `/app/data/.image-studio.json` with read permission for the application's group. Use `origin` for GPTImageWeb's public origin and `secret` for the same server credential configured in GPTImageWeb. The application reads this file at startup when neither `IMAGE_STUDIO_ORIGIN` nor `IMAGE_STUDIO_SECRET` is set. Deploy GPTImageWeb first.
 

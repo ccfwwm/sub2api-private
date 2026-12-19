@@ -1,5 +1,6 @@
 """Deploy formal Sub2API releases onto the hardened migrated application stack."""
 import contextlib
+import copy
 import hashlib
 import json
 import os
@@ -9,13 +10,14 @@ import secrets
 import shutil
 import subprocess
 import time
+import hot_release
 from gateway import STATE, atomic, health, inspect, read, run
 
 COMPOSE = Path('/srv/migration-20261117/sub2api/compose.production.json')
-APP = 'migration-sub-app-production'
-DOCS = 'migration-sub-docs-production'
-PG = 'migration-sub-postgres'
-REDIS = 'migration-sub-redis'
+APP = 'sub2api-app'
+DOCS = 'sub2api-docs'
+PG = 'sub2api-postgres'
+REDIS = 'sub2api-redis'
 ALLOWLIST_ENV = 'SECURITY_URL_ALLOWLIST_UPSTREAM_HOSTS_FILE'
 ALLOWLIST_DIR = Path('/var/lib/transithub/sub2api-allowlist')
 ALLOWLIST_TARGET = '/run/sub2api-allowlist'
@@ -33,7 +35,7 @@ def compose():
 
 
 def verify():
-    config = read(COMPOSE)
+    config = hot_release.load(COMPOSE)
     for service, name in [('app', APP), ('docs', DOCS)]:
         info = inspect(name)
         spec = config['services'][service]
@@ -42,6 +44,7 @@ def verify():
         assert 'ALL' in info['HostConfig']['CapDrop']
         assert 'no-new-privileges:true' in info['HostConfig']['SecurityOpt']
         assert inspect(spec['image'])['Id'] == info['Image']
+    health('http://127.0.0.1:8081/health', attempts=3)
     version = json.loads(health('http://127.0.0.1:8081/api/v1/settings/public', attempts=3))['data']['version']
     health('http://127.0.0.1:8082/health', attempts=3)
     return {'version': 'v' + version.lstrip('v'), 'app_image': inspect(APP)['Image'], 'docs_image': inspect(DOCS)['Image'], 'data_preserved': True}
@@ -123,7 +126,7 @@ def execute_reviewed(files, c, container=None):
 
 
 def allowlist_rehearsal(source):
-    app = read(COMPOSE)['services']['app']
+    app = hot_release.load(COMPOSE)['services']['app']
     if not app.get('environment', {}).get(ALLOWLIST_ENV):
         return {}, [], None
     expected = ALLOWLIST_TARGET + '/hosts.json'
@@ -294,10 +297,11 @@ def deploy(version, source, prepare_only, phase, *, immediate=False, reviewed_re
 
 
 def deploy_images(version, source, phase, current, app_image, docs_image, migrations):
-    original = read(COMPOSE)
-    target = read(COMPOSE)
-    target['services']['app']['image'] = app_image
-    target['services']['docs']['image'] = docs_image
+    original = hot_release.load(COMPOSE)
+    target = copy.deepcopy(original)
+    target['services']['app']['image'] = hot_release.tag('app', version, app_image)
+    if current['docs_image'] != docs_image:
+        target['services']['docs']['image'] = hot_release.tag('docs', version, docs_image)
     services = ['app'] + (['docs'] if current['docs_image'] != docs_image else [])
     atomic(source / 'rollback.json', {'previous': current, 'version': version,
                                       'new_image': app_image, 'services': services,
@@ -316,69 +320,38 @@ def rollback(ident, phase):
         raise ValueError('rollback job does not match the running application')
     if controller().migrations() != receipt['migrations']:
         raise ValueError('production migration inventory differs from the rollback receipt')
-    original = read(COMPOSE)
-    target = read(COMPOSE)
+    original = hot_release.load(COMPOSE)
+    target = copy.deepcopy(original)
     for service in receipt['services']:
-        target['services'][service]['image'] = receipt['compose']['services'][service]['image']
-        inspect(target['services'][service]['image'])
+        expected = receipt['previous'][service + '_image']
+        if inspect(receipt['compose']['services'][service]['image'])['Id'] != expected:
+            raise ValueError('rollback image no longer matches the receipt')
+        target['services'][service]['image'] = hot_release.tag(service, receipt['previous']['version'], expected)
     return switch_images(receipt['previous']['version'], target, original, receipt['services'],
                          phase, current['version'])
 
 
 def switch_images(version, target, original, services, phase, previous_version):
-    info = inspect(APP)
-    env = dict(x.split('=', 1) for x in info['Config']['Env'] if '=' in x)
-    if env.get('IMAGE_DEPLOY_DRAIN_FILE') != '/app/data/image-worker-drain':
-        raise ValueError('running application lacks the expected drain marker')
-    marker = COMPOSE.parent / 'data/image-worker-drain'
-    if marker.exists():
+    if (COMPOSE.parent / 'data/image-worker-drain').exists():
         raise ValueError('existing drain marker requires inspection')
-    target['services']['app'].setdefault('environment', {})['SERVER_SHUTDOWN_TIMEOUT_SECONDS'] = '90'
-    target['services']['app']['stop_grace_period'] = '100s'
-    # Compose remains host-owned: ports, raw env files, mounts, networks and
-    # non-root/read-only/capability restrictions survive every release.
-    phase('application_cutover')
     before = service_start_times()
-    deadline = time.monotonic() + 180
-    committed = False
-    marked = False
-    try:
-        marker.touch(mode=0o644, exist_ok=False)
-        marked = True
-        marker.chmod(0o644)
-        atomic(COMPOSE, target)
-        committed = True
-        run(compose() + ['up', '-d', '--no-deps', '--pull', 'never', *services], timeout=145)
-        health('http://127.0.0.1:8081/health', attempts=5)
-        if target['services']['app'].get('environment', {}).get(ALLOWLIST_ENV):
-            live_policy = (ALLOWLIST_DIR / 'hosts.json').read_bytes()
-            verify_allowlist(APP, hashlib.sha256(live_policy).hexdigest())
-        marker.unlink(missing_ok=True)
+
+    def check(expected):
         result = verify()
-        if result['version'] != version:
+        if result['version'] != expected:
             raise ValueError('online version mismatch')
+        if target['services']['app'].get('environment', {}).get(ALLOWLIST_ENV):
+            verify_allowlist(APP, hashlib.sha256((ALLOWLIST_DIR / 'hosts.json').read_bytes()).hexdigest())
         after = service_start_times()
         unchanged = STATEFUL if 'docs' in services else (*STATEFUL, DOCS)
         if any(after[name] != before[name] for name in unchanged):
             raise ValueError('an unrelated service restarted during deployment')
-        verify_public(version, deadline)
+        verify_public(expected, time.monotonic() + 45)
         return result
-    except Exception as error:
-        if not committed:
-            raise
-        phase('application_rollback')
-        try:
-            atomic(COMPOSE, original)
-            run(compose() + ['up', '-d', '--no-deps', '--pull', 'never', *services], timeout=145)
-            health('http://127.0.0.1:8081/health', attempts=5)
-            marker.unlink(missing_ok=True)
-            if verify()['version'] != previous_version:
-                raise ValueError('rollback did not restore the previous version')
-            verify_public(previous_version, time.monotonic() + 20)
-            error.deploy_status = 'failed_rolled_back'
-        except Exception:
-            error.deploy_status = 'failed_needs_inspection'
-        raise
-    finally:
-        if marked:
-            marker.unlink(missing_ok=True)
+
+    def check_policy():
+        if target['services']['app'].get('environment', {}).get(ALLOWLIST_ENV):
+            verify_allowlist(APP, hashlib.sha256((ALLOWLIST_DIR / 'hosts.json').read_bytes()).hexdigest())
+
+    return hot_release.switch(COMPOSE, compose(), target, original, services,
+                              version, previous_version, phase, check, check_policy)
