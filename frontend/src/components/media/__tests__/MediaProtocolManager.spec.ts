@@ -32,6 +32,7 @@ describe('simple protocol template management', () => {
     expect(api.updateTemplate).toHaveBeenCalledWith(expect.objectContaining({ expected_version: 0, config: expect.objectContaining({name:'自建视频协议',description:'支持多个图片、视频和音频',poll_seconds:10}) }))
     expect(api.history).not.toHaveBeenCalled(); expect(api.save).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('已保存'); expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('草稿 v'); expect(wrapper.text()).not.toContain('历史、')
     wrapper.unmount()
   })
@@ -41,6 +42,7 @@ describe('simple protocol template management', () => {
     await wrapper.get('[aria-label="模板名称"]').setValue('改过的标题')
     await click(wrapper, '保存模板')
     expect(api.updateTemplate.mock.calls[0][0]).toMatchObject({id:source.id,expected_version:3,expected_config:source.config,config:{name:'改过的标题'}})
+    await wrapper.get('aside button').trigger('click'); await flushPromises()
     await click(wrapper, '复制模板'); await click(wrapper, '保存模板')
     const copied=api.updateTemplate.mock.calls[1][0]
     expect(copied.expected_version).toBe(0); expect(copied.id).not.toBe(source.id); expect(copied.config.name).toContain('副本')

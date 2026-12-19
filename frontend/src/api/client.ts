@@ -263,12 +263,15 @@ apiClient.interceptors.response.use(
       }
 
       // Return structured error
+      const nestedError = apiData.error && typeof apiData.error === 'object'
+        ? apiData.error as Record<string, unknown>
+        : undefined
       return Promise.reject({
         status,
         code: apiData.code,
         reason: apiData.reason,
         error: apiData.error,
-        message: apiData.message || apiData.detail || error.message,
+        message: apiData.message || apiData.detail || nestedError?.message || nestedError?.detail || error.message,
         metadata: apiData.metadata,
         retryAfterSeconds: parseRetryAfterSeconds(error.response.headers?.['retry-after']),
         retry_after_seconds: parseRetryAfterSeconds(error.response.headers?.['retry-after']),

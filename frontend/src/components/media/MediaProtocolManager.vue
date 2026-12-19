@@ -32,6 +32,14 @@ function toggleOption(path: string, option: string, checked: boolean) {
   set(path, checked ? [...new Set([...current, option])] : current.filter(item => item !== option))
 }
 function statusLabel(status: string) { return ({ enabled: '已发布', draft: '草稿', disabled: '已停用', archived: '已归档' } as Record<string, string>)[status] || status || '未知' }
+function statusClasses(status: string) {
+  return ({
+    enabled: 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300',
+    draft: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+    disabled: 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300',
+    archived: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
+  } as Record<string, string>)[status] || 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'
+}
 const selected = ref<MediaConfigRecord | null>(null)
 const json = ref(''), mode = ref('form'), busy = ref(false), error = ref(''), notice = ref(''), result = ref<unknown>()
 const conflict = ref(false)
@@ -277,10 +285,26 @@ async function save() {
   const id = String(draft.value.id || '').trim()
   if (!id) throw new Error('请填写模板 ID')
   const existing = selected.value?.id === id ? selected.value : null
-  const row = kind.value === 'templates'
-    ? await api.updateTemplate({ id, expected_version: existing?.version || 0, expected_config: existing?.config, config: draft.value })
-    : await api.save(kind.value, { id, expected_version: existing?.version || 0, config: draft.value, publish: true })
-  await refresh(); await select(row); notice.value = '已保存，绑定模型使用当前模板。'
+  if (kind.value === 'templates') {
+    await api.updateTemplate({ id, expected_version: existing?.version || 0, expected_config: existing?.config, config: draft.value })
+  } else {
+    await api.save(kind.value, { id, expected_version: existing?.version || 0, config: draft.value, publish: true })
+  }
+  await refresh()
+  // A successful save is a completed workflow. Close the editor and leave the
+  // list as the single source of truth so the next edit starts from server data.
+  editorOpen.value = false
+  selected.value = null
+  json.value = ''
+  savedJSON.value = ''
+  deleting.value = false
+  conflict.value = false
+  mode.value = 'form'
+  result.value = undefined
+  previewStage.value = 'idle'
+  previewReady.value = false
+  previewKeyID.value = ''
+  notice.value = '已保存，绑定模型使用当前模板。'
 }
 async function refreshConflict() {
   conflict.value = false
@@ -387,7 +411,7 @@ onMounted(() => action(refresh))
             <span class="text-xs">{{ mediaLabel(row) }}</span>
             <span class="text-xs">{{ modeNames[String(row.config.mode)] || row.config.mode || '—' }}</span>
             <span class="col-span-2 line-clamp-2 break-words text-xs leading-5 text-gray-500 dark:text-gray-400 lg:col-span-1" :title="String(row.config.description || '')">{{ row.config.description || '—' }}</span>
-            <span class="w-fit rounded-md px-2 py-1 text-xs" :class="row.status === 'enabled' ? 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-gray-100 text-gray-600 dark:bg-dark-700 dark:text-gray-300'">{{ statusLabel(row.status) }}</span>
+            <span class="w-fit rounded-md px-2 py-1 text-xs font-medium" :class="statusClasses(row.status)">{{ statusLabel(row.status) }}</span>
             <span class="text-primary-700 dark:text-primary-300">编辑</span>
           </button>
         </div>
@@ -408,7 +432,7 @@ onMounted(() => action(refresh))
           <template v-if="kind === 'templates'">
             <label class="text-sm" title="给管理员看的模板名称，不会发送给上游">名称<input class="input w-full" placeholder="例如 通用视频异步协议" :value="field('name')" aria-label="模板名称" @input="textField('name', $event)" /></label>
             <label class="text-sm sm:col-span-2 xl:col-span-3">模板介绍<textarea class="input mt-1 min-h-20 w-full" aria-label="模板介绍" placeholder="说明此协议的用途、适用渠道和注意事项" :value="String(field('description') || '')" @input="textField('description', $event)" /></label>
-            <label class="text-sm" title="async 表示提交后轮询任务；sync_json 解析 JSON 结果；sync_binary 直接读取媒体响应">响应模式<select class="input w-full" :value="field('mode')" @change="set('mode', value($event))"><option value="async">异步轮询</option><option value="sync_json">同步 JSON</option><option value="sync_binary">同步媒体二进制</option></select></label>
+            <label class="text-sm" title="async 表示上游提交后轮询；sync_json 表示上游一次返回 JSON，但 Sub2API 仍以持久化任务形式向用户提供异步调用；sync_binary 读取上游媒体响应">响应模式<select class="input w-full" :value="field('mode')" @change="set('mode', value($event))"><option value="async">异步轮询</option><option value="sync_json">上游同步 JSON · 用户异步</option><option value="sync_binary">上游同步媒体 · 用户异步</option></select></label>
             <fieldset class="text-sm"><legend class="mb-2">媒体类型</legend><label v-for="item in [{id:'image',name:'图片'},{id:'video',name:'视频'},{id:'audio',name:'音频'}]" :key="item.id" class="mr-4 inline-flex items-center gap-1.5"><input type="checkbox" :checked="(field('media_types') as string[] || []).includes(item.id)" @change="toggleOption('media_types',item.id,($event.target as HTMLInputElement).checked)" />{{ item.name }}</label></fieldset>
             <fieldset class="text-sm"><legend class="mb-2">支持的请求操作</legend><label v-for="op in ['image','image_edit','gemini_image','video','audio','speech','chat_music']" :key="op" class="mb-2 mr-3 inline-flex items-center gap-1.5"><input type="checkbox" :checked="(field('operations') as string[] || []).includes(op)" @change="toggleOption('operations',op,($event.target as HTMLInputElement).checked)" />{{ op }}</label></fieldset>
             <h4 class="border-t pt-4 font-semibold sm:col-span-2 xl:col-span-3 dark:border-dark-600">提交与认证</h4>
