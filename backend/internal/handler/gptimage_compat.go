@@ -94,7 +94,11 @@ func imageStatus(t media.StoredTask) string {
 }
 
 func (h *MediaHandler) legacyData(ctx context.Context, t media.StoredTask, format string) ([]gin.H, error) {
-	rows, err := h.db.QueryContext(ctx, `SELECT key,gptimage_url FROM media_artifacts WHERE task_id=$1 AND available AND gptimage_url IS NOT NULL ORDER BY key`, t.ID)
+	// Managed template accounts store the artifact on the standard media
+	// content endpoint and may not populate the legacy gptimage_url column.
+	// Keep the legacy async response usable by deriving that endpoint when the
+	// provider did not return a public URL.
+	rows, err := h.db.QueryContext(ctx, `SELECT key,COALESCE(NULLIF(gptimage_url,''), '/v1/tasks/' || task_id || '/artifacts/' || key || '/content') FROM media_artifacts WHERE task_id=$1 AND available ORDER BY key`, t.ID)
 	if err != nil {
 		return nil, err
 	}
