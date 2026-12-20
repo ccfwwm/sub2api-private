@@ -292,6 +292,24 @@ func (s *ChannelMonitorService) monitorMediaStatePath(id int64, model string) st
 	return filepath.Join(root, fmt.Sprintf("%d-%x.state", id, sha256.Sum256([]byte(model))))
 }
 
+// archiveMonitorMediaTask moves a completed probe journal out of the active
+// slot. The encrypted file remains available for incident review, while the
+// next monitor cycle gets a fresh journal and idempotency key.
+func (s *ChannelMonitorService) archiveMonitorMediaTask(path string, id int64, model string) error {
+	root := filepath.Join(filepath.Dir(path), "history")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		return err
+	}
+	archive := filepath.Join(root, fmt.Sprintf("%d-%x-%s.state", id, sha256.Sum256([]byte(model)), uuid.NewString()))
+	if err := os.Rename(path, archive); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	return syncMonitorDir(root)
+}
+
 // ConfirmMediaTaskReset clears a blocked task only after an administrator has
 // reconciled its upstream state. A known active task remains query-only.
 func (s *ChannelMonitorService) ConfirmMediaTaskReset(ctx context.Context, id int64, model string, confirmed bool) error {
@@ -454,6 +472,7 @@ func (s *ChannelMonitorService) runMonitorMediaGeneration(ctx context.Context, m
 	}()
 	path := s.monitorMediaStatePath(m.ID, model)
 	stored, readErr := os.ReadFile(path)
+	archived := false
 	if readErr == nil {
 		plain, decryptErr := s.encryptor.Decrypt(string(stored))
 		if decryptErr != nil || json.Unmarshal([]byte(plain), &task) != nil {
@@ -464,65 +483,77 @@ func (s *ChannelMonitorService) runMonitorMediaGeneration(ctx context.Context, m
 			policy = resolveMonitorPolicy(m.ProbeConfig, model, task.Capability.MediaType)
 			client.Timeout = policy.RequestTimeout
 		}
-		if task.ReceiptVersion > 0 && !task.HistoryPersisted && (task.Receipt != nil || task.State == "completed" || task.State == "blocked") {
-			if task.Receipt != nil {
-				*res = *task.Receipt
-				replayingReceipt = true
-				return res
-			}
-			res.Status = task.ResultStatus
-			if res.Status == "" {
-				res.Status = MonitorStatusError
-			}
-			res.SampleID = task.IdempotencyKey
-			res.Message = task.Message
-			return res
-		}
-		if task.StartedAt.IsZero() {
-			task.StartedAt = start
-		}
-		canRecover := task.Account.TaskAPI || task.Capability.Template != nil && task.Capability.Template.Recover != nil
-		if task.State == "submitting" && task.UpstreamID == "" && !canRecover {
-			task.State = "blocked"
-			task.ResultStatus = MonitorStatusFailed
-			task.AcceptanceUncertain = true
-			task.Message = "generation: previous submission outcome is uncertain; this probe failed without a user prompt; no resubmission"
-			if s.saveMonitorMediaTask(path, task) != nil {
-				res.Message = "generation: task journal update failed; no resubmission"
-				return res
-			}
-			res.Status, res.Message = task.ResultStatus, task.Message
-			return res
-		}
-		if task.State == "blocked" && task.UpstreamID == "" && task.ResultStatus == MonitorStatusError {
-			// Older journals exposed an error plus a manual reset prompt for the
-			// same unresolved submission. Keep the result failed and query-only.
-			task.ResultStatus = MonitorStatusFailed
-			task.AcceptanceUncertain = true
-			task.Message = "generation: previous submission outcome is uncertain; this probe failed without a user prompt; keep checking the original task; no resubmission"
-			if s.saveMonitorMediaTask(path, task) != nil {
-				res.Message = "generation: task journal update failed; no resubmission"
-				return res
-			}
-			res.Status, res.Message = task.ResultStatus, task.Message
-			return res
-		}
-		if task.Revision != c.Revision && task.ResultStatus == MonitorStatusFailed && !task.AcceptanceUncertain {
-			readErr = os.ErrNotExist
-		} else if task.ExplicitReject && !task.NextRetryAt.IsZero() {
-			if time.Now().Before(task.NextRetryAt) {
-				res.Status = MonitorStatusFailed
-				res.Message = task.Message + "; retry available after " + task.NextRetryAt.UTC().Format(time.RFC3339)
+		// A terminal result is safe to replace only after its history row was
+		// committed. Before that acknowledgement, replay the receipt so a
+		// restart cannot submit a billable probe twice. Once acknowledged, move
+		// the old encrypted journal to history and start an independent cycle.
+		retryWaiting := task.ExplicitReject && !task.NextRetryAt.IsZero() && time.Now().Before(task.NextRetryAt)
+		if !retryWaiting && task.HistoryPersisted && task.ResultStatus != MonitorStatusPending && (task.ResultStatus != "" || task.Receipt != nil) {
+			if err := s.archiveMonitorMediaTask(path, m.ID, model); err != nil {
+				res.Message = "generation: previous task could not be archived; no resubmission"
 				return res
 			}
 			readErr = os.ErrNotExist
-		} else if task.State == "blocked" && task.ResultStatus == MonitorStatusFailed && !task.AcceptanceUncertain {
-			// A failed availability probe must not require an administrator reset.
-			// Start a fresh probe on the next monitor cycle, never in this request.
-			readErr = os.ErrNotExist
-		} else if task.State != "completed" && (task.Account.BaseURL != m.Endpoint || task.Account.Key != m.APIKey) {
-			res.Message = "generation: 配置已变化，需核对原任务后恢复；no resubmission"
-			return res
+			task = monitorMediaTask{}
+			archived = true
+		}
+		if !archived {
+			if task.ReceiptVersion > 0 && !task.HistoryPersisted && (task.Receipt != nil || task.State == "completed" || task.State == "blocked") {
+				if task.Receipt != nil {
+					*res = *task.Receipt
+					replayingReceipt = true
+					return res
+				}
+				res.Status = task.ResultStatus
+				if res.Status == "" {
+					res.Status = MonitorStatusError
+				}
+				res.SampleID = task.IdempotencyKey
+				res.Message = task.Message
+				return res
+			}
+			if task.StartedAt.IsZero() {
+				task.StartedAt = start
+			}
+			canRecover := task.Account.TaskAPI || task.Capability.Template != nil && task.Capability.Template.Recover != nil
+			if task.State == "submitting" && task.UpstreamID == "" && !canRecover {
+				task.State = "blocked"
+				task.ResultStatus = MonitorStatusFailed
+				task.AcceptanceUncertain = true
+				task.Message = "generation: previous submission outcome is uncertain; this probe failed without a user prompt; no resubmission"
+				if s.saveMonitorMediaTask(path, task) != nil {
+					res.Message = "generation: task journal update failed; no resubmission"
+					return res
+				}
+				res.Status, res.Message = task.ResultStatus, task.Message
+				return res
+			}
+			if task.State == "blocked" && task.UpstreamID == "" && task.ResultStatus == MonitorStatusError {
+				// Older journals exposed an error plus a manual reset prompt for the
+				// same unresolved submission. Keep the result failed and query-only.
+				task.ResultStatus = MonitorStatusFailed
+				task.AcceptanceUncertain = true
+				task.Message = "generation: previous submission outcome is uncertain; this probe failed without a user prompt; keep checking the original task; no resubmission"
+				if s.saveMonitorMediaTask(path, task) != nil {
+					res.Message = "generation: task journal update failed; no resubmission"
+					return res
+				}
+				res.Status, res.Message = task.ResultStatus, task.Message
+				return res
+			}
+			if task.Revision != c.Revision && task.ResultStatus == MonitorStatusFailed && !task.AcceptanceUncertain {
+				readErr = os.ErrNotExist
+			} else if task.ExplicitReject && !task.NextRetryAt.IsZero() {
+				if time.Now().Before(task.NextRetryAt) {
+					res.Status = MonitorStatusFailed
+					res.Message = task.Message + "; retry available after " + task.NextRetryAt.UTC().Format(time.RFC3339)
+					return res
+				}
+				readErr = os.ErrNotExist
+			} else if task.State != "completed" && (task.Account.BaseURL != m.Endpoint || task.Account.Key != m.APIKey) {
+				res.Message = "generation: 配置已变化，需核对原任务后恢复；no resubmission"
+				return res
+			}
 		}
 	} else if !os.IsNotExist(readErr) {
 		res.Message = "generation: task journal unavailable; no submission"

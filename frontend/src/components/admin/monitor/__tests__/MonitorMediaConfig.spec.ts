@@ -49,7 +49,7 @@ describe('media monitor configuration', () => {
     expect(config.models).toEqual({})
     expect(wrapper.get('[data-testid="media-monitor-generation-blocked"]').text()).toContain('未配置时不会生成')
     expect(wrapper.findComponent(MonitorMediaConfig).emitted('validity')?.at(-1)).toEqual([false])
-    expect(wrapper.text()).toContain('异步任务未结束时只查询原任务')
+    expect(wrapper.text()).toContain('失败、超时或状态未知写入历史后，不会阻塞下一周期')
   })
 
   it('saves custom prompts, restores defaults and persists an explicit reset', async () => {
