@@ -263,7 +263,7 @@ func TestMediaMonitorInterruptedSubmissionAndCorruptJournalNeverSubmit(t *testin
 	require.Contains(t, res.Message, "journal unreadable")
 }
 
-func TestMediaMonitorLostSubmissionResponseFailsWithoutConfirmationOrResubmission(t *testing.T) {
+func TestMediaMonitorLostSubmissionResponseStartsFreshCycleAfterHistoryCommit(t *testing.T) {
 	swapMonitorHTTPClient(t)
 	t.Setenv("SUB2API_MONITOR_DATA_DIR", t.TempDir())
 	posts := 0
@@ -291,11 +291,12 @@ func TestMediaMonitorLostSubmissionResponseFailsWithoutConfirmationOrResubmissio
 	require.Contains(t, first.Message, "submission outcome is uncertain")
 	require.NotContains(t, first.Message, "reset task")
 	require.Equal(t, 1, posts)
+	require.NoError(t, service.acknowledgeMediaReceipts(monitor, []*CheckResult{first}))
 
 	retried := service.runMediaMonitor(context.Background(), monitor)[0]
-	require.Equal(t, MonitorStatusFailed, retried.Status)
-	require.Equal(t, first.Message, retried.Message)
-	require.Equal(t, 1, posts)
+	require.Equal(t, MonitorStatusPending, retried.Status)
+	require.Equal(t, 2, posts)
+	require.NotEqual(t, first.SampleID, retried.SampleID)
 }
 
 func TestMediaMonitorRecoveryFailureIsFailedAndDoesNotResubmit(t *testing.T) {
@@ -400,7 +401,7 @@ func TestMediaMonitorRetriesWrapped429OnlyAfterRetryAfterOnLaterCheck(t *testing
 	require.Equal(t, 2, posts)
 }
 
-func TestMediaMonitorOrdinary502FailsEachIndependentCheck(t *testing.T) {
+func TestMediaMonitorOrdinary502StartsFreshCycleAfterHistoryCommit(t *testing.T) {
 	swapMonitorHTTPClient(t)
 	t.Setenv("SUB2API_MONITOR_DATA_DIR", t.TempDir())
 	posts := 0
@@ -410,15 +411,16 @@ func TestMediaMonitorOrdinary502FailsEachIndependentCheck(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error":{"message":"gateway failure"}}`))
 	}))
 	defer server.Close()
-	m := &ChannelMonitor{ID: 34, Endpoint: server.URL, APIKey: "test-key", PrimaryModel: "omni-flash", BodyOverride: map[string]any{"media_monitor": MonitorMediaConfig{Mode: "generation", Models: map[string]MonitorMediaModel{"omni-flash": monitorTestMediaModel(t, "omni-flash", "omni-flash", "video-arrays", nil)}}}}
+	m := &ChannelMonitor{ID: 34, Provider: MonitorProviderImageVideo, Endpoint: server.URL, APIKey: "test-key", PrimaryModel: "omni-flash", BodyOverride: map[string]any{"media_monitor": MonitorMediaConfig{Mode: "generation", Models: map[string]MonitorMediaModel{"omni-flash": monitorTestMediaModel(t, "omni-flash", "omni-flash", "video-arrays", nil)}}}}
 	s := NewChannelMonitorService(nil, &duplicateChannelMonitorEncryptor{})
 
 	first := s.runMediaMonitor(context.Background(), m)[0]
 	require.Equal(t, MonitorStatusFailed, first.Status)
+	require.NoError(t, s.acknowledgeMediaReceipts(m, []*CheckResult{first}))
 	second := s.runMediaMonitor(context.Background(), m)[0]
 	require.Equal(t, MonitorStatusFailed, second.Status)
-	require.Equal(t, first.Message, second.Message)
-	require.Equal(t, 1, posts)
+	require.Equal(t, 2, posts)
+	require.NotEqual(t, first.SampleID, second.SampleID)
 }
 
 func TestCancelledMediaCheckPersistsHistoryWithoutSubmitting(t *testing.T) {
@@ -462,17 +464,18 @@ func TestMediaMonitorUnknownAcceptanceFailsThenRetriesOnNextCheck(t *testing.T) 
 		w.WriteHeader(http.StatusGatewayTimeout)
 	}))
 	defer server.Close()
-	m := &ChannelMonitor{ID: 19, Endpoint: server.URL, APIKey: "private-key", PrimaryModel: "gpt-image-2", BodyOverride: map[string]any{"media_monitor": MonitorMediaConfig{Mode: "generation", Models: map[string]MonitorMediaModel{"gpt-image-2": monitorTestMediaModel(t, "gpt-image-2", "gpt-image-2", "image-json", nil)}}}}
+	m := &ChannelMonitor{ID: 19, Provider: MonitorProviderImageVideo, Endpoint: server.URL, APIKey: "private-key", PrimaryModel: "gpt-image-2", BodyOverride: map[string]any{"media_monitor": MonitorMediaConfig{Mode: "generation", Models: map[string]MonitorMediaModel{"gpt-image-2": monitorTestMediaModel(t, "gpt-image-2", "gpt-image-2", "image-json", nil)}}}}
 	s := NewChannelMonitorService(nil, &duplicateChannelMonitorEncryptor{})
 	first := s.runMediaMonitor(context.Background(), m)[0]
 	require.Equal(t, MonitorStatusFailed, first.Status)
 	require.Contains(t, first.Message, "HTTP 504")
 	require.Contains(t, first.Message, "submission outcome is uncertain")
 	require.NotContains(t, first.Message, "reset task")
+	require.NoError(t, s.acknowledgeMediaReceipts(m, []*CheckResult{first}))
 	next := s.runMediaMonitor(context.Background(), m)[0]
 	require.Equal(t, MonitorStatusFailed, next.Status)
-	require.Equal(t, first.Message, next.Message)
-	require.Equal(t, 1, posts)
+	require.Equal(t, 2, posts)
+	require.NotEqual(t, first.SampleID, next.SampleID)
 }
 
 func TestMediaMonitorUnresolvedAcceptanceStaysPendingAndUsesRequestLatency(t *testing.T) {
@@ -547,6 +550,11 @@ func TestMediaMonitorUnresolvedAcceptanceStaysPendingAndUsesRequestLatency(t *te
 	require.Equal(t, 1, posts)
 	require.Equal(t, 1, recoveries)
 	require.Equal(t, 1, polls)
+	require.NoError(t, s.acknowledgeMediaReceipts(m, []*CheckResult{afterDeadline}))
+	fresh := s.runMediaMonitor(context.Background(), m)[0]
+	require.Equal(t, MonitorStatusPending, fresh.Status)
+	require.NotEqual(t, afterDeadline.SampleID, fresh.SampleID)
+	require.Equal(t, 2, posts)
 }
 
 func TestMediaMonitorNewProbeRequiresExplicitPublishedTemplate(t *testing.T) {
