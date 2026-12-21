@@ -1,10 +1,18 @@
 # Sub2API production deployment
 
-Production runs on the host known locally as `aicodeme`. After changing hosts, check the connection through **Sub2API Release** from `main` with `verify_only=true` and the current live tag. This exercises the same SSH configuration as automatic deployment, compares the live version with the tag and skips building, publishing and deploying. **Production Deployment** with `action=verify` checks the standalone path.
+Production runs on the host known locally as `aicodeme`. After changing hosts, check the connection through **Sub2API Release** from `main` with `verify_only=true` and the current live tag. This exercises the same SSH configuration as release staging, compares the live version with the tag and skips building, publishing and deploying. **Production Deployment** with `action=verify` checks the standalone path.
 
 Repository and `production` environment settings use `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`. Each repository has its own forced-command key. Keep strict host-key verification enabled. Never reuse a key from the retired host.
 
-GitHub builds, scans and publishes the hardened images. A formal release triggers production deployment after publication. The root-owned gateway pulls immutable image digests, verifies their source revisions and compares the complete migration inventory. It always updates the application and updates documentation only when its image changes. It checks local health, the public version and the PostgreSQL and Redis start times. The application handles in-flight requests during graceful shutdown.
+GitHub builds, scans and publishes the hardened images. From v1.5.0 a formal release stages the validated archive on the host and waits for administrator confirmation. The root-owned gateway pulls immutable image digests, verifies their source revisions and compares the complete migration inventory. It always updates the application and updates documentation only when its image changes. It checks local health, the public version and the PostgreSQL and Redis start times. The application handles in-flight requests during graceful shutdown.
+
+## Online updates
+
+Install the trusted gateway.py, handler.py, hot_release.py and online.py together in /opt/codeme-deploy/sub2api. Back up the previous modules first. Install and enable sub2api-updates.service before deploying v1.5.0. The service exposes only /deployment over a Unix socket in a read-only mount. Keep the parent directory owned by root and the socket restricted to the application group. Restart the service after replacing the modules.
+
+The release workflow uses action=stage. The existing forced SSH command accepts a checksum-bound archive. Staging never launches a container. The first v1.5.0 switch and upgrades from earlier versions use Production Deployment with action=deploy. Subsequent changes can be confirmed by a signed-in administrator. Only newer staged versions with an identical migration inventory appear. A migration requires separate review.
+
+The host worker holds the same operations lock for manual and browser jobs and checks the expected running version again after acquiring it. The five most recent compatible images are selected from contiguous successful receipts. Preserve those images during maintenance. A rollback keeps database writes. Releases before v1.5.0 have no new web controls. After failed_needs_inspection verify both slots, active routes and live version before archiving the online-latest.json pointer to re-enable web operations.
 
 ## Hot deployment
 

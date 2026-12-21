@@ -1,0 +1,22 @@
+[Unit]
+Description=Sub2API validated release control
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+RuntimeDirectory=sub2api-updates
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=restart
+WorkingDirectory=/opt/codeme-deploy/sub2api
+ExecStart=/usr/bin/python3 -B /opt/codeme-deploy/sub2api/online.py
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/codeme-deploy/sub2api /run/sub2api-updates
+
+[Install]
+WantedBy=multi-user.target

@@ -30,12 +30,21 @@ if [[ "$action" == rollback ]]; then
   [[ "$2" =~ ^[0-9a-f]{32}$ ]]
   "${SSH[@]}" "rollback $2" > "$ssh_dir/receipt.json"
 else
-  [[ "$action" =~ ^(deploy|deploy-reviewed|prepare)$ ]]
+  [[ "$action" =~ ^(stage|deploy|deploy-reviewed|prepare)$ ]]
   revision=$2
   archive=$3
   [[ "$revision" =~ ^v(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+$ ]]
   digest=$(sha256sum "$archive" | cut -d' ' -f1)
   "${SSH[@]}" "$action $revision $digest" < "$archive" > "$ssh_dir/receipt.json"
+fi
+if [[ "$action" == stage ]]; then
+  python3 - "$ssh_dir/receipt.json" "$revision" <<'PY'
+import json,sys
+r=json.load(open(sys.argv[1]))
+assert r['status']=='staged' and r['version']==sys.argv[2]
+PY
+  echo "Release $revision is ready for administrator approval." >> "$GITHUB_STEP_SUMMARY"
+  exit 0
 fi
 job=$(python3 -c 'import json,re,sys; j=json.load(open(sys.argv[1])); assert re.fullmatch("[0-9a-f]{32}", j.get("id", "")); print(j["id"])' "$ssh_dir/receipt.json")
 echo "Submitted durable deployment job $job"

@@ -14,6 +14,7 @@ FRONTEND_CRITICAL_VITEST := \
 	src/components/admin/monitor/__tests__/MonitorTemplateManagerDialog.requests.spec.ts \
 	src/views/admin/__tests__/ChannelMonitorView.grok.spec.ts \
 	src/views/admin/__tests__/MonitorFormDialog.accountSelector.spec.ts \
+	src/components/common/__tests__/VersionBadge.spec.ts \
 	src/components/common/__tests__/ImageDeploymentPanel.spec.ts \
 	src/i18n/__tests__/localeKeyCompleteness.spec.ts \
 	src/api/__tests__/client.spec.ts \

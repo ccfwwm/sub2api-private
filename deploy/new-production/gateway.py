@@ -105,7 +105,12 @@ def worker(ident):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             job['status'] = 'running'
             phase('validating')
-            if job.get('rollback'):
+            if job.get('expected_version') and handler.verify()['version'] != job['expected_version']:
+                raise ValueError('running version changed after confirmation')
+            if job.get('history_target'):
+                from online import restore
+                result = restore(job, phase)
+            elif job.get('rollback'):
                 result = handler.rollback(job['rollback'], phase)
             else:
                 source = STATE / (ident + '-source')
@@ -151,7 +156,7 @@ def dispatch(words, stream):
                 atomic(STATE / (job['id'] + '.json'), job)
         return job
     immediate = len(words) == 4 and words[0] == 'deploy' and words[3] == '--immediate'
-    if ((len(words) != 3 and not immediate) or words[0] not in ('deploy', 'prepare', 'deploy-reviewed') or
+    if ((len(words) != 3 and not immediate) or words[0] not in ('stage', 'deploy', 'prepare', 'deploy-reviewed') or
             not handler.valid_revision(words[1]) or not re.fullmatch('[0-9a-f]{64}', words[2])):
         raise ValueError('expected verify, status, rollback, deploy, prepare or deploy-reviewed')
     ident = uuid.uuid4().hex
@@ -168,6 +173,9 @@ def dispatch(words, stream):
                 out.write(block)
         if digest.hexdigest() != words[2]:
             raise ValueError('release archive checksum mismatch')
+        if words[0] == 'stage':
+            from online import stage
+            return stage(words[1], archive, words[2])
         job = dict(id=ident, revision=words[1], prepare_only=words[0] == 'prepare',
                    reviewed_release=words[0] == 'deploy-reviewed',
                    immediate=immediate, status='queued', phase='received', bytes=size)

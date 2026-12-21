@@ -338,6 +338,21 @@ def switch_images(version, target, original, services, phase, previous_version):
     # candidate and the retained previous slot during blue/green cutover.
     target['services']['app'].setdefault('environment', {})['SERVER_SHUTDOWN_TIMEOUT_SECONDS'] = '90'
     target['services']['app']['stop_grace_period'] = '100s'
+    app = target['services']['app']
+    # Docker already manages worker replacement. A second supervisor must not
+    # clear live Redis slots or independently replace the deployed executable.
+    app['environment'].update(SUB2API_NO_SUPERVISOR='1', SUB2API_SKIP_STARTUP_SLOT_CLEANUP='1')
+    mount = '/run/sub2api-updates:/run/sub2api-updates:ro'
+    if tuple(map(int, version[1:].split('.'))) >= (1, 5, 0):
+        if not Path('/run/sub2api-updates/control.sock').is_socket():
+            raise ValueError('online deployment controller is unavailable')
+        app['environment']['IMAGE_DEPLOY_SOCKET'] = '/run/sub2api-updates/control.sock'
+        if mount not in app.setdefault('volumes', []):
+            app['volumes'].append(mount)
+    else:
+        app['environment'].pop('IMAGE_DEPLOY_SOCKET', None)
+        if mount in app.get('volumes', []):
+            app['volumes'].remove(mount)
     before = service_start_times()
 
     def check(expected):

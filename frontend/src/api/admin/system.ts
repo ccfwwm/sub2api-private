@@ -125,12 +125,15 @@ export interface ImageDeploymentJob {
   id: string
   version: string
   status: string
+  phase: string
+  action: 'deploy' | 'rollback'
   error?: string
 }
 export interface ImageDeploymentState {
   enabled: boolean
-  repository: string
-  image: string
+  current?: string
+  releases: {version: string; published_at: string; notes: string}[]
+  rollbacks: string[]
   job: ImageDeploymentJob | null
 }
 export async function getImageReleases(): Promise<{ versions: RollbackVersionInfo[] }> {
@@ -142,7 +145,7 @@ export async function getImageDeployment(): Promise<ImageDeploymentState> {
   return data
 }
 export async function requestImageDeployment(request: {
-  action: 'prepare' | 'deploy' | 'rollback'; version?: string; job_id?: string; confirm: boolean
+  action: 'deploy' | 'rollback'; version: string; current_version: string; confirm: boolean
 }): Promise<{ job: ImageDeploymentJob }> {
   const { data } = await apiClient.post('/admin/system/image-deployment', request)
   return data

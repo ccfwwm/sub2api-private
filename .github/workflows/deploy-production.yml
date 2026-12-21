@@ -23,7 +23,7 @@ on:
         description: 'Production operation'
         type: choice
         default: verify
-        options: [verify, deploy, prepare, deploy-reviewed, rollback]
+        options: [verify, stage, deploy, prepare, deploy-reviewed, rollback]
       rollback_job:
         description: 'Successful deployment job ID for rollback'
         type: string

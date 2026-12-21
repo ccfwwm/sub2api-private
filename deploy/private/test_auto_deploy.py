@@ -71,7 +71,8 @@ class AutomaticDeployTests(unittest.TestCase):
    self.assertIn(name+':\n        required: true',callee)
   self.assertIn('if: inputs.verify_only != true',release.split('\n  test:\n',1)[0])
   self.assertIn("github.ref == 'refs/heads/main' && inputs.verify_only == true",caller)
-  self.assertIn("action: ${{ inputs.verify_only && 'verify' || 'deploy' }}",caller)
+  self.assertIn("action: ${{ inputs.verify_only && 'verify' || 'stage' }}",caller)
+  self.assertNotIn("|| 'deploy'",caller)
 
  def test_release_workflows_publish_every_reviewed_upstream_migration_asset(self):
   root=Path(__file__).resolve().parents[2]

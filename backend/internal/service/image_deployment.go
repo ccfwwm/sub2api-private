@@ -15,10 +15,10 @@ import (
 // ImageDeploymentRequest accepts release identifiers only. Docker commands and
 // image references are resolved and validated by the host controller.
 type ImageDeploymentRequest struct {
-	Action  string `json:"action"`
-	Version string `json:"version,omitempty"`
-	JobID   string `json:"job_id,omitempty"`
-	Confirm bool   `json:"confirm"`
+	Action         string `json:"action"`
+	Version        string `json:"version,omitempty"`
+	CurrentVersion string `json:"current_version"`
+	Confirm        bool   `json:"confirm"`
 }
 
 // CallImageDeployment uses a local Unix socket, never a user-supplied URL or

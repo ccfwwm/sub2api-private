@@ -383,7 +383,7 @@ jobs:
         needs.validate.outputs.tag != 'v1.3.67' && needs.validate.outputs.tag != 'v1.3.68' && needs.validate.outputs.tag != 'v1.3.69' && needs.validate.outputs.tag != 'v1.3.76'))
     uses: ./.github/workflows/deploy-production.yml
     with:
-      action: ${{ inputs.verify_only && 'verify' || 'deploy' }}
+      action: ${{ inputs.verify_only && 'verify' || 'stage' }}
       version: ${{ inputs.verify_only && inputs.tag || needs.validate.outputs.tag }}
     secrets:
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}

@@ -1,104 +1,174 @@
 <template>
-  <div class="relative text-xs">
-    <button class="rounded-lg bg-gray-100 px-2 py-1 dark:bg-dark-800" @click="toggle">
-      v{{ version || '…' }} · 私有版本
-    </button>
-    <div v-if="open" class="absolute bottom-full left-0 z-50 mb-2 w-80 space-y-3 rounded-xl border bg-white p-4 shadow-lg dark:border-dark-600 dark:bg-dark-800">
-      <div class="flex items-center justify-between">
-        <strong>镜像更新</strong>
-        <button aria-label="关闭" @click="open = false">×</button>
+  <button
+    type="button" class="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-primary-600 dark:text-dark-400"
+    :title="latest ? '新版本 ' + latest : '系统版本'" @click="show"
+  >
+    {{ current || '…' }}
+    <span v-if="latest" class="h-2 w-2 rounded-full bg-red-500" aria-label="有新版本"></span>
+  </button>
+  <BaseDialog :show="open" title="系统版本" @close="close">
+    <div class="space-y-5 text-sm">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <div class="text-xs text-gray-500 dark:text-dark-400">当前版本</div>
+          <strong class="text-xl tabular-nums">{{ current || '…' }}</strong>
+        </div>
+        <button class="btn btn-secondary btn-sm" :disabled="loading || busy" @click="refresh">
+          {{ loading ? '正在检查…' : '检查更新' }}
+        </button>
       </div>
-      <a :href="`https://github.com/${repository}/releases`" target="_blank" rel="noopener noreferrer" class="text-primary-600">查看私有发布版本 ↗</a>
-      <p>构建不会自动上线。先准备版本并验证备份，再手动执行切换。</p>
-      <p v-if="error" role="alert" class="break-words text-red-600">{{ error }}</p>
-      <p v-if="state && !state.enabled" class="text-amber-700">生产部署尚未启用，请先由服务器管理员完成安装与授权。</p>
-      <p v-if="releaseError" class="text-amber-700">{{ releaseError }}</p>
-      <label class="block">已构建并验证的正式版本
-        <select v-model="target" class="mt-1 w-full rounded border p-2 dark:bg-dark-900" :disabled="busy || !versions.length">
-          <option value="">选择版本</option>
-          <option v-for="release in versions" :key="release.version" :value="release.version">{{ release.version }}</option>
-        </select>
-      </label>
-      <label class="flex gap-2">
-        <input v-model="confirmed" type="checkbox" :disabled="busy" />
-        <span>我已选择合适时段：准备会读取生产数据库并占用服务器资源；切换或回滚会短暂停服。</span>
-      </label>
-      <button class="btn btn-secondary w-full" :disabled="!canPrepare" @click="act('prepare')">准备版本：备份与隔离验证</button>
-      <div v-if="state?.job" class="space-y-2 border-t pt-3">
-        <p>版本：{{ state.job.version }}</p>
-        <p role="status">状态：{{ statusText }}</p>
-        <p v-if="state.job.error" class="text-red-600">{{ state.job.error }}</p>
-        <p v-if="state.job.status === 'ready'">验证完成。准备结果一小时内有效；执行切换前仍会再次备份。</p>
-        <button v-if="state.job.status === 'ready'" class="btn btn-primary w-full" :disabled="!confirmed || busy" @click="act('deploy')">确认切换生产版本</button>
-        <button v-if="state.job.status === 'succeeded'" class="btn btn-secondary w-full" :disabled="!confirmed || busy" @click="act('rollback')">回滚到本次部署前的程序</button>
+      <p v-if="error" role="alert" class="text-red-600 dark:text-red-400">{{ error }}</p>
+      <div v-if="job" role="status" class="space-y-1 rounded-lg bg-gray-50 p-3 dark:bg-dark-800">
+        <div class="flex items-center justify-between gap-2">
+          <strong>{{ job.action === 'rollback' ? '回退' : '更新' }}至 {{ job.version }}</strong>
+          <span :class="{ 'text-red-600': job.status.startsWith('failed') }">{{ statusText }}</span>
+        </div>
+        <p v-if="running" class="text-xs">关闭窗口后任务仍会继续。</p>
+        <button v-if="changed" class="btn btn-primary btn-sm" @click="reload">刷新页面加载当前版本</button>
       </div>
-      <button class="text-primary-600" :disabled="busy" @click="refresh">刷新部署状态</button>
+      <template v-if="state?.enabled && !running && !error">
+        <div class="space-y-3">
+          <div v-if="!latest" class="text-gray-500 dark:text-dark-400">当前已是最新可用版本</div>
+          <template v-else>
+            <label class="block font-medium" for="release-version">在线更新</label>
+            <select id="release-version" v-model="target" class="input w-full" :disabled="busy" @change="pending = null">
+              <option v-for="(release, i) in state.releases" :key="release.version" :value="release.version">
+                {{ release.version }}{{ i === 0 ? ' · 最新稳定版' : '' }}
+              </option>
+            </select>
+            <div v-if="selected?.notes" class="max-h-48 overflow-auto whitespace-pre-wrap break-words text-gray-600 dark:text-dark-300">{{ selected.notes }}</div>
+            <a :href="'https://github.com/ccfwwm/sub2api-private/releases/tag/' + target"
+               target="_blank" rel="noopener noreferrer" class="text-primary-600">查看完整更新日志 ↗</a>
+            <button class="btn btn-primary w-full" :disabled="disabled || !target" @click="pending = 'deploy'">在线更新</button>
+          </template>
+        </div>
+        <div class="space-y-3 border-t border-gray-200 pt-4 dark:border-dark-700">
+          <label for="rollback-version" class="block font-medium">版本回退</label>
+          <div v-if="state.rollbacks.length" class="flex gap-2">
+            <select id="rollback-version" v-model="previous" class="input min-w-0 flex-1" :disabled="busy" @change="pending = null">
+              <option v-for="(tag, i) in state.rollbacks" :key="tag" :value="tag">{{ tag }}{{ i === 0 ? ' · 最近可用' : '' }}</option>
+            </select>
+            <button class="btn btn-secondary" :disabled="disabled || !previous" @click="pending = 'rollback'">回退版本</button>
+          </div>
+          <p v-else class="text-gray-500">暂无兼容的历史镜像</p>
+        </div>
+        <div v-if="pending" class="space-y-3 rounded-lg bg-amber-50 p-4 dark:bg-amber-900/20">
+          <strong>确认{{ pending === 'deploy' ? '更新' : '回退' }} {{ current }} → {{ destination }}？</strong>
+          <p>新版本通过健康检查后将切换流量，保留当前数据库和业务数据。</p>
+          <p v-if="legacy">此版本没有新版在线更新面板，后续升级需通过 GitHub Actions 操作。</p>
+          <div class="flex justify-end gap-2">
+            <button class="btn btn-secondary" :disabled="busy" @click="pending = null">取消</button>
+            <button class="btn btn-primary" :disabled="disabled" @click="submit">{{ busy ? '提交中…' : '确认执行' }}</button>
+          </div>
+        </div>
+      </template>
     </div>
-  </div>
+  </BaseDialog>
+  <Teleport to="body"><TotpStepUpDialog :controller="stepUp" /></Teleport>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
-import { getImageDeployment, getImageReleases, requestImageDeployment, type ImageDeploymentState, type RollbackVersionInfo } from '@/api/admin/system'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { getImageDeployment, requestImageDeployment, type ImageDeploymentState } from '@/api/admin/system'
+import { useStepUp, StepUpCancelledError } from '@/composables/useStepUp'
+import { useAppStore } from '@/stores'
+import BaseDialog from './BaseDialog.vue'
+import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 
-withDefaults(defineProps<{ version?: string; repository?: string }>(), { repository: 'ccfwwm/sub2api-private' })
+const props = defineProps<{ version?: string }>()
+const app = useAppStore()
+const stepUp = useStepUp()
 const open = ref(false)
 const target = ref('')
-const confirmed = ref(false)
+const previous = ref('')
+const pending = ref<'deploy' | 'rollback' | null>(null)
+const loading = ref(false)
 const busy = ref(false)
 const error = ref('')
-const releaseError = ref('')
-const versions = ref<RollbackVersionInfo[]>([])
 const state = ref<ImageDeploymentState | null>(null)
-let timer: ReturnType<typeof setTimeout> | undefined
-let disposed = false
-const terminal = new Set(['ready', 'succeeded', 'failed', 'rolled_back', 'interrupted'])
-const running = computed(() => !!state.value?.job && !terminal.has(state.value.job.status))
-const canPrepare = computed(() => state.value?.enabled && confirmed.value && !busy.value && !running.value && /^v(0|[1-9]\d*)\.\d+\.\d+$/.test(target.value))
+const job = computed(() => state.value?.job)
+const running = computed(() => ['queued', 'running'].includes(job.value?.status || ''))
+const disabled = computed(() => busy.value || loading.value || !state.value?.current || job.value?.status === 'failed_needs_inspection')
+const original = computed(() => props.version ? 'v' + props.version.replace(/^v/, '') : '')
+const current = computed(() => state.value?.current || original.value)
+const changed = computed(() => original.value && current.value !== original.value)
+const latest = computed(() => state.value?.releases[0]?.version)
+const selected = computed(() => state.value?.releases.find(r => r.version === target.value))
+const destination = computed(() => pending.value === 'deploy' ? target.value : previous.value)
+const legacy = computed(() => /^v(0\.|1\.[0-4]\.)/.test(destination.value))
 const labels: Record<string, string> = {
-  queued_prepare: '准备任务已提交', validating: '校验版本', backing_up: '备份中',
-  restoring_and_testing: '隔离恢复与启动验证', ready: '待手动切换', queued_deploy: '切换任务已提交',
-  checking_cutover: '核对生产状态', final_backup: '切换前备份', draining: '等待在途请求结束',
-  switching: '切换中', succeeded: '部署成功', queued_rollback: '回滚任务已提交',
-  rolling_back: '程序回滚中', rolled_back: '已回滚程序，数据库未恢复覆盖',
-  failed: '失败，请检查宿主机记录', interrupted: '任务被中断，需要管理员检查'
+  received: '等待执行', validating: '校验版本', pulling_validated_images: '拉取镜像',
+  starting_candidate: '启动并检查新版本', switching_ingress: '切换流量',
+  draining_previous: '等待原有请求完成', application_rollback: '正在恢复原版本',
+  succeeded: '已完成', failed_rolled_back: '切换失败，已恢复原版本',
+  failed: '任务失败，请检查部署记录', failed_needs_inspection: '请先检查服务器部署状态'
 }
-const statusText = computed(() => labels[state.value?.job?.status || ''] || state.value?.job?.status)
-
-function message(err: unknown): string {
-  const e = err as { response?: { data?: { message?: string } }; message?: string }
-  return e.response?.data?.message || e.message || '部署服务暂时不可用'
+const statusText = computed(() => labels[(running.value ? job.value?.phase : job.value?.status) || ''] || '执行中')
+let timer: ReturnType<typeof setTimeout>
+let disposed = false
+function schedule() {
+  clearTimeout(timer)
+  if (!disposed) timer = setTimeout(refresh, open.value && (running.value || error.value) ? 5000 : 1800000)
 }
 async function refresh() {
+  if (busy.value || loading.value || disposed) return
+  loading.value = true
+  try {
+    const next = await getImageDeployment()
+    if (disposed) return
+    if (!next.enabled || !next.releases || !next.rollbacks) throw new Error()
+    if (next.current !== state.value?.current || next.job?.id !== job.value?.id) pending.value = null
+    state.value = next
+    error.value = ''
+    if (!selected.value) {
+      target.value = next.releases[0]?.version || ''
+      pending.value = null
+    }
+    if (!next.rollbacks.includes(previous.value)) {
+      previous.value = next.rollbacks[0] || ''
+      pending.value = null
+    }
+    if (latest.value && sessionStorage.getItem('notified_release') !== latest.value) {
+      sessionStorage.setItem('notified_release', latest.value)
+      app.showInfo('发现新版本 ' + latest.value + '，点击左上角版本号可在线更新')
+    }
+  } catch {
+    error.value = '无法检查部署状态，请稍后重试。'
+    pending.value = null
+  } finally {
+    loading.value = false
+    schedule()
+  }
+}
+function show() {
+  open.value = true
+  void refresh()
+}
+function close() {
+  open.value = false
+  pending.value = null
+  schedule()
+}
+function reload() {
+  app.clearVersionCache()
+  window.location.reload()
+}
+async function submit() {
+  if (!pending.value || disabled.value || !state.value || !destination.value) return
+  const payload = { action: pending.value, version: destination.value, current_version: current.value, confirm: true }
+  busy.value = true
   clearTimeout(timer)
   try {
-    state.value = await getImageDeployment()
-    error.value = ''
-  } catch (err) { error.value = message(err) }
-  // Keep retrying during the brief period when the application is being replaced.
-  if (open.value && !disposed) timer = setTimeout(refresh, running.value ? 3000 : 15000)
-}
-async function toggle() {
-  open.value = !open.value
-  if (open.value) {
-    void refresh()
-    try {
-      versions.value = (await getImageReleases()).versions
-      releaseError.value = versions.value.length ? '' : '暂无已验证的正式版本'
-    } catch { releaseError.value = '无法读取私有版本列表，请检查 GitHub 只读凭据。' }
-  }
-  else clearTimeout(timer)
-}
-async function act(action: 'prepare' | 'deploy' | 'rollback') {
-  if (!confirmed.value || busy.value) return
-  busy.value = true
-  try {
-    const result = await requestImageDeployment({ action, version: target.value, job_id: state.value?.job?.id, confirm: true })
-    if (state.value) state.value.job = result.job
-    confirmed.value = false
+    const result = await stepUp.run(() => requestImageDeployment(payload))
+    state.value.job = result.job
+  } catch (err) {
+    if (!(err instanceof StepUpCancelledError)) app.showError('提交未确认，请核对权限和部署状态后重试。')
+  } finally {
+    busy.value = false
+    pending.value = null
     await refresh()
-  } catch (err) { error.value = message(err) }
-  finally { busy.value = false }
+  }
 }
+onMounted(refresh)
 onBeforeUnmount(() => { disposed = true; clearTimeout(timer) })
 </script>

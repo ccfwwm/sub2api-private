@@ -1,15 +1,15 @@
 {
-  "version": "v1.4.4",
+  "version": "v1.5.0",
   "status": "recorded",
-  "acceptance_state": "本版本仅修复异步媒体监控的检测周期隔离和历史终态归档。未新增付费上游调用，沿用已记录的真实渠道验证证据。",
+  "acceptance_state": "v1.5.0 同步上游并接入在线更新。原有渠道结果仅作为历史证据，本次未新增付费请求。",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
   "verified_at": "2026-12-19T20:15:07+08:00",
-  "new_paid_submissions": 1,
-  "requests_attempted": 1,
+  "new_paid_submissions": 0,
+  "requests_attempted": 0,
   "credentials_recorded": false,
   "environment": "Isolated integration environment plus one ordinary account on the live model gateway.",
   "source_release": "v1.4.4",
-  "reuse_scope": "异步检测失败、超时和状态未知在历史提交后不再阻塞下一检测周期；未落库结果仍通过 receipt 防止重复提交。",
+  "reuse_scope": "沿用既有网关和媒体渠道验证记录，不代表本次重新提交付费任务。",
   "prior_cases_source_release": "v1.3.19",
   "reused_for_release": true,
   "cases": [
@@ -243,7 +243,7 @@
       "credentials_recorded": false
     }
   ],
-  "source_release_commit": "8904855c403c2da7f2b4eecdd4b8e8f3c359fcc0",
+  "source_release_commit": "f0bf768fa85a2a08ba125cfa5c9412aca9bf54bf",
   "previous_production": {
     "automatic_job": "b7d487f997df49d9a3d6c6bb0f42aca7",
     "manager_job": "9588e292f20f4b8b81cc80db1b8bd9ac",

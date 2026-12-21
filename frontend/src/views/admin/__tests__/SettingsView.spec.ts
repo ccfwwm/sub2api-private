@@ -874,7 +874,11 @@ describe("admin SettingsView payment visible method controls", () => {
     await wrapper.get("form").trigger("submit.prevent");
     await flushPromises();
     expect(updateSettings).toHaveBeenCalledTimes(1);
-    const prompt = wrapper.getComponent(TotpStepUpDialog).props("controller");
+    // Security settings include independent dialogs for login protection and the page form.
+    const dialogs = wrapper.findAllComponents(TotpStepUpDialog)
+      .filter(dialog => dialog.props("controller").visible.value);
+    expect(dialogs).toHaveLength(1);
+    const prompt = dialogs[0].props("controller");
     expect(prompt.visible.value).toBe(true);
     prompt.onVerified();
     await flushPromises();
