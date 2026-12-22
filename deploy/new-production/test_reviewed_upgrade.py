@@ -12,6 +12,20 @@ class ReviewedUpgradeTests(unittest.TestCase):
         self.before = {'001_init.sql': 'a' * 64}
         self.target = {**self.before, **upgrade.SEALED}
 
+    def test_image_8k_migration_bound_to_reviewed_candidate(self):
+        target = {**self.before, **upgrade.IMAGE_8K_SQL}
+        files = upgrade.validate('v1.5.1', self.before, target, self.sql)
+        with self.assertRaises(ValueError):
+            upgrade.validate('v1.5.0', self.before, target, self.sql)
+        with self.assertRaises(ValueError):
+            upgrade.validate('v1.5.1', self.before, {**target, **upgrade.BILLING_SQL}, self.sql)
+        executed = []
+        upgrade.apply(files, lambda _, sql: executed.append(sql), None, 'app')
+        self.assertEqual(len(executed), 1)
+        self.assertIn('ADD COLUMN IF NOT EXISTS image_price_8k DECIMAL(20,8)', executed[0])
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('268_group_image_price_8k.sql'", executed[0])
+        self.assertTrue(executed[0].endswith('COMMIT;'))
+
     def test_billing_migration_bound_to_reviewed_candidate(self):
         target = {**self.before, **upgrade.BILLING_SQL}
         files = upgrade.validate(upgrade.BILLING_RELEASE, self.before, target, self.sql)

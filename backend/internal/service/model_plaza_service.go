@@ -341,7 +341,7 @@ func plazaIntervalsFromTiers(tiers []ContextPricingTier) []PricingInterval {
 //
 // 返回克隆，不修改入参（渠道定价指针指向缓存共享数据）。
 func plazaImageDisplayPricing(p *ChannelModelPricing, g *Group) *ChannelModelPricing {
-	if p == nil || g == nil || p.BillingMode != BillingModePerRequest {
+	if p == nil || g == nil || (p.BillingMode != BillingModePerRequest && p.BillingMode != BillingModeImage) {
 		return p
 	}
 	if g.ImagePrice1K == nil && g.ImagePrice2K == nil && g.ImagePrice4K == nil && g.ImagePrice8K == nil {
