@@ -112,7 +112,7 @@ func (e *Engine) configuration(ctx context.Context, groupID int64) ([]Capability
 				break
 			}
 		}
-		return caps, cards, err
+		return filterTestCaps(ctx, caps), cards, err
 	}
 	caps, cards, err := e.Store.Published(ctx)
 	if err == nil {
@@ -120,7 +120,7 @@ func (e *Engine) configuration(ctx context.Context, groupID int64) ([]Capability
 		caps, issues, err = e.Store.ResolveTemplatesIsolated(ctx, caps)
 		logTemplateResolutionIssues(ctx, issues)
 	}
-	return caps, cards, err
+	return filterTestCaps(ctx, caps), cards, err
 }
 
 func logTemplateResolutionIssues(ctx context.Context, issues []TemplateResolutionIssue) {
@@ -175,6 +175,9 @@ func (e *Engine) SelectCapability(ctx context.Context, model, operation string, 
 			continue
 		}
 		return &cap, nil
+	}
+	if validation == nil && testScope(ctx) != (adminTestScope{}) {
+		return nil, fail(422, "test_binding_unavailable", "所选账号或协议模板不可用，请核对分组、启停状态、模型与操作绑定")
 	}
 	if validation == nil && p["public_profile_id"] != nil {
 		validation = fail(400, "invalid_public_profile", "Selected capability is unavailable")
@@ -383,6 +386,10 @@ func (e *Engine) Create(ctx context.Context, cap Capability, operation string, p
 	if err != nil {
 		return StoredTask{}, err
 	}
+	if scope := testScope(ctx); scope != (adminTestScope{}) {
+		extra, _ := json.Marshal(scope)
+		canonical = append(canonical, extra...)
+	}
 	sum := sha256.Sum256(canonical)
 	hash := hex.EncodeToString(sum[:])
 	previous, err := e.Store.Existing(ctx, identity.KeyID, operation, idem, hash)
@@ -424,6 +431,7 @@ func (e *Engine) persistTask(ctx context.Context, id, blob string, snapshot Snap
 	if err != nil {
 		return StoredTask{}, err
 	}
+	snapshot.PinnedAccount = testScope(ctx).Account
 	snapshot.RequestBytes, err = requestBytes(path)
 	if err != nil {
 		return StoredTask{}, err
@@ -492,6 +500,9 @@ func (e *Engine) Process(ctx context.Context, t StoredTask) error {
 		return err
 	}
 	// Bound tasks retain their account even after it is paused for new requests.
+	if t.SubmissionClaim && t.Snapshot.PinnedAccount > 0 && (!account.Allowed || account.ID != t.Snapshot.PinnedAccount || account.Key == "") {
+		return e.completeProcessing(ctx, t, account, UpstreamResult{Status: "failed", Rejected: true, Diagnostic: "指定测试账号不可用，未提交上游"}, nil, nil)
+	}
 	if account.Key == "" {
 		return e.deferTask(ctx, t, "Bound account credentials unavailable")
 	}
@@ -506,6 +517,17 @@ func (e *Engine) Process(ctx context.Context, t StoredTask) error {
 	}
 	var result UpstreamResult
 	var previous map[string]any
+	if t.State == "completed" && t.ResultPath != "" {
+		size, statErr := requestBytes(t.ResultPath)
+		if statErr != nil {
+			return e.deferTask(ctx, t, "Stored result unavailable")
+		}
+		free, reserveErr := workSlots("response").reserve(ctx, t.ID, size)
+		if reserveErr != nil {
+			return reserveErr
+		}
+		defer free(size)
+	}
 	if t.State != "submitting" && t.ResultPath != "" {
 		var object map[string]any
 		if e.Blobs.ReadJSON(t.ResultPath, &object) == nil {
@@ -563,7 +585,7 @@ func (e *Engine) completeProcessing(ctx context.Context, t StoredTask, account A
 		return e.deferTask(ctx, t, "Temporary upstream query failure")
 	}
 	path := t.ResultPath
-	if len(result.Response) > 0 {
+	if len(result.Response) > 0 && !(t.State == "completed" && t.ResultPath != "" && previous != nil) {
 		var object map[string]any
 		unchanged := previous != nil && result.Status == "in_progress" && json.Unmarshal(result.Response, &object) == nil && equivalentPoll(t, result, previous, object)
 		if !unchanged && json.Valid(result.Response) {
@@ -608,6 +630,9 @@ func (e *Engine) completeProcessing(ctx context.Context, t StoredTask, account A
 		}
 	}
 	if result.Status == "completed" {
+		if work(ctx).lane == "small" && path != "" && t.SubmissionClaim {
+			return requireOne(e.Store.DB.ExecContext(ctx, `UPDATE media_tasks SET lease_until=NULL,lease_epoch=lease_epoch+1,next_poll_at=now() WHERE id=$1 AND lease_epoch=$2 AND state='completed' AND settlement_state='pending_usage'`, t.ID, t.Epoch))
+		}
 		if err = e.collectArtifacts(ctx, current, result.Artifacts, account); err != nil {
 			return e.deferTask(ctx, current, "Completed task awaiting valid artifact delivery")
 		}
@@ -643,6 +668,13 @@ func (e *Engine) settleTask(ctx context.Context, t StoredTask, event string) err
 		}
 	}
 	stage(ctx, "settling")
+	started := time.Now()
+	defer func() {
+		rt := work(ctx).runtime
+		rt.mu.Lock()
+		defer rt.mu.Unlock()
+		rt.sampleLocked("settling", time.Since(started))
+	}()
 	calc, err := Calculate(t.Snapshot.SaleRule, t.Quantities, t.Identity.Multiplier, t.Identity.TimeMultiplier, event, &t.Snapshot.Maximum)
 	if err != nil {
 		return err

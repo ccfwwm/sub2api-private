@@ -185,6 +185,7 @@ type Upload struct {
 	Data  []byte `json:"data"`
 }
 type Snapshot struct {
+	PinnedAccount  int64               `json:"pinned_account,omitempty"`
 	QueryOnly      bool                `json:"query_only,omitempty"`
 	RequestBytes   int64               `json:"request_bytes,omitempty"`
 	Routing        *SubmissionRoutes   `json:"submission_routes,omitempty"`

@@ -339,6 +339,9 @@ func (s *adminServiceImpl) DuplicateAccount(ctx context.Context, id int64, actor
 	if err != nil {
 		return nil, err
 	}
+	if err = s.checkMediaBindings(ctx, nil, duplicate.Extra); err != nil {
+		return nil, err
+	}
 	// A copied credential must be reviewed before it can share live traffic with its source.
 	duplicate.Schedulable = false
 	// B2-③ 保存期无价门禁：复制是创建路径的变体，产物与手工创建同样必须过门禁
@@ -646,6 +649,9 @@ func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccou
 	if err != nil {
 		return nil, err
 	}
+	if err = s.checkMediaBindings(ctx, nil, account.Extra); err != nil {
+		return nil, err
+	}
 	// B2-③ 保存期无价门禁：ollama_cloud 账号的可出站模型名必须全部可定价。
 	if err := validateOllamaCloudAccountModelPricingGate(s.billingService, account); err != nil {
 		return nil, err
@@ -740,6 +746,9 @@ func (s *adminServiceImpl) UpdateAccount(ctx context.Context, id int64, input *U
 				return nil, err
 			}
 		}
+	}
+	if err := s.checkMediaBindings(ctx, account.Extra, input.Extra); err != nil {
+		return nil, err
 	}
 	if err := validateMediaAccountUpdate(account.Platform, kind, account.Extra, input.Extra); err != nil {
 		return nil, err
@@ -1421,6 +1430,9 @@ func (s *adminServiceImpl) BulkUpdateAccounts(ctx context.Context, input *BulkUp
 		for _, id := range input.AccountIDs {
 			account, err := s.accountRepo.GetByID(ctx, id)
 			if err != nil {
+				return nil, err
+			}
+			if err = s.checkMediaBindings(ctx, account.Extra, input.Extra); err != nil {
 				return nil, err
 			}
 			if err = ValidateMediaAccount(account.Platform, account.Type, input.Extra); err != nil {

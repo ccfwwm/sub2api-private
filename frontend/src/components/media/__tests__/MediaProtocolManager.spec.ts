@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import MediaProtocolManager from '../MediaProtocolManager.vue'
 
-const api = vi.hoisted(() => ({ list: vi.fn(), history: vi.fn(), save: vi.fn(), updateTemplate: vi.fn(), archive: vi.fn(), preview: vi.fn(), test: vi.fn(), detail: vi.fn(), artifactAccess: vi.fn(), mediaPreviewTimeoutMs: vi.fn() }))
+const api = vi.hoisted(() => ({ list: vi.fn(), import: vi.fn(), history: vi.fn(), save: vi.fn(), updateTemplate: vi.fn(), archive: vi.fn(), preview: vi.fn(), test: vi.fn(), detail: vi.fn(), artifactAccess: vi.fn(), mediaPreviewTimeoutMs: vi.fn() }))
 const route = vi.hoisted(() => ({ query: {} as Record<string, string> }))
 vi.mock('@/api/media-protocols', () => ({ mediaProtocolsAPI: api, mediaPreviewTimeoutMs: api.mediaPreviewTimeoutMs }))
 vi.mock('@/api/media', () => ({ mediaAPI: { detail: api.detail, artifactAccess: api.artifactAccess }, MediaTask: {} }))
@@ -20,6 +20,20 @@ beforeEach(() => {
   api.updateTemplate.mockImplementation(async body => ({ id: body.id, version: 1, published_version: 1, status: 'enabled', config: body.config }))
 })
 describe('simple protocol template management', () => {
+  it('copies a row into an unpublished draft without changing the source', async () => {
+    const source = row()
+    api.list.mockImplementation(async kind => kind === 'templates' ? [source] : [])
+    const wrapper = mount(MediaProtocolManager,options)
+    await flushPromises()
+    await click(wrapper,'复制')
+    await wrapper.get('[aria-label="新模板名称"]').setValue('新副本')
+    await click(wrapper,'创建草稿')
+    expect(api.import).toHaveBeenCalledWith('templates',expect.objectContaining({expected_version:0,publish:false,config:expect.objectContaining({name:'新副本',mode:'async'})}))
+    expect(api.import.mock.calls[0][1].id).not.toBe(source.id)
+    expect(api.import.mock.calls[0][1].config.version).toBeUndefined()
+    expect(api.updateTemplate).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
   it('creates and edits title and introduction through the form, then saves directly', async () => {
     const wrapper = mount(MediaProtocolManager, options); await flushPromises(); await click(wrapper, '新建')
     const title = wrapper.get('[aria-label="模板名称"]'), titleInput = title.element as HTMLInputElement
@@ -96,9 +110,10 @@ describe('simple protocol template management', () => {
     await wrapper.get('input[placeholder="输入中转 API Key"]').setValue('sk-local-test')
     const submit=wrapper.findAll('button').find(item=>item.text()==='提交真实生成请求')!
     expect((submit.element as HTMLButtonElement).disabled).toBe(true)
+    await wrapper.get('[aria-label="付费测试账号"]').setValue('37')
     await wrapper.get('[aria-label="确认本次生成可能收费"]').setValue(true)
     await submit.trigger('click');await flushPromises()
-    expect(api.test).toHaveBeenCalledWith(expect.objectContaining({api_key:'sk-local-test',confirm_paid_submission:true}),expect.any(String))
+    expect(api.test).toHaveBeenCalledWith(expect.objectContaining({api_key:'sk-local-test',account_id:37,template_id:'video-template',confirm_paid_submission:true}),expect.any(String))
     expect(api.detail).toHaveBeenCalledWith('task-91')
     expect(wrapper.text()).toContain('生成已完成')
     expect(wrapper.text()).toContain('任务 ID：task-91')
@@ -119,6 +134,7 @@ describe('simple protocol template management', () => {
     const wrapper=mount(MediaProtocolManager,options);await flushPromises();await wrapper.get('aside button').trigger('click');await flushPromises()
     await wrapper.findAll('details summary').find(item=>item.text().includes('免费预览、模型发现与付费测试'))!.trigger('click')
     await wrapper.get('input[placeholder="输入中转 API Key"]').setValue('sk-local-test')
+    await wrapper.get('[aria-label="付费测试账号"]').setValue('37')
     await wrapper.get('[aria-label="确认本次生成可能收费"]').setValue(true)
     await click(wrapper,'提交真实生成请求')
     expect(wrapper.text()).toContain('本站受理结果不明确')
@@ -140,6 +156,7 @@ describe('simple protocol template management', () => {
     const wrapper=mount(MediaProtocolManager,options);await flushPromises();await wrapper.get('aside button').trigger('click');await flushPromises()
     await wrapper.findAll('details summary').find(item=>item.text().includes('免费预览、模型发现与付费测试'))!.trigger('click')
     await wrapper.get('input[placeholder="输入中转 API Key"]').setValue('sk-local-test')
+    await wrapper.get('[aria-label="付费测试账号"]').setValue('37')
     await wrapper.get('[aria-label="确认本次生成可能收费"]').setValue(true)
     await click(wrapper,'提交真实生成请求')
     expect(wrapper.text()).toContain('上游受理结果待核对')

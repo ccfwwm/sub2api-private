@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, onUnmounted, watch, nextTick } from 'vue'
+import { protocolModes, protocolName, incompatibility } from '@/components/media/protocolDisplay'
 import { mediaProtocolsAPI } from '@/api/media-protocols'
 import type { MediaConfigRecord } from '@/api/media'
 import { useI18n } from 'vue-i18n'
@@ -68,7 +69,30 @@ const selectedVisibleModels = computed(() => filteredModels.value.filter(c => se
 const allVisibleSelected = computed(() => filteredModels.value.length > 0 && selectedVisibleModels.value === filteredModels.value.length)
 const someVisibleSelected = computed(() => selectedVisibleModels.value > 0 && !allVisibleSelected.value)
 const selectedCount = computed(() => selectedModels.value.filter(model => props.modelValue.some(cap => cap.model === model)).length)
-const bulkTemplateName = (row: MediaConfigRecord) => String((row.published_config?.name || row.config?.name || row.id) as string)
+const templateSearch = ref('')
+const picker = ref<string | null>(null)
+const pickerRows = computed(() => templates.value.filter(row => [row.id, protocolName(row,true), modeLabel(row), row.config.description].join(' ').toLowerCase().includes(templateSearch.value.toLowerCase().trim())))
+const targets = computed(() => props.modelValue.filter(model => picker.value ? model.model === picker.value : selectedModels.value.includes(model.model)))
+const modeLabel = (row: MediaConfigRecord) => protocolModes[String((row.published_config ?? row.config).mode)] || '—'
+const bulkTemplateName = (row: MediaConfigRecord) => protocolName(row,true) + ' · ' + modeLabel(row) + ' · v' + (row.published_version ?? '—')
+function previewBinding(row: MediaConfigRecord) {
+  const skipped = targets.value.map(model => incompatibility(row,model)).filter(Boolean)
+  const same = skipped.filter(why => why === '已绑定同版本').length
+  return { count: targets.value.length - skipped.length, same, incompatible: skipped.length - same, reasons: [...new Set(skipped)].join('、') }
+}
+const bulkPreview = computed(() => {
+  const row = templates.value.find(item => item.id === bulkTemplate.value)
+  return row && previewBinding(row)
+})
+function openPicker(name = '') {
+  templateSearch.value = ''
+  picker.value = name
+}
+function pickTemplate(row: MediaConfigRecord) {
+  if (picker.value) edit(picker.value, model => chooseTemplate(model,row.id))
+  else bulkTemplate.value = row.id
+  picker.value = null
+}
 function edit(modelName: string, fn: (c: MediaCapability) => void) {
   const actual = props.modelValue.findIndex(item => item.model === modelName)
   const all: MediaCapability[] = JSON.parse(JSON.stringify(props.modelValue))
@@ -168,7 +192,8 @@ async function sync() {
 }
 function chooseTemplate(c: MediaCapability, id: string) {
   const row=templates.value.find(item=>item.id===id)
-  if (!row?.published_version) return
+  if (!row?.published_version || incompatibility(row,c)) return
+  c.enabled = false
   c.template_ref={id,version:row.published_version};c.adapter='template';c.request_format='unified'
   const published=row.published_config ?? row.config
   const mediaTypes = published.media_types as string[], operations = published.operations as string[]
@@ -179,14 +204,18 @@ function chooseTemplate(c: MediaCapability, id: string) {
 }
 function bindSelected() {
   const all: MediaCapability[] = JSON.parse(JSON.stringify(props.modelValue))
-  for (const cap of all) if (selectedModels.value.includes(cap.model)) { chooseTemplate(cap, bulkTemplate.value); cap.enabled = false }
+  const row = templates.value.find(item => item.id === bulkTemplate.value)
+  if (!row || !bulkPreview.value?.count) return
+  for (const cap of all) if (selectedModels.value.includes(cap.model) && !incompatibility(row,cap)) chooseTemplate(cap, bulkTemplate.value)
+  importNotice.value = '已绑定 ' + bulkPreview.value.count + ' 个模型，跳过 ' + (bulkPreview.value.same + bulkPreview.value.incompatible) + ' 个。保存账号后生效。'
   selectedModels.value = []
   bulkTemplate.value = ''
   emit('update:modelValue', all)
 }
 function selectedTemplate(c: MediaCapability): Record<string, unknown> | undefined {
   const row = templates.value.find(item => item.id === c.template_ref?.id)
-  return row?.published_config ?? row?.config
+  if (!row?.published_version || row.status === 'disabled' || row.status === 'archived') return undefined
+  return row.published_config ?? row.config
 }
 function templateOptions(c: MediaCapability, field: 'media_types' | 'operations'): string[] {
   return (selectedTemplate(c)?.[field] as string[] | undefined) ?? []
@@ -338,7 +367,7 @@ function testStatus(c: MediaCapability) {
     <p v-if="!canTest" class="text-xs text-gray-500">{{ tr('测试使用已保存的账号配置，请先保存新账号或配置修改。','Tests use saved settings. Save new accounts or changes first.') }}</p>
     <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
     <p v-if="importNotice" role="status" class="text-sm text-green-700">{{ importNotice }}</p>
-    <div v-if="modelValue.length" class="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-3 dark:bg-dark-800"><label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" :checked="allVisibleSelected" :indeterminate="someVisibleSelected" @change="toggleVisibleSelection" />{{ filteredModels.length === modelValue.length ? '全选模型' : '全选当前筛选' }}</label><span class="text-xs text-gray-500">已选 {{ selectedCount }} 个（跨页）</span><select v-model="bulkTemplate" class="input min-w-0 sm:max-w-sm" aria-label="批量协议模板"><option value="">选择批量绑定模板</option><option v-for="row in templates.filter(row=>row.published_version)" :key="row.id" :value="row.id">{{ bulkTemplateName(row) }}</option></select><button type="button" class="btn btn-secondary" :disabled="selectedCount === 0 || !bulkTemplate" @click="bindSelected">绑定所选（{{ selectedCount }}）</button><span class="text-xs text-gray-500">批量绑定只作用于当前勾选模型；不兼容的媒体类型或操作会清空对应选择，模型保持停用。</span></div>
+    <div v-if="modelValue.length" class="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-3 dark:bg-dark-800"><label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" :checked="allVisibleSelected" :indeterminate="someVisibleSelected" @change="toggleVisibleSelection" />{{ filteredModels.length === modelValue.length ? '全选模型' : '全选当前筛选' }}</label><span class="text-xs text-gray-500">已选 {{ selectedCount }} 个（跨页）</span><button type="button" class="btn btn-secondary" :disabled="!selectedCount" @click="openPicker()">搜索模板</button><select v-model="bulkTemplate" class="input min-w-0 sm:max-w-sm" aria-label="批量协议模板"><option value="">选择批量绑定模板</option><option v-for="row in templates" :disabled="!previewBinding(row).count" :key="row.id" :value="row.id">{{ bulkTemplateName(row) }}</option></select><button type="button" class="btn btn-secondary" :disabled="selectedCount === 0 || !bulkPreview?.count" @click="bindSelected">绑定所选（{{ selectedCount }}）</button><span class="text-xs text-gray-500"><span v-if="bulkPreview">可绑定 {{ bulkPreview.count }} · 不兼容 {{ bulkPreview.incompatible }} · 已绑定 {{ bulkPreview.same }}。{{ bulkPreview.reasons }}</span> 仅变更兼容模型并保持停用，其他模型不变。</span></div>
     <div v-if="groupIDs.length" class="rounded-lg border border-dashed p-3 dark:border-dark-600"><div class="flex flex-wrap items-center justify-between gap-3"><label class="text-sm">{{ tr('模型分组','Model group') }}<select v-model.number="selectedGroup" class="input mt-1 sm:min-w-56" aria-label="选择模型分组"><option v-for="group in availableGroups" :key="group.id" :value="group.id">{{ group.name }}{{ group.name === `#${group.id}` ? '' : ` (#${group.id})` }}{{ group.status === 'inactive' ? '（已停用）' : '' }}</option></select></label><div class="flex items-center gap-2 text-xs text-gray-500"><span>{{ modelDirectory.filter(item=>item.enabled).length }} 个可添加</span><button type="button" class="btn btn-secondary btn-sm" :disabled="!modelDirectory.some(item=>item.enabled)" @click="toggleDirectorySelection">{{ directorySelection.length && directorySelection.length === modelDirectory.filter(item=>item.enabled).length ? '取消全选' : '全选可添加' }}</button><button type="button" class="btn btn-primary btn-sm" :disabled="!directorySelection.length" @click="addDirectorySelection">添加选中（{{ directorySelection.length }}）</button></div></div><div v-if="modelDirectory.length" class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3"><label v-for="item in modelDirectory" :key="item.model" class="flex min-w-0 items-start gap-2 rounded-lg border p-2 text-sm dark:border-dark-600" :class="item.enabled ? 'cursor-pointer' : 'opacity-60'"><input v-model="directorySelection" type="checkbox" :value="item.model" :disabled="!item.enabled" :aria-label="'按分组选择模型 ' + item.model" /><span class="min-w-0"><span class="block break-all font-medium">{{ item.model }}</span><span class="block text-xs text-gray-500">{{ item.mediaType || '未分类' }} · {{ item.operations.join('/') || item.reason }}</span></span></label></div><p v-else class="mt-3 text-sm text-gray-500">当前分组没有可添加的模型。</p><p class="mt-2 text-xs text-gray-500">候选目录来自分组有效配置，已绑定模型会被隐藏。模板、操作或价格不完整的模型会保留原因并禁止添加。</p></div>
     <div class="grid gap-2 rounded-lg border p-3 dark:border-dark-600 sm:grid-cols-[minmax(0,1fr)_auto]" aria-label="手动添加模型"><div class="flex min-w-0 flex-wrap gap-2"><select v-model="selected" class="input min-w-56 flex-1" aria-label="模型候选"><option value="">{{ tr('选择同步候选模型','Select imported model') }}</option><option v-for="m in candidates" :key="m">{{ m }}</option></select><button type="button" class="btn btn-secondary" :disabled="!selected || modelValue.some(c => c.model === selected)" @click="add(selected)">{{ tr('添加到账号','Add to account') }}</button></div><div class="flex min-w-0 flex-wrap gap-2"><input v-model="manualModel" class="input min-w-48 flex-1" :placeholder="tr('手动输入公开模型 ID','Public model ID')" @keyup.enter="addManual" /><input v-model="manualUpstreamModel" class="input min-w-48 flex-1" :placeholder="tr('上游模型 ID（可选）','Upstream model ID (optional)')" @keyup.enter="addManual" /><button type="button" class="btn btn-secondary" :disabled="!manualModel.trim()" @click="addManual">{{ tr('手动添加','Add manually') }}</button></div></div>
     <p v-if="!modelValue.length" class="text-sm text-gray-500">{{ tr('先同步候选模型或手动添加。','Discover models or add one manually.') }}</p>
@@ -366,7 +395,7 @@ function testStatus(c: MediaCapability) {
         <div class="min-w-0 rounded-lg bg-gray-50 p-4 dark:bg-dark-800"><div class="grid min-w-0 gap-4 sm:grid-cols-2 [&>label]:min-w-0 [&_input]:w-full [&_select]:w-full">
         <label class="text-xs">{{ tr('公开模型名称','Public model') }}<input class="input mt-1" :value="c.model" :aria-label="tr('模型名称','Model')" @change="renameModel(c.model,val($event))" /></label>
         <label class="text-xs">{{ tr('上游映射（实际发送）','Upstream model (sent to provider)') }}<input class="input mt-1" :value="c.upstream_model" :aria-label="tr('上游映射','Upstream mapping')" @change="edit(c.model,c => setUpstreamModel(c,val($event)))" /></label>
-        <label class="text-xs">协议模板<select class="input mt-1" aria-label="协议模板" :value="c.template_ref?.id || ''" @change="edit(c.model,c => chooseTemplate(c,val($event))); advancedModel = c.model"><option value="">请选择模板</option><option v-for="row in templates.filter(row => row.published_version)" :key="row.id" :value="row.id">{{ bulkTemplateName(row) }}</option></select><a class="block text-primary-600" :href="'/admin/media?tab=templates&account_id=' + (accountId || '')">管理协议模板</a></label>
+        <label class="text-xs">协议模板<select class="input mt-1" aria-label="协议模板" :value="c.template_ref?.id || ''" @change="edit(c.model,c => chooseTemplate(c,val($event))); advancedModel = c.model"><option value="">请选择模板</option><option v-for="row in templates" :disabled="!!incompatibility(row,c)" :key="row.id" :value="row.id">{{ bulkTemplateName(row) }}</option></select><button class="mr-3 mt-2 text-primary-600" type="button" @click.prevent="openPicker(c.model)">搜索并选择模板</button><a class="text-primary-600" :href="'/admin/media?tab=templates&account_id=' + (accountId || '')">管理协议模板</a></label>
         <p v-if="selectedTemplate(c)?.description" class="text-xs text-gray-500">{{ selectedTemplate(c)?.description }}</p>
          <label v-if="c.template_ref" class="text-xs">{{ tr('输出媒体类型','Output media type') }}<select class="input mt-1" :aria-label="tr('输出媒体类型','Output media type')" :value="c.media_type" @change="edit(c.model,c => selectMediaType(c,val($event)))"><option value="">{{ tr('请选择输出媒体类型','Choose output media type') }}</option><option v-if="c.media_type && !templateOptions(c,'media_types').includes(c.media_type)" :value="c.media_type">{{ c.media_type }} · {{ tr('当前配置','Current configuration') }}</option><option v-for="mediaType in templateOptions(c,'media_types')" :key="mediaType" :value="mediaType">{{ mediaType }}</option></select></label>
          <fieldset v-if="c.template_ref" class="text-xs"><legend>{{ tr('启用操作','Enabled operations') }}</legend><label v-for="operation in templateOptions(c,'operations')" :key="operation" class="mr-3 inline-flex items-center gap-1"><input type="checkbox" :aria-label="tr('启用操作 ','Enable operation ') + operation" :checked="c.operations.includes(operation)" @change="edit(c.model,c => selectOperation(c,operation,($event.target as HTMLInputElement).checked))" />{{ operation }}</label><p v-if="!c.media_type || !c.operations.length" class="mt-1 text-amber-600">{{ tr('请明确选择输出媒体类型及至少一项操作。','Choose an output media type and at least one operation.') }}</p></fieldset>
@@ -378,6 +407,18 @@ function testStatus(c: MediaCapability) {
       </div><details class="mt-3 text-xs"><summary class="cursor-pointer">{{ tr('协议与执行限制覆盖','Protocol and execution overrides') }}</summary><div class="mt-3 grid gap-3 sm:grid-cols-2"><label>{{ tr('请求格式','Request formats') }}<input class="input" :value="c.formats.join(', ')" @change="edit(c.model,c => c.formats = csv(val($event)))" /></label><label>{{ tr('接口用途','Operations') }}<input class="input" :value="c.operations.join(', ')" @change="edit(c.model,c => c.operations = csv(val($event)))" /></label><label>{{ tr('允许产物域名','Allowed artifact hosts') }}<input class="input" :value="c.artifact_hosts.join(', ')" @change="edit(c.model,c => c.artifact_hosts = csv(val($event)))" /></label><label v-for="field in ['max_request_bytes','max_concurrent_tasks','observation_seconds'] as const" :key="field">{{ ({max_request_bytes:tr('请求上限 bytes','Request limit bytes'),max_concurrent_tasks:tr('任务并发','Task concurrency'),observation_seconds:tr('观察期限秒','Observation seconds')})[field] }}<input class="input" type="number" min="1" :value="c.limits[field]" @change="edit(c.model,c => c.limits[field] = Number(val($event)))" /></label><label>{{ tr('查询间隔秒','Poll interval seconds') }}<input class="input" type="number" min="1" max="300" :value="c.delivery.poll_seconds" @change="edit(c.model,c => c.delivery.poll_seconds = Number(val($event)))" /></label><label v-for="(_,target) in c.usage_fields" :key="target">{{ target }}<input class="input" :value="c.usage_fields[target]" @change="edit(c.model,c => c.usage_fields[target] = val($event))" /></label><template v-for="(material,kind) in c.materials" :key="kind"><label>{{ kind }} · {{ tr('素材数量上限','Maximum reference count') }}<input class="input" type="number" min="0" :value="material.max_count" @change="edit(c.model,c => c.materials[kind].max_count = Number(val($event)))" /></label><label>{{ tr('素材文件上限 bytes','Reference file limit bytes') }}<input class="input" type="number" min="1" :value="material.max_file_bytes" @change="edit(c.model,c => c.materials[kind].max_file_bytes = Number(val($event)))" /></label></template></div></details></div>
       </BaseDialog>
     </article></template></div>
+    <BaseDialog :show="picker !== null" width="extra-wide" :title="tr('选择协议模板','Choose protocol') + ' · ' + (picker || selectedCount)" @close="picker=null">
+      <input v-model="templateSearch" type="search" class="input mb-3" placeholder="搜索名称、模式、ID 或说明" />
+      <div class="max-h-[60vh] space-y-2 overflow-y-auto">
+        <button v-for="row in pickerRows" :key="row.id" type="button" :disabled="!previewBinding(row).count" class="block w-full space-y-1 rounded-xl border p-3 text-left text-sm hover:border-primary-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 dark:border-dark-600 dark:disabled:bg-dark-800" @click="pickTemplate(row)">
+          <strong>{{ bulkTemplateName(row) }}</strong>
+          <span class="ml-2">{{ row.status }} · {{ ((row.published_config ?? row.config).media_types as string[] || []).join(' / ') }} · {{ ((row.published_config ?? row.config).operations as string[] || []).join(' / ') }}</span>
+          <span class="block text-xs text-gray-500">{{ row.config.description || row.id }}</span>
+          <span class="block text-xs">可绑定 {{ previewBinding(row).count }} · 已绑定 {{ previewBinding(row).same }} · 不兼容 {{ previewBinding(row).incompatible }} {{ previewBinding(row).reasons }}</span>
+        </button>
+        <p v-if="!pickerRows.length" class="p-6 text-center text-sm text-gray-500">没有匹配的模板</p>
+      </div>
+    </BaseDialog>
     <AccountTestModal v-if="account && testingModel !== null" :show="true" :account="account" :initial-model-id="testingModel" @close="testingModel = null" />
   </section>
 </template>

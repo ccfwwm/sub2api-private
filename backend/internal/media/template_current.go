@@ -129,3 +129,38 @@ func (s *Store) UpdateTemplate(ctx context.Context, id string, expected int64, p
 	}
 	return ConfigRecord{ID: id, Version: current, PublishedVersion: &current, Status: "enabled", Config: data}, nil
 }
+
+func (s *Store) SetTemplateEnabled(ctx context.Context, id string, version int64, previous json.RawMessage, enabled bool, actor int64) error {
+	if version <= 0 || len(previous) == 0 || actor <= 0 {
+		return fail(400, "invalid_template", "请先选择已发布的模板")
+	}
+	status, expected := "disabled", "enabled"
+	if enabled {
+		status, expected = "enabled", "disabled"
+		var template ProtocolTemplate
+		if json.Unmarshal(previous, &template) != nil || template.ID != id {
+			return fail(400, "invalid_template", "模板内容无效")
+		}
+		template.Status = "enabled"
+		if err := ValidateTemplate(template, true); err != nil {
+			return err
+		}
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, "media-config"); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE media_config_versions v SET status=$1,config=jsonb_set(v.config,'{status}',to_jsonb($1::text)),actor_id=$2
+ FROM media_config_heads h WHERE h.kind='template' AND v.kind=h.kind AND h.id=$3 AND v.id=h.id AND v.version=$4 AND h.version=v.version AND h.published_version=v.version AND v.status=$5 AND v.config=$6::jsonb`, status, actor, id, version, expected, []byte(previous))
+	if err != nil {
+		return err
+	}
+	if count, err := result.RowsAffected(); err != nil || count != 1 {
+		return fail(409, "template_conflict", "模板已变更或不在发布状态，请刷新")
+	}
+	return tx.Commit()
+}

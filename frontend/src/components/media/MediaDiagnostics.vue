@@ -15,6 +15,8 @@ type UploadedMaterial = { name: string; size: number; mime_type: string; b64_jso
 type PreviewLog = { time: string; stage: string; detail: string }
 
 const route = useRoute()
+const props = defineProps<{ templateId?: string }>()
+const pinned = ref(true)
 const stepUp = useStepUp()
 const showKey = ref(false)
 const group = ref(String(route.query.group_id || '')), key = ref(''), account = ref(String(route.query.account_id || ''))
@@ -27,7 +29,7 @@ const previewResult = ref<unknown>(), previewInput = ref<unknown>(), previewLogs
 const effectiveResult = ref<unknown>(), effectiveError = ref(''), submissionLogs = ref<PreviewLog[]>([])
 const previewRevision = ref(-1), inputRevision = ref(0)
 const paid = ref(false), testKey = ref(crypto.randomUUID()), submissionAttempted = ref(false), submissionInputChanged = ref(false)
-const submissionSnapshot = ref<{ api_key: string; operation: string; request: Record<string, unknown> } | null>(null)
+const submissionSnapshot = ref<{ api_key: string; account_id?: number; template_id?: string; operation: string; request: Record<string, unknown> } | null>(null)
 const submissionUncertain = ref(false)
 const task = ref<MediaTask | null>(null), taskReview = ref<MediaTaskReview | null>(null)
 const taskError = ref(''), taskLoading = ref(false), artifactBusy = ref(''), stepUpPending = ref(false)
@@ -42,7 +44,7 @@ const uploadsPending = ref(0)
 const previewStage = ref<'idle' | 'preparing' | 'sending' | 'ready' | 'failed' | 'stale'>('idle')
 const previewBytes = ref(0)
 const page = ref(1), total = ref(0)
-const models = computed(() => accountMediaCapabilities(detail.value?.extra, detail.value?.credentials))
+const models = computed(() => accountMediaCapabilities(detail.value?.extra, detail.value?.credentials).filter(item => !props.templateId || item.template_ref?.id === props.templateId))
 const selectedCapability = computed(() => models.value.find(item => item.model === model.value))
 const operations = computed(() => selectedCapability.value?.operations || [])
 const materialKinds: MaterialKind[] = ['image', 'video', 'audio']
@@ -80,7 +82,7 @@ const taskBillingSummary = computed(() => {
 })
 
 watch([
-  group, account, model, operation, prompt, request, key,
+  pinned, group, account, model, operation, prompt, request, key,
   () => materialText.value.image, () => materialText.value.video, () => materialText.value.audio,
   uploaded
 ], () => {
@@ -451,7 +453,7 @@ async function submitTest() {
   const revision = inputRevision.value
   if (!recovering) {
     const requestBody = buildPreviewRequest()
-    submissionSnapshot.value = { api_key: key.value.trim(), operation: operation.value, request: requestBody }
+    submissionSnapshot.value = { ...(pinned.value ? { account_id: Number(account.value) } : {}), ...(props.templateId ? { template_id: props.templateId } : {}), api_key: key.value.trim(), operation: operation.value, request: requestBody }
     submissionAttempted.value = true
     submissionInputChanged.value = false
   }
@@ -521,9 +523,15 @@ onMounted(async () => {
     <header><h2 class="text-lg font-semibold">联调检测</h2><p class="mt-1 text-sm text-gray-500">可独立运行免费预估或直接提交真实请求；预估不会创建任务或扣费。</p></header>
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="text-sm">分组<select v-model="group" class="input mt-1 block w-full" aria-label="联调分组" @change="changeGroup"><option value="">请选择分组</option><option v-for="item in groups" :key="item.id" :value="String(item.id)">{{ item.name }}</option></select></label>
-      <label class="text-sm">账号<select v-model="account" class="input mt-1 block w-full" aria-label="联调账号" :disabled="loading" @change="loadAccount"><option value="">{{ loading ? '正在加载…' : '请选择账号' }}</option><option v-if="detail && !accounts.some(item => item.id === detail?.id)" :value="String(detail.id)">{{ detail.name }} · #{{ detail.id }}</option><option v-for="item in accounts" :key="item.id" :value="String(item.id)">{{ item.name }} · #{{ item.id }}</option></select></label>
+      <label class="text-sm">账号<select v-model="account" class="input mt-1 block w-full" aria-label="联调账号" :disabled="loading" @change="loadAccount"><option value="">{{ loading ? '正在加载…' : '请选择账号' }}</option><option v-if="detail && !accounts.some(item => item.id === detail?.id)" :value="String(detail.id)">{{ detail.name }} · #{{ detail.id }}</option><option v-for="item in accounts" :key="item.id" :value="String(item.id)">{{ item.name }} · #{{ item.id }} · {{ item.status }} {{ item.schedulable === false ? '不可调度' : '' }} · 并发 {{ item.current_concurrency ?? '—' }}/{{ item.concurrency }}</option></select></label>
     </div>
     <div class="flex flex-wrap items-center gap-2 text-sm"><span>{{ total }} 个账号</span><button type="button" class="btn btn-secondary" :disabled="loading || page <= 1" @click="page--; loadAccounts()">上一页</button><button type="button" class="btn btn-secondary" :disabled="loading || page * 50 >= total" @click="page++; loadAccounts()">下一页</button><button type="button" class="btn btn-secondary" :disabled="effectiveBusy || !group" @click="checkBinding">{{ effectiveBusy ? '检查中…' : '检查实际绑定' }}</button></div>
+    <div class="flex flex-wrap items-center gap-3 rounded-lg bg-gray-50 p-3 text-sm dark:bg-dark-800">
+      <label>真实测试路由 <select v-model="pinned" class="input !w-auto" aria-label="真实测试路由" :disabled="submissionAttempted"><option :value="true">指定当前账号 · 禁止换号</option><option :value="false">正常路由 · 允许切换</option></select></label>
+      <span v-if="detail">{{ detail.name }} · #{{ detail.id }} · {{ detail.schedulable === false ? '不可调度' : detail.status }} · 并发 {{ detail.current_concurrency ?? '—' }}/{{ detail.concurrency }} · {{ models.length }} 个匹配模型</span>
+      <span v-if="selectedCapability">{{ selectedCapability.model }} → {{ selectedCapability.upstream_model }}</span>
+      <span v-if="!pinned" class="text-amber-600">预览基于当前候选账号，真实请求按正常路由选择。</span>
+    </div>
     <p v-if="scopeError" role="alert" class="text-red-600">{{ scopeError }} <button type="button" class="underline" @click="loadAccounts()">重试</button></p>
     <p v-else-if="!loading && !accounts.length && !detail" class="rounded border border-dashed p-4 text-sm text-gray-500">该分组没有媒体账号。</p>
     <div class="grid gap-4 sm:grid-cols-3">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { protocolModes as modeNames, protocolName } from './protocolDisplay'
 import { useRoute } from 'vue-router'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -65,7 +66,29 @@ const savedJSON = ref('')
 const editorOpen = ref(false)
 const dirty = computed(() => editorOpen.value && json.value !== savedJSON.value)
 const mediaNames: Record<string, string> = { image: '图片', video: '视频', audio: '音频' }
-const modeNames: Record<string, string> = { async: '异步轮询', sync_json: '同步 JSON', sync_binary: '同步媒体' }
+const Diagnostics = defineAsyncComponent(() => import('./MediaDiagnostics.vue'))
+const testRow = ref<MediaConfigRecord | null>(null)
+const duplicate = ref<MediaConfigRecord | null>(null)
+const duplicateName = ref('')
+const category = ref('regular')
+const pinned = ref(true)
+watch([pinned,previewAccountID], () => { paid.value = false })
+async function duplicateTemplate() {
+  if (!duplicate.value || !duplicateName.value.trim()) return
+  const id = 'custom-' + crypto.randomUUID()
+  const config: Record<string,unknown> = { ...duplicate.value.config, id, name: duplicateName.value.trim() }
+  for (const key of ['version','status','builtin_revision','account_id','group_id','api_key','credentials']) delete config[key]
+  await api.import('templates', { id, config, expected_version: 0, publish: false })
+  duplicate.value = null
+  notice.value = '已创建独立草稿，发布前不能用于新的模型绑定。'
+  await refresh()
+}
+async function toggleTemplate(row: MediaConfigRecord) {
+  const enabled = row.status === 'disabled'
+  if (!window.confirm((enabled ? '启用' : '停用') + '「' + protocolName(row) + '」？保留模型绑定和历史任务，仅影响新请求。')) return
+  await api.updateTemplate({ id: row.id, expected_version: row.version, expected_config: row.config, enabled })
+  await refresh()
+}
 function mediaLabel(row: MediaConfigRecord) {
   const types = row.config.media_types
   return Array.isArray(types) ? types.map(type => mediaNames[type] || type).join(' / ') : '—'
@@ -98,7 +121,7 @@ const visibleRows = computed(() => {
 const pagedRows = computed(() => serverPaging.value ? visibleRows.value : visibleRows.value.slice((listPage.value - 1) * listPageSize, listPage.value * listPageSize))
 watch(() => route.query.account_id, value => { accountFilter.value = String(value || '') })
 watch(() => route.query.group_id, value => { groupFilter.value = String(value || ''); effectiveGroup.value = String(value || '') })
-watch([kind, search, mediaFilter, statusFilter, operationFilter, modeFilter, accountFilter, groupFilter], () => {
+watch([kind, category, search, mediaFilter, statusFilter, operationFilter, modeFilter, accountFilter, groupFilter], () => {
   listPage.value = 1
   if (listLoaded.value) void refresh()
 })
@@ -172,7 +195,7 @@ async function refresh() {
     group_id: kind.value === 'bindings' ? groupFilter.value || undefined : undefined
   }
   const templateParams = kind.value === 'templates'
-    ? { ...common, page: listPage.value, page_size: listPageSize }
+    ? { ...common, category: category.value, page: listPage.value, page_size: listPageSize }
     : { page: 1, page_size: 100, status: 'enabled' }
   const bindingParams = kind.value === 'bindings'
     ? { ...common, page: listPage.value, page_size: listPageSize }
@@ -263,7 +286,9 @@ async function submitPaidTest() {
   if (!paid.value) throw new Error('请先确认本次真实生成可能收费。')
   if (!keyID.value.trim()) throw new Error('请输入中转 API Key。')
   if (paidTask.value) throw new Error('当前测试已经创建任务；请查询原任务或明确开始另一次测试。')
-  const body = { api_key: keyID.value.trim(), operation: operation.value, request: JSON.parse(previewInput.value), confirm_paid_submission: true }
+  if (pinned.value && !(Number(previewAccountID.value) > 0)) throw new Error('请输入指定账号 ID，或切换至正常路由。')
+  if (!selected.value?.published_version || selected.value.status !== 'enabled' || dirty.value) throw new Error('请先保存并发布模板，再使用已发布版本测试。')
+  const body = { ...(pinned.value ? { account_id: Number(previewAccountID.value) } : {}), template_id: selected.value.id, api_key: keyID.value.trim(), operation: operation.value, request: JSON.parse(previewInput.value), confirm_paid_submission: true }
   paidRequestBytes.value = new TextEncoder().encode(JSON.stringify(body)).byteLength
   paidRecoveryBody.value = body
   paidArtifactAccess.value = {}; paidArtifactErrors.value = {}
@@ -386,6 +411,10 @@ onMounted(() => action(refresh))
     <p v-if="!editorOpen && error" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950">{{ error }}</p><p v-if="!editorOpen && notice" role="status" class="rounded-lg bg-primary-50 p-3 text-sm text-primary-700 dark:bg-primary-950">{{ notice }}</p>
     <details v-if="kind === 'bindings'"><summary>查看分组实际继承配置</summary><input v-model="effectiveGroup" type="number" class="input" placeholder="分组 ID" /><button class="btn btn-secondary" @click="action(async()=>{effectiveResult=await api.effective(Number(effectiveGroup))})">解析当前绑定</button><pre class="max-h-96 overflow-auto text-xs">{{JSON.stringify(effectiveResult,null,2)}}</pre></details>
     <div class="min-w-0 space-y-4" data-testid="protocol-list">
+      <label v-if="kind === 'templates'" class="flex items-center gap-2 text-sm">模板分类
+        <select v-model="category" class="input !w-auto" aria-label="模板分类"><option value="regular">业务模板</option><option value="test">测试与验收</option><option value="">全部模板</option></select>
+        <span class="text-xs text-gray-500">同步：直接返回结果 · 异步：受理后轮询</span>
+      </label>
       <aside class="min-w-0 space-y-3">
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-[minmax(14rem,2fr)_repeat(4,minmax(0,1fr))]">
           <label class="col-span-full xl:col-span-1"><input v-model="search" type="search" class="input" aria-label="搜索模板" placeholder="搜索名称或 ID" /></label>
@@ -401,19 +430,27 @@ onMounted(() => action(refresh))
           <p v-if="!visibleRows.length" role="status" class="p-8 text-center text-sm text-gray-500">
             {{ !listLoaded ? '正在加载…' : search || mediaFilter || statusFilter || operationFilter || modeFilter ? '没有符合筛选的模板。' : '暂无协议模板，点击新建或导入。' }}
           </p>
-          <button v-for="row in pagedRows" :key="row.id" data-testid="protocol-row" aria-haspopup="dialog"
+          <div v-for="row in pagedRows" :key="row.id" data-testid="protocol-row"
+            :class="row.status==='disabled' ? 'bg-gray-100 text-gray-500 dark:bg-dark-800 dark:text-gray-400' : row.status==='draft' ? 'bg-amber-50 dark:bg-amber-950/25' : 'bg-white dark:bg-dark-900'"
             class="protocol-grid grid w-full items-center border-t border-gray-100 text-left text-sm transition-colors first-of-type:border-0 hover:bg-primary-50/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 dark:border-dark-700 dark:hover:bg-dark-700"
-            @click="action(() => selectRow(row))">
+            >
             <span class="col-span-2 min-w-0 lg:col-span-1">
-              <strong class="block break-words font-medium">{{ row.config.name || row.config.model || row.id }}</strong>
+              <button type="button" class="block break-words text-left font-medium hover:underline" aria-haspopup="dialog" @click="action(() => selectRow(row))">{{ protocolName(row) }}</button>
               <span class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400" :title="row.id">{{ row.id }}</span>
             </span>
             <span class="text-xs">{{ mediaLabel(row) }}</span>
-            <span class="text-xs">{{ modeNames[String(row.config.mode)] || row.config.mode || '—' }}</span>
+            <span class="w-fit rounded-md px-2 py-1 text-xs font-medium" :class="row.config.mode==='async' ? 'bg-violet-100 text-violet-800' : row.config.mode==='sync_binary' ? 'bg-cyan-100 text-cyan-800' : 'bg-blue-100 text-blue-800'">{{ modeNames[String(row.config.mode)] || row.config.mode || '—' }}</span>
             <span class="col-span-2 line-clamp-2 break-words text-xs leading-5 text-gray-500 dark:text-gray-400 lg:col-span-1" :title="String(row.config.description || '')">{{ row.config.description || '—' }}</span>
             <span class="w-fit rounded-md px-2 py-1 text-xs font-medium" :class="statusClasses(row.status)">{{ statusLabel(row.status) }}</span>
-            <span class="text-primary-700 dark:text-primary-300">编辑</span>
-          </button>
+            <div class="col-span-2 flex flex-wrap gap-3 text-xs font-medium text-primary-700 dark:text-primary-300 lg:col-span-1">
+              <button type="button" @click="action(() => selectRow(row))">编辑</button>
+              <template v-if="kind==='templates'">
+                <button type="button" :disabled="busy" @click="duplicate=row; duplicateName=protocolName(row)+' · 副本'">复制</button>
+                <button v-if="row.status==='enabled'" type="button" @click="testRow=row">测试</button>
+                <button v-if="row.published_version===row.version && ['enabled','disabled'].includes(row.status)" type="button" :disabled="busy" :class="row.status==='enabled' ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-600'" @click="action(()=>toggleTemplate(row),true)">{{ row.status==='enabled' ? '停用' : '启用' }}</button>
+              </template>
+            </div>
+          </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500">
           <span class="mr-auto">{{ serverPaging ? listTotal : visibleRows.length }} {{ kind === 'bindings' ? '个绑定' : '个模板' }}</span>
@@ -422,6 +459,18 @@ onMounted(() => action(refresh))
           <button class="btn btn-sm btn-secondary" :disabled="listPage >= listPages" @click="listPage++">下一页</button>
         </div>
       </aside>
+      <BaseDialog :show="!!duplicate" title="复制协议模板" @close="!busy && (duplicate=null)">
+        <div v-if="duplicate" class="space-y-4 text-sm">
+          <p>来源：{{ protocolName(duplicate) }} · v{{ duplicate.version }}</p>
+          <label class="block">新模板名称<input v-model.trim="duplicateName" aria-label="新模板名称" class="input mt-1" /></label>
+          <p>复制请求、字段映射、认证方式、查询与下载规则。不会复制账号凭据、版本历史或绑定。</p>
+          <p v-if="error" role="alert" class="text-red-600">{{ error }}</p>
+          <button class="btn btn-primary" :disabled="busy || !duplicateName" @click="action(duplicateTemplate,true)">创建草稿</button>
+        </div>
+      </BaseDialog>
+      <BaseDialog :show="!!testRow" width="extra-wide" :title="testRow ? '测试 · '+protocolName(testRow) : '测试与诊断'" @close="testRow=null">
+        <Diagnostics v-if="testRow" :template-id="testRow.id" />
+      </BaseDialog>
       <BaseDialog :show="editorOpen" width="full" :title="kind === 'bindings' ? '编辑模型绑定' : selected ? '编辑协议模板' : '新建协议模板'" close-on-click-outside @close="closeEditor">
       <div class="min-w-0 space-y-4 [&_label]:min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-semibold">{{ draft?.name || '新模板' }}</h3><p class="text-xs text-gray-500">{{ selected ? '编辑当前协议模板' : '新模板 · 尚未保存' }}<span v-if="dirty" class="ml-2 text-amber-600">· 有未保存修改</span></p></div><div class="flex flex-wrap gap-2"><div class="flex rounded-lg border p-1 dark:border-dark-600"><button class="rounded px-3 py-1 text-sm" :class="mode === 'form' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'form'">表单</button><button class="rounded px-3 py-1 text-sm" :class="mode === 'json' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'json'">JSON</button></div><button class="btn btn-secondary" @click="copy">复制模板</button><button v-if="selected" class="btn btn-secondary" @click="action(download)">导出模板</button></div></div>
@@ -481,7 +530,7 @@ onMounted(() => action(refresh))
           </div>
         </details>
         <p v-if="previewSummary" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite">{{ previewSummary }}</p>
-        <details v-if="kind === 'templates'"><summary>免费预览、模型发现与付费测试</summary><div class="space-y-3 py-3"><label class="block">操作<input v-model="operation" class="input" /></label><label class="block">上游模型<input v-model="upstreamModel" class="input" /></label><label class="block">统一输入<textarea v-model="previewInput" class="input min-h-28 w-full font-mono text-xs" /></label><label class="block">响应样例<textarea v-model="sample" class="input min-h-20 w-full font-mono text-xs" /></label><label class="block text-sm"><input v-model="online" type="checkbox" aria-label="允许素材 GET" /> 允许为编码转换执行素材 GET（不会调用生成接口）</label><button class="btn btn-secondary" :disabled="busy" @click="action(preview)">免费预览（不建任务、不扣费）</button><p v-if="previewStage !== 'idle'" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite"><strong>{{ ({ preparing: '正在准备免费预览', sending: '正在上传素材并进行免费预览', ready: '免费预览完成', failed: '免费预览未完成' } as Record<string, string>)[previewStage] }}</strong><br>请求约 {{ (previewBytes / 1048576).toFixed(2) }} MiB · 超时上限 {{ Math.round(previewTimeoutMs / 1000) }} 秒。预览只做参数/映射/估价检查，不创建任务、不扣费；超时后可以安全重试。</p><div class="flex flex-wrap gap-2"><input v-model="discoveryAccount" class="input" placeholder="账号 ID" /><input v-model="discoveryGroup" class="input" placeholder="分组 ID" /><button class="btn btn-secondary" :disabled="busy" @click="action(async () => { result = await api.discover({ template: draft, account_id: Number(discoveryAccount), group_id: Number(discoveryGroup) }) })">发现候选模型（不启用）</button></div><p class="text-sm">真实测试使用 API Key 对应的已发布绑定及价格，通过标准媒体提交端点和任务查询链路。草稿不会直接发送；HTTP 202 只表示本站已持久化受理。</p><input v-model="keyID" class="input" type="password" autocomplete="off" placeholder="输入中转 API Key" /><label class="block text-sm"><input v-model="paid" type="checkbox" aria-label="确认本次生成可能收费" /> 确认本次生成可能收费</label><p class="break-all text-xs">请求约 {{ (paidRequestBytes / 1048576).toFixed(2) }} MiB · 幂等 ID：{{ testKey }} · 恢复时重用当前请求和此 ID</p><div class="flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="busy || !paid || !keyID || !!paidTask || paidSubmitState === 'uncertain' || paidSubmitState === 'sending'" @click="action(submitPaidTest, true)">提交真实生成请求</button><button v-if="paidSubmitState === 'uncertain'" class="btn btn-secondary" :disabled="busy" @click="action(recoverPaidTest, true)">恢复 / 查询原任务</button><button v-if="paidTask" class="btn btn-secondary" :disabled="paidTaskLoading" @click="action(() => refreshPaidTask())">{{ paidTaskLoading ? '正在查询…' : '查询原任务' }}</button><button class="btn btn-secondary" :disabled="paidTaskPending || paidSubmitState === 'sending' || paidSubmitState === 'uncertain'" @click="newTest">明确开始另一次测试</button></div><p v-if="paidSubmitState === 'sending'" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite">正在向本站标准媒体接口提交。素材较大时会按请求体大小延长传输超时；任务 ID 返回后再由后台提交上游。</p><p v-if="paidSubmitState === 'uncertain'" class="rounded border p-3 text-sm text-amber-700 dark:border-dark-600" role="status" aria-live="polite">本站受理结果不明确。不要新建请求；恢复操作会重用相同请求体和幂等 ID。</p><p v-if="paidSubmitState === 'rejected'" class="rounded border p-3 text-sm text-red-700 dark:border-dark-600" role="status" aria-live="polite">本站明确拒绝了请求；此状态没有任务 ID。修正输入或绑定后可明确开始新测试。</p><p v-if="paidTask" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite"><strong>{{ paidTaskStage }}</strong><br>任务 ID：{{ paidTask.id }} · 状态：{{ paidTask.status }} · 阶段：{{ paidTask.submission_phase || '历史任务' }}<br>{{ paidTaskBilling }}<br>{{ paidTask.status === 'failed' ? paidTask.diagnostic || '查看失败原因与账单。' : paidTask.status === 'completed' ? '成品已就绪，请查看下方文件并核对账单。' : '本站后台会继续处理；刷新只查询原任务，不会重复提交。' }}</p><div v-if="paidTask?.data?.length" class="space-y-2 rounded border p-3 dark:border-dark-600"><h4 class="font-medium">成品与下载</h4><div v-for="artifact in paidTask.data" :key="artifact.key" class="flex flex-wrap items-center gap-2 text-sm"><span>{{ artifact.key }} · {{ artifact.mime_type }} · {{ artifact.size_bytes ?? '未知' }} B · {{ artifact.available ? '可用' : '处理中或不可用' }}</span><button v-if="artifact.available" class="btn btn-secondary" :disabled="paidArtifactLoading === artifact.key" @click="loadPaidArtifact(artifact)">{{ paidArtifactLoading === artifact.key ? '正在准备…' : paidArtifactAccess[artifact.key] ? '刷新下载链接' : '获取成品链接' }}</button><a v-if="paidArtifactAccess[artifact.key]?.url" class="btn btn-primary" :href="paidArtifactAccess[artifact.key].url" target="_blank" rel="noopener">打开 / 下载成品</a><span v-if="paidArtifactErrors[artifact.key]" class="text-red-600">{{ paidArtifactErrors[artifact.key] }}</span></div></div><p v-if="paidTaskError" role="alert" class="text-sm text-red-600">{{ paidTaskError }}</p><p v-if="paidTask?.diagnostic" class="text-sm text-amber-700">失败诊断：{{ paidTask.diagnostic }}</p></div></details>
+        <details v-if="kind === 'templates'"><summary>免费预览、模型发现与付费测试</summary><div class="space-y-3 py-3"><label class="block">操作<input v-model="operation" class="input" /></label><label class="block">上游模型<input v-model="upstreamModel" class="input" /></label><label class="block">统一输入<textarea v-model="previewInput" class="input min-h-28 w-full font-mono text-xs" /></label><label class="block">响应样例<textarea v-model="sample" class="input min-h-20 w-full font-mono text-xs" /></label><label class="block text-sm"><input v-model="online" type="checkbox" aria-label="允许素材 GET" /> 允许为编码转换执行素材 GET（不会调用生成接口）</label><button class="btn btn-secondary" :disabled="busy" @click="action(preview)">免费预览（不建任务、不扣费）</button><p v-if="previewStage !== 'idle'" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite"><strong>{{ ({ preparing: '正在准备免费预览', sending: '正在上传素材并进行免费预览', ready: '免费预览完成', failed: '免费预览未完成' } as Record<string, string>)[previewStage] }}</strong><br>请求约 {{ (previewBytes / 1048576).toFixed(2) }} MiB · 超时上限 {{ Math.round(previewTimeoutMs / 1000) }} 秒。预览只做参数/映射/估价检查，不创建任务、不扣费；超时后可以安全重试。</p><div class="flex flex-wrap gap-2"><input v-model="discoveryAccount" class="input" placeholder="账号 ID" /><input v-model="discoveryGroup" class="input" placeholder="分组 ID" /><button class="btn btn-secondary" :disabled="busy" @click="action(async () => { result = await api.discover({ template: draft, account_id: Number(discoveryAccount), group_id: Number(discoveryGroup) }) })">发现候选模型（不启用）</button></div><p class="text-sm">真实测试使用 API Key 对应的已发布绑定及价格，通过标准媒体提交端点和任务查询链路。草稿不会直接发送；HTTP 202 只表示本站已持久化受理。</p><label class="block text-sm">测试路由<select v-model="pinned" aria-label="测试路由" class="input"><option :value="true">指定账号 · 不换号</option><option :value="false">正常路由</option></select></label><label v-if="pinned" class="block text-sm">指定账号 ID<input v-model="previewAccountID" type="number" min="1" class="input" aria-label="付费测试账号" /></label><input v-model="keyID" class="input" type="password" autocomplete="off" placeholder="输入中转 API Key" /><label class="block text-sm"><input v-model="paid" type="checkbox" aria-label="确认本次生成可能收费" /> 确认本次生成可能收费</label><p class="break-all text-xs">请求约 {{ (paidRequestBytes / 1048576).toFixed(2) }} MiB · 幂等 ID：{{ testKey }} · 恢复时重用当前请求和此 ID</p><div class="flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="busy || !paid || !keyID || !!paidTask || paidSubmitState === 'uncertain' || paidSubmitState === 'sending'" @click="action(submitPaidTest, true)">提交真实生成请求</button><button v-if="paidSubmitState === 'uncertain'" class="btn btn-secondary" :disabled="busy" @click="action(recoverPaidTest, true)">恢复 / 查询原任务</button><button v-if="paidTask" class="btn btn-secondary" :disabled="paidTaskLoading" @click="action(() => refreshPaidTask())">{{ paidTaskLoading ? '正在查询…' : '查询原任务' }}</button><button class="btn btn-secondary" :disabled="paidTaskPending || paidSubmitState === 'sending' || paidSubmitState === 'uncertain'" @click="newTest">明确开始另一次测试</button></div><p v-if="paidSubmitState === 'sending'" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite">正在向本站标准媒体接口提交。素材较大时会按请求体大小延长传输超时；任务 ID 返回后再由后台提交上游。</p><p v-if="paidSubmitState === 'uncertain'" class="rounded border p-3 text-sm text-amber-700 dark:border-dark-600" role="status" aria-live="polite">本站受理结果不明确。不要新建请求；恢复操作会重用相同请求体和幂等 ID。</p><p v-if="paidSubmitState === 'rejected'" class="rounded border p-3 text-sm text-red-700 dark:border-dark-600" role="status" aria-live="polite">本站明确拒绝了请求；此状态没有任务 ID。修正输入或绑定后可明确开始新测试。</p><p v-if="paidTask" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite"><strong>{{ paidTaskStage }}</strong><br>任务 ID：{{ paidTask.id }} · 状态：{{ paidTask.status }} · 阶段：{{ paidTask.submission_phase || '历史任务' }}<br>{{ paidTaskBilling }}<br>{{ paidTask.status === 'failed' ? paidTask.diagnostic || '查看失败原因与账单。' : paidTask.status === 'completed' ? '成品已就绪，请查看下方文件并核对账单。' : '本站后台会继续处理；刷新只查询原任务，不会重复提交。' }}</p><div v-if="paidTask?.data?.length" class="space-y-2 rounded border p-3 dark:border-dark-600"><h4 class="font-medium">成品与下载</h4><div v-for="artifact in paidTask.data" :key="artifact.key" class="flex flex-wrap items-center gap-2 text-sm"><span>{{ artifact.key }} · {{ artifact.mime_type }} · {{ artifact.size_bytes ?? '未知' }} B · {{ artifact.available ? '可用' : '处理中或不可用' }}</span><button v-if="artifact.available" class="btn btn-secondary" :disabled="paidArtifactLoading === artifact.key" @click="loadPaidArtifact(artifact)">{{ paidArtifactLoading === artifact.key ? '正在准备…' : paidArtifactAccess[artifact.key] ? '刷新下载链接' : '获取成品链接' }}</button><a v-if="paidArtifactAccess[artifact.key]?.url" class="btn btn-primary" :href="paidArtifactAccess[artifact.key].url" target="_blank" rel="noopener">打开 / 下载成品</a><span v-if="paidArtifactErrors[artifact.key]" class="text-red-600">{{ paidArtifactErrors[artifact.key] }}</span></div></div><p v-if="paidTaskError" role="alert" class="text-sm text-red-600">{{ paidTaskError }}</p><p v-if="paidTask?.diagnostic" class="text-sm text-amber-700">失败诊断：{{ paidTask.diagnostic }}</p></div></details>
         <details v-if="result || paidTaskReview" class="rounded-lg border p-3 dark:border-dark-600"><summary>预览和任务的完整 JSON / 上下游证据（默认折叠）</summary><div class="mt-3 grid gap-3"><pre v-if="result" class="max-h-96 overflow-auto rounded bg-gray-50 p-3 text-xs dark:bg-gray-900">{{ JSON.stringify(result, null, 2) }}</pre><pre v-if="paidTaskReview" class="max-h-96 overflow-auto rounded bg-gray-50 p-3 text-xs dark:bg-gray-900">{{ JSON.stringify({ incoming_request: paidTaskReview.incoming_request, normalized_request: paidTaskReview.normalized_request, prepared_request: paidTaskReview.prepared_request, upstream_request: paidTaskReview.upstream_request, submission: paidTaskReview.submission, upstream_response: paidTaskReview.upstream_response, task: paidTaskReview.record.task }, null, 2) }}</pre></div></details>
       </div>
       <template #footer>
@@ -518,6 +567,6 @@ onMounted(() => action(refresh))
   padding: .8rem 1rem;
 }
 @media (min-width: 1024px) {
-  .protocol-grid { grid-template-columns: minmax(0, 1.4fr) 6rem 6rem minmax(0, 1fr) 5rem 3rem; }
+  .protocol-grid { grid-template-columns: minmax(0, 1.4fr) 6rem 6rem minmax(0, 1fr) 5rem 11rem; }
 }
 </style>

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -405,4 +406,54 @@ func UnifiedMediaConfig(accounts AccountRepository, groups GroupRepository, chan
 		}
 		return caps, cards, nil
 	}
+}
+
+func (s *adminServiceImpl) checkMediaBindings(ctx context.Context, current, next map[string]any) error {
+	if next["media_models"] == nil {
+		return nil
+	}
+	source, ok := s.accountRepo.(interface {
+		PublishedMediaTemplates(context.Context) (map[media.TemplateRef]media.ProtocolTemplate, error)
+	})
+	if !ok {
+		return nil
+	}
+	old, _ := accountMediaModels(current)
+	models, err := accountMediaModels(next)
+	if err != nil {
+		return err
+	}
+	byName := map[string]media.Capability{}
+	for _, model := range old {
+		byName[model.Model] = model
+	}
+	var templates map[media.TemplateRef]media.ProtocolTemplate
+	for _, model := range models {
+		if model.TemplateRef == nil {
+			continue
+		}
+		prior := byName[model.Model]
+		if prior.TemplateRef != nil && *model.TemplateRef == *prior.TemplateRef && model.MediaType == prior.MediaType && slices.Equal(model.Operations, prior.Operations) && (!model.Enabled || prior.Enabled) {
+			continue
+		}
+		if templates == nil {
+			templates, err = source.PublishedMediaTemplates(ctx)
+			if err != nil {
+				return err
+			}
+		}
+		template, found := templates[*model.TemplateRef]
+		if !found {
+			return infraerrors.BadRequest("MEDIA_TEMPLATE_DISABLED", "模型 "+model.Model+" 的模板已停用或未发布，请刷新模板列表")
+		}
+		if model.MediaType != "" && !slices.Contains(template.MediaTypes, model.MediaType) {
+			return infraerrors.BadRequest("MEDIA_TEMPLATE_TYPE", "模型 "+model.Model+" 的媒体类型不兼容")
+		}
+		for _, operation := range model.Operations {
+			if !slices.Contains(template.Operations, operation) {
+				return infraerrors.BadRequest("MEDIA_TEMPLATE_OPERATION", "模型 "+model.Model+" 的操作不兼容")
+			}
+		}
+	}
+	return nil
 }

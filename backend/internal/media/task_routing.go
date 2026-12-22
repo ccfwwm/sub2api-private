@@ -442,7 +442,7 @@ func retryableMediaJobFailure(task StoredTask, result UpstreamResult) bool {
 
 func (e *Engine) handleRoutedPoll(ctx context.Context, task StoredTask, account Account, result *UpstreamResult) (bool, error) {
 	routing := task.Snapshot.Routing
-	if task.Snapshot.QueryOnly || routing == nil || len(routing.Attempts) == 0 || task.UpstreamID == "" ||
+	if task.QueryRestricted() || routing == nil || len(routing.Attempts) == 0 || task.UpstreamID == "" ||
 		result.UpstreamStatusCode < http.StatusOK || result.UpstreamStatusCode >= http.StatusMultipleChoices ||
 		(result.ID != "" && result.ID != task.UpstreamID) ||
 		(result.Status != "failed" && result.Status != "completed" && result.Status != "in_progress") {
@@ -488,6 +488,10 @@ func (e *Engine) handleRoutedPoll(ctx context.Context, task StoredTask, account 
 }
 
 func (e *Engine) alternateOrFinish(ctx context.Context, task StoredTask, current SubmissionRoute, request Request, result UpstreamResult) error {
+	if task.Snapshot.PinnedAccount > 0 {
+		finishSubmission(ctx)
+		return e.completeProcessing(ctx, task, Account{}, result, nil, nil)
+	}
 	changed, err := e.switchSubmissionRoute(ctx, task, current, request, &result)
 	if changed || err != nil {
 		return err

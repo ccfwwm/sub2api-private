@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -147,6 +148,12 @@ func (h *MediaHandler) AdminProtocolList(c *gin.Context) {
 		var object map[string]any
 		_ = json.Unmarshal(row.Config, &object)
 		name, _ := object["name"].(string)
+		if kind == "template" && c.Query("category") != "" {
+			test := strings.Contains(name, "验收") || strings.Contains(name, "测试专用") || strings.HasPrefix(row.ID, "acceptance-") || strings.HasPrefix(row.ID, "smoke-")
+			if test != (c.Query("category") == "test") {
+				continue
+			}
+		}
 		bindingTemplate := templateConfigs[templateReferenceID(object)]
 		searchText := row.ID + " " + name + " " + templateReferenceID(object)
 		if bindingTemplate != nil {
@@ -187,6 +194,11 @@ func (h *MediaHandler) AdminProtocolList(c *gin.Context) {
 		filtered = append(filtered, row)
 	}
 	if q != "" || status != "" || mediaType != "" || operation != "" || mode != "" || accountID != "" || groupID != "" || c.Query("page") != "" || c.Query("page_size") != "" {
+		if kind == "template" {
+			sort.SliceStable(filtered, func(left, right int) bool {
+				return filtered[left].Status == "enabled" && filtered[right].Status != "enabled"
+			})
+		}
 		page := parsePositiveInt(c.Query("page"), 1)
 		pageSize := parsePositiveInt(c.Query("page_size"), 20)
 		if pageSize > 100 {
@@ -300,9 +312,18 @@ func (h *MediaHandler) AdminTemplateUpdate(c *gin.Context) {
 		Previous json.RawMessage `json:"expected_config"`
 		Config   json.RawMessage `json:"config"`
 		Delete   bool            `json:"delete"`
+		Enabled  *bool           `json:"enabled"`
 	}
 	if c.ShouldBindJSON(&body) != nil || strings.TrimSpace(body.ID) == "" || body.Expected < 0 {
 		response.BadRequest(c, "请填写有效的模板信息")
+		return
+	}
+	if body.Enabled != nil {
+		if err := h.Engine.Store.SetTemplateEnabled(c.Request.Context(), body.ID, body.Expected, body.Previous, *body.Enabled, subject.UserID); err != nil {
+			mediaError(c, err)
+			return
+		}
+		response.Success(c, gin.H{"ok": true})
 		return
 	}
 	row, err := h.Engine.Store.UpdateTemplate(c.Request.Context(), body.ID, body.Expected, body.Previous, body.Config, subject.UserID, body.Delete)
@@ -593,11 +614,13 @@ func (h *MediaHandler) AdminProtocolTest(c *gin.Context) {
 		return
 	}
 	var body struct {
-		KeyID     int64          `json:"api_key_id"`
-		APIKey    string         `json:"api_key"`
-		Operation string         `json:"operation"`
-		Request   map[string]any `json:"request"`
-		Confirm   bool           `json:"confirm_paid_submission"`
+		KeyID      int64          `json:"api_key_id"`
+		APIKey     string         `json:"api_key"`
+		Operation  string         `json:"operation"`
+		Request    map[string]any `json:"request"`
+		Confirm    bool           `json:"confirm_paid_submission"`
+		AccountID  *int64         `json:"account_id"`
+		TemplateID string         `json:"template_id"`
 	}
 	if c.ShouldBindJSON(&body) != nil || body.Request == nil || !body.Confirm || (body.KeyID <= 0 && strings.TrimSpace(body.APIKey) == "") || c.GetHeader("Idempotency-Key") == "" {
 		response.BadRequest(c, "Paid test requires explicit confirmation, an existing API key ID and an idempotency key")
@@ -617,6 +640,15 @@ func (h *MediaHandler) AdminProtocolTest(c *gin.Context) {
 		return
 	}
 	c.Set(string(middleware.ContextKeyAPIKey), key)
+	var accountID int64
+	if body.AccountID != nil {
+		accountID = *body.AccountID
+		if accountID <= 0 {
+			response.BadRequest(c, "请选择一个可用账号，或切换至正常路由")
+			return
+		}
+	}
+	c.Request = c.Request.WithContext(media.WithAdminTest(c.Request.Context(), accountID, body.TemplateID))
 	body.Request["async"] = true
 	raw, _ := json.Marshal(body.Request)
 	c.Request.Body = io.NopCloser(bytes.NewReader(raw))
