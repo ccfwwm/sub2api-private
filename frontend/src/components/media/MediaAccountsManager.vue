@@ -179,7 +179,7 @@ onMounted(() => { void initialize() })
     <BaseDialog :show="editorOpen" :title="account ? account.name + ' · #' + account.id : '账号模型'" width="workspace" close-on-click-outside @close="closeEditor">
       <p v-if="loading" role="status" class="py-8 text-center text-sm text-gray-500">正在读取账号…</p>
       <div v-else-if="account" class="space-y-4">
-      <fieldset :disabled="saving" class="min-w-0"><MediaAccountModelsEditor :key="account.id" v-model="models" :account="account" :account-id="account.id" :base-url="String(account.credentials?.base_url || '')" /></fieldset>
+      <fieldset :disabled="saving" class="min-w-0"><MediaAccountModelsEditor :key="account.id" v-model="models" :account="account" :account-id="account.id" :group-options="groups" :base-url="String(account.credentials?.base_url || '')" /></fieldset>
       <section class="space-y-3 rounded-xl border p-4 dark:border-dark-600" aria-label="渠道定价匹配">
         <div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-semibold">渠道定价匹配</h3><RouterLink class="text-primary-600" to="/admin/channels/pricing">前往渠道定价</RouterLink></div>
         <p class="text-sm text-gray-500">按公开模型名精确匹配，区分大小写；分组价格优先，0 为有效价格。此处展示已保存配置的匹配状态。</p>

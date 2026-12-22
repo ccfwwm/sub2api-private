@@ -1,14 +1,14 @@
 {
-  "version": "v1.5.0",
+  "version": "v1.5.1",
   "status": "recorded",
-  "acceptance_state": "v1.5.0 同步上游并接入在线更新。原有渠道结果仅作为历史证据，本次未新增付费请求。",
+  "acceptance_state": "v1.5.1 同步上游优化并完善媒体模型映射配置。原有渠道结果仅作为历史证据，本次未新增付费请求。",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
   "verified_at": "2026-12-19T20:15:07+08:00",
   "new_paid_submissions": 0,
   "requests_attempted": 0,
   "credentials_recorded": false,
   "environment": "Isolated integration environment plus one ordinary account on the live model gateway.",
-  "source_release": "v1.4.4",
+  "source_release": "v1.5.0",
   "reuse_scope": "沿用既有网关和媒体渠道验证记录，不代表本次重新提交付费任务。",
   "prior_cases_source_release": "v1.3.19",
   "reused_for_release": true,
@@ -243,7 +243,7 @@
       "credentials_recorded": false
     }
   ],
-  "source_release_commit": "f0bf768fa85a2a08ba125cfa5c9412aca9bf54bf",
+  "source_release_commit": "9a7862a5ac9e1105d048b4a6abc3f4dbed0f0642",
   "previous_production": {
     "automatic_job": "b7d487f997df49d9a3d6c6bb0f42aca7",
     "manager_job": "9588e292f20f4b8b81cc80db1b8bd9ac",

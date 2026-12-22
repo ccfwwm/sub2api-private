@@ -139,4 +139,71 @@ describe('账号模板输出配置',()=>{
   expect(added[1]).toMatchObject({model:'new-video',enabled:false})
   wrapper.unmount()
  })
+ it('keeps bulk selection stable across renames and binds the selected models only',async()=>{
+  const first=newMediaCapability('first-model'), second=newMediaCapability('second-model')
+  const wrapper=await editor(first)
+  await wrapper.setProps({modelValue:[first,second]})
+  const modelCheckbox = wrapper.get('[aria-label="选择模型 first-model"]')
+  await modelCheckbox.setValue(true)
+  expect((modelCheckbox.element as HTMLInputElement).checked).toBe(true)
+  expect(wrapper.text()).toContain('已选 1 个')
+  await wrapper.find('[data-testid="media-model-edit"]').trigger('click')
+  await wrapper.get('[aria-label="模型名称"]').setValue('renamed-model')
+  const renamed=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
+  expect(renamed[0].model).toBe('renamed-model')
+  await wrapper.setProps({modelValue:renamed})
+  expect(wrapper.text()).toContain('已选 1 个')
+  await wrapper.get('[aria-label="批量协议模板"]').setValue('multi-parts')
+  await wrapper.findAll('button').find(button=>button.text().includes('绑定所选'))!.trigger('click')
+  const updated=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
+  expect(updated[0]).toMatchObject({model:'renamed-model',template_ref:{id:'multi-parts',version:2},enabled:false})
+  expect(updated[1].template_ref).toBeUndefined()
+  expect(wrapper.text()).toContain('已选 0 个')
+  wrapper.unmount()
+ })
+ it('allows selecting multiple models from the active media group directory',async()=>{
+  templateAPI.effective.mockResolvedValueOnce([
+   {model:'group-image',upstream_model:'upstream-image',media_type:'image',operations:['image'],template_ref:{id:'multi-parts',version:2},execution_template:{name:'Mixed parts',status:'enabled'}},
+   {model:'group-audio',upstream_model:'upstream-audio',media_type:'audio',operations:['audio'],template_ref:{id:'gemini-audio-parts',version:1},execution_template:{name:'Audio parts',status:'enabled'}}
+  ])
+  mediaAPI.pricingStatus.mockResolvedValueOnce([
+   {model:'group-image',operation:'image',matched:true},
+   {model:'group-audio',operation:'audio',matched:true}
+  ])
+  const wrapper=mount(MediaAccountModelsEditor,{props:{modelValue:[],accountId:7,account:{id:7,group_ids:[19]} as never,baseUrl:'https://example.invalid'},global:{stubs:{teleport:true, AccountTestModal:true}}})
+  await flushPromises()
+  await wrapper.get('[aria-label="按分组选择模型 group-image"]').setValue(true)
+  await wrapper.get('[aria-label="按分组选择模型 group-audio"]').setValue(true)
+  await wrapper.findAll('button').find(button=>button.text().includes('添加选中'))!.trigger('click')
+  const added=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
+  expect(added.map(item=>item.model)).toEqual(['group-image','group-audio'])
+  expect(added[0]).toMatchObject({media_type:'image',operations:['image'],enabled:false})
+  expect(added[1]).toMatchObject({media_type:'audio',operations:['audio'],enabled:false})
+  wrapper.unmount()
+ })
+ it('adds a manual public model with an upstream mapping and opens its editor',async()=>{
+  const wrapper=mount(MediaAccountModelsEditor,{props:{modelValue:[],baseUrl:'https://example.invalid'},global:{stubs:{teleport:true, AccountTestModal:true}}})
+  await flushPromises()
+  await wrapper.get('[placeholder="手动输入公开模型 ID"]').setValue('public-alias')
+  await wrapper.get('[placeholder="上游模型 ID（可选）"]').setValue('provider-model')
+  await wrapper.findAll('button').find(button=>button.text()==='手动添加')!.trigger('click')
+  const added=wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
+  expect(added[0]).toMatchObject({model:'public-alias',upstream_model:'provider-model',enabled:false})
+  await wrapper.setProps({modelValue:added})
+  expect(wrapper.get('[role="dialog"]').text()).toContain('public-alias')
+  wrapper.unmount()
+ })
+ it('rejects duplicate public model names without changing the mapping',async()=>{
+  const first=newMediaCapability('first'), second=newMediaCapability('second')
+  const wrapper=await editor(first)
+  await wrapper.setProps({modelValue:[first,second]})
+  await wrapper.find('[data-testid="media-model-edit"]').trigger('click')
+  const renameInput=wrapper.get('[aria-label="模型名称"]')
+  const renameElement=renameInput.element as HTMLInputElement
+  renameElement.value='second'
+  await renameInput.trigger('change')
+  expect(wrapper.text()).toContain('公开模型名称不能重复')
+  expect((wrapper.emitted('update:modelValue') || []).some(event => (event[0] as ReturnType<typeof newMediaCapability>[])[0].model === 'second')).toBe(false)
+  wrapper.unmount()
+ })
 })
