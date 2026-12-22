@@ -149,13 +149,41 @@ function toggleDirectorySelection() {
 }
 watch([modelSearch, modelStatusFilter, modelTypeFilter, modelTemplateFilter], () => { modelPage.value = 1 })
 watch(modelPages, pages => { if (modelPage.value > pages) modelPage.value = pages })
+function refreshLocalCandidates() {
+  candidates.value = [...new Set([
+    ...modelDirectory.value.map(item => item.model),
+    ...props.modelValue.map(item => item.model),
+  ])].filter(Boolean)
+}
+function copyModel(modelName: string) {
+  const source = props.modelValue.find(item => item.model === modelName)
+  if (!source) return
+  const names = new Set(props.modelValue.map(item => item.model))
+  const base = `${source.model}-copy`
+  let next = base
+  let index = 2
+  while (names.has(next)) next = `${base}-${index++}`
+  const copied = JSON.parse(JSON.stringify(source)) as MediaCapability
+  copied.model = next
+  copied.upstream_model = source.upstream_model || source.model
+  copied.enabled = false
+  emit('update:modelValue', [...props.modelValue, copied])
+  selected.value = next
+  advancedModel.value = next
+  importNotice.value = tr(`已复制模型 ${source.model}，新模型已停用，请确认映射和模板后保存。`, `Copied ${source.model}. The new model is disabled until you verify its mapping and template.`)
+  refreshLocalCandidates()
+}
 async function sync() {
   loading.value = true; error.value = ''
   try {
     let discovered: string[]
     if (props.accountId && !props.apiKey && props.baseUrl === String(props.account?.credentials?.base_url || '') && typeof adminAPI.accounts.getMediaModelCandidates === 'function') {
-      const rows = await adminAPI.accounts.getMediaModelCandidates(props.accountId)
-      discovered = rows.map(row => row.model_id)
+      const result = typeof adminAPI.accounts.getMediaModelCandidatesResult === 'function'
+        ? await adminAPI.accounts.getMediaModelCandidatesResult(props.accountId)
+        : { items: await adminAPI.accounts.getMediaModelCandidates(props.accountId) }
+      discovered = result.items.map(row => row.model_id)
+      if (result.warnings?.length) importNotice.value = result.warnings.map(item => item.message).join('；')
+      if (!discovered.length && result.empty_reason) importNotice.value = result.empty_reason
     } else {
       const result = props.accountId && !props.apiKey && props.baseUrl === String(props.account?.credentials?.base_url || '') ? await adminAPI.accounts.syncUpstreamModels(props.accountId) : await adminAPI.accounts.syncUpstreamModelsPreview({platform:'imagevideo',type:'apikey',base_url:props.baseUrl,api_key:props.apiKey || String(props.account?.credentials?.api_key || '')})
       discovered = result.models
@@ -288,12 +316,23 @@ watch(groupIDs, async ids => {
     if (!templates.value.length) templates.value = await mediaProtocolsAPI.list('templates')
     const generation = ++effectiveLoadGeneration
     await loadEffectiveTemplates()
+    refreshLocalCandidates()
     if (generation !== effectiveLoadGeneration) return
   } catch (e) {
     effectiveTemplateState.value = 'error'
     error.value = (e as Error).message
   }
 }, { immediate: true })
+watch(selectedGroup, async () => {
+  directorySelection.value = []
+  try {
+    await loadEffectiveTemplates()
+    refreshLocalCandidates()
+  } catch (e) {
+    effectiveTemplateState.value = 'error'
+    error.value = (e as Error).message
+  }
+})
 watch(() => props.modelValue.map(model => model.model), modelNames => {
   const valid = new Set(modelNames)
   selectedModels.value = selectedModels.value.filter(model => valid.has(model))
@@ -389,7 +428,7 @@ function testStatus(c: MediaCapability) {
         </div>
         <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-3 dark:border-dark-600">
           <div class="min-w-0 space-y-1 text-xs"><p class="break-words text-gray-600 dark:text-gray-300">{{ effectiveTemplateLabel(c) }}</p><p class="text-gray-400">{{ testStatus(c) }}</p></div>
-          <div class="flex flex-wrap gap-3 text-sm"><button type="button" data-testid="media-model-test" class="text-primary-600 disabled:opacity-40" :disabled="!canTest" @click="testingModel = c.model">{{ tr('测试 / 查看','Test / view') }}</button><button type="button" data-testid="media-model-edit" class="text-primary-600" @click="advancedModel = advancedModel === c.model ? null : c.model">{{ tr('配置请求能力','Configure capabilities') }}</button><button type="button" class="text-red-600" @click="removeModel(c.model)">{{ tr('移除','Remove') }}</button></div>
+          <div class="flex flex-wrap gap-3 text-sm"><button type="button" data-testid="media-model-test" class="text-primary-600 disabled:opacity-40" :disabled="!canTest" @click="testingModel = c.model">{{ tr('测试 / 查看','Test / view') }}</button><button type="button" data-testid="media-model-edit" class="text-primary-600" @click="advancedModel = advancedModel === c.model ? null : c.model">{{ tr('配置请求能力','Configure capabilities') }}</button><button type="button" class="text-primary-600" @click="copyModel(c.model)">{{ tr('复制','Copy') }}</button><button type="button" class="text-red-600" @click="removeModel(c.model)">{{ tr('移除','Remove') }}</button></div>
         </div>
       <BaseDialog :show="advancedModel === c.model" :title="tr('编辑媒体模型','Edit media model') + ' · ' + c.model" width="extra-wide" close-on-click-outside @close="advancedModel = null">
         <div class="min-w-0 rounded-lg bg-gray-50 p-4 dark:bg-dark-800"><div class="grid min-w-0 gap-4 sm:grid-cols-2 [&>label]:min-w-0 [&_input]:w-full [&_select]:w-full">

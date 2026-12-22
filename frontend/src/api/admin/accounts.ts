@@ -625,9 +625,18 @@ export interface MediaModelCandidate {
   pricing_status: string
   cannot_enable_reason?: string
 }
+export interface MediaModelCandidatesResult {
+  items: MediaModelCandidate[]
+  discovery_source?: 'upstream' | 'configured_fallback' | 'account' | 'none'
+  warnings?: UpstreamModelSyncWarning[]
+  empty_reason?: string
+}
 export async function getMediaModelCandidates(id: number): Promise<MediaModelCandidate[]> {
-  const { data } = await apiClient.get<{ items: MediaModelCandidate[] }>(`/admin/accounts/${id}/models/candidates`)
-  return data.items || []
+  return (await getMediaModelCandidatesResult(id)).items
+}
+export async function getMediaModelCandidatesResult(id: number): Promise<MediaModelCandidatesResult> {
+  const { data } = await apiClient.get<MediaModelCandidatesResult>(`/admin/accounts/${id}/models/candidates`)
+  return data
 }
 
 export interface UpstreamModelSyncWarning {
@@ -1196,6 +1205,7 @@ export const accountsAPI = {
   getAvailableModels,
   syncUpstreamModels,
   getMediaModelCandidates,
+  getMediaModelCandidatesResult,
   syncUpstreamModelsPreview,
   generateAuthUrl,
   exchangeCode,

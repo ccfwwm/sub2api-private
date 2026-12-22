@@ -3223,7 +3223,7 @@ func (h *AccountHandler) MediaModelCandidates(c *gin.Context) {
 		response.Error(c, http.StatusBadGateway, err.Error())
 		return
 	}
-	response.Success(c, gin.H{"items": candidates})
+	response.Success(c, candidates)
 }
 
 // SyncUpstreamModelsPreview handles syncing live supported models using provided credentials (no account ID needed).
