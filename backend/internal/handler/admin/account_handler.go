@@ -3218,12 +3218,22 @@ func (h *AccountHandler) MediaModelCandidates(c *gin.Context) {
 		response.InternalError(c, "Account test service is not configured")
 		return
 	}
+	var groupID *int64
+	if rawGroupID := strings.TrimSpace(c.Query("group_id")); rawGroupID != "" {
+		parsed, parseErr := strconv.ParseInt(rawGroupID, 10, 64)
+		if parseErr != nil || parsed < 1 {
+			response.BadRequest(c, "Invalid group ID")
+			return
+		}
+		groupID = &parsed
+	}
 	candidates, err := h.accountTestService.MediaModelCandidates(c.Request.Context(), account)
 	if err != nil {
 		response.Error(c, http.StatusBadGateway, err.Error())
 		return
 	}
-	response.Success(c, gin.H{"items": candidates})
+	candidates.GroupID = groupID
+	response.Success(c, candidates)
 }
 
 // SyncUpstreamModelsPreview handles syncing live supported models using provided credentials (no account ID needed).

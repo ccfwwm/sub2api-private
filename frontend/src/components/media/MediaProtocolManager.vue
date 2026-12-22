@@ -64,7 +64,20 @@ const testKey = ref(crypto.randomUUID())
 const draft = computed<Record<string, unknown> | null>(() => { try { const value = JSON.parse(json.value); return value && !Array.isArray(value) && typeof value === 'object' ? value : null } catch { return null } })
 const savedJSON = ref('')
 const editorOpen = ref(false)
-const dirty = computed(() => editorOpen.value && json.value !== savedJSON.value)
+const closePrompt = ref(false)
+const deleteRow = ref<MediaConfigRecord | null>(null)
+function stableValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stableValue)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, stableValue(item)]))
+  }
+  return value
+}
+function stableJSON(value: unknown): string {
+  return JSON.stringify(stableValue(value))
+}
+const draftSnapshot = computed(() => draft.value ? stableJSON(draft.value) : '')
+const dirty = computed(() => editorOpen.value && (draft.value ? draftSnapshot.value !== savedJSON.value : json.value.trim() !== savedJSON.value))
 const mediaNames: Record<string, string> = { image: '图片', video: '视频', audio: '音频' }
 const Diagnostics = defineAsyncComponent(() => import('./MediaDiagnostics.vue'))
 const testRow = ref<MediaConfigRecord | null>(null)
@@ -93,13 +106,24 @@ function mediaLabel(row: MediaConfigRecord) {
   const types = row.config.media_types
   return Array.isArray(types) ? types.map(type => mediaNames[type] || type).join(' / ') : '—'
 }
-function closeEditor() {
-  if (busy.value || (dirty.value && !window.confirm('模板尚未保存，确定放弃修改？'))) return
+function forceCloseEditor() {
   editorOpen.value = false
+  closePrompt.value = false
   selected.value = null; json.value = ''; savedJSON.value = ''; error.value = ''; notice.value = ''
   deleting.value = false; conflict.value = false; mode.value = 'form'
   result.value = undefined; previewStage.value = 'idle'; previewReady.value = false; previewKeyID.value = ''
   if (!paidTaskPending.value && paidSubmitState.value !== 'uncertain') { newTest(); keyID.value = '' }
+}
+function closeEditor() {
+  if (busy.value) return
+  if (!dirty.value) {
+    forceCloseEditor()
+    return
+  }
+  closePrompt.value = true
+}
+async function saveAndClose() {
+  await action(save, true)
 }
 const accountFilter = ref(String(route.query.account_id || '')), groupFilter = ref(String(route.query.group_id || ''))
 const rows = computed(() => kind.value === 'templates' ? templates.value : bindings.value.filter(row => (!accountFilter.value || String(row.config.account_id) === accountFilter.value || (groupFilter.value && !Number(row.config.account_id))) && (!groupFilter.value || String(row.config.group_id) === groupFilter.value)))
@@ -215,7 +239,7 @@ async function refresh() {
   error.value = failures.join('；')
   listLoaded.value = true
 }
-async function select(row: MediaConfigRecord) { editorOpen.value = true; selected.value = row; const object = { ...row.config }; delete object.version; delete object.status; delete object.builtin_revision; json.value = JSON.stringify(object, null, 2); savedJSON.value = json.value; deleting.value = false; conflict.value = false }
+async function select(row: MediaConfigRecord) { editorOpen.value = true; closePrompt.value = false; selected.value = row; const object = { ...row.config }; delete object.version; delete object.status; delete object.builtin_revision; json.value = JSON.stringify(object, null, 2); savedJSON.value = stableJSON(object); deleting.value = false; conflict.value = false }
 async function selectRow(row: MediaConfigRecord) {
   if (dirty.value && !window.confirm('当前有未保存修改，切换模板会丢失这些修改。继续吗？')) return
   await select(row)
@@ -225,7 +249,8 @@ function create() {
   selected.value = null; deleting.value = false; mode.value = 'form'; error.value = ''; notice.value = ''; conflict.value = false
   const object = kind.value === 'templates' ? { id: `custom-${crypto.randomUUID()}`, name: '自定义协议模板', description: '', schema_version: 1, media_types: ['video'], operations: ['video'], mode: 'async', auth: { mode: 'bearer' }, submit: { method: 'POST', path: '/v1/videos', encoding: 'json' }, query: { method: 'GET', path: '/v1/videos/{task_id}' }, response: { task_id: ['id'], status: ['status'], states: { queued: 'in_progress', completed: 'completed', failed: 'failed' }, urls: ['url'] }, poll_seconds: 10, materials: [], rules: [] } : { id: `binding-${crypto.randomUUID()}`, group_id: Number(groupFilter.value || 0), account_id: Number(accountFilter.value || 0), model: '', upstream_model: '', rules: [] }
   json.value = JSON.stringify(object, null, 2)
-  savedJSON.value = ''
+  savedJSON.value = stableJSON(object)
+  closePrompt.value = false
 }
 function leaveGuard(event: BeforeUnloadEvent) { if (!dirty.value) return; event.preventDefault(); event.returnValue = '' }
 onMounted(() => window.addEventListener('beforeunload', leaveGuard))
@@ -303,6 +328,7 @@ function copy() {
   const object: Record<string, unknown> = { ...draft.value, id: `custom-${crypto.randomUUID()}`, name: `${draft.value.name || '协议模板'}（副本）` }
   delete object.version; delete object.status
   selected.value = null; deleting.value = false; conflict.value = false; json.value = JSON.stringify(object, null, 2); savedJSON.value = ''
+  closePrompt.value = false
   notice.value = '已复制为新模板，可修改名称和介绍后保存。'
 }
 async function save() {
@@ -319,6 +345,7 @@ async function save() {
   // A successful save is a completed workflow. Close the editor and leave the
   // list as the single source of truth so the next edit starts from server data.
   editorOpen.value = false
+  closePrompt.value = false
   selected.value = null
   json.value = ''
   savedJSON.value = ''
@@ -345,6 +372,16 @@ async function remove() {
   editorOpen.value = false; selected.value = null; json.value = ''; savedJSON.value = ''; deleting.value = false
   await refresh(); notice.value = '已删除。'
 }
+async function removeRow(row: MediaConfigRecord) {
+  if (kind.value === 'templates') {
+    await api.updateTemplate({ id: row.id, expected_version: row.version, expected_config: row.config, delete: true })
+  } else {
+    await api.archive(kind.value, row.id, row.version)
+  }
+  deleteRow.value = null
+  await refresh()
+  notice.value = '已删除。'
+}
 async function download() {
   if (!draft.value) return
   const object = { ...draft.value }; delete object.version; delete object.status; delete object.builtin_revision
@@ -355,8 +392,9 @@ async function upload(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return
   const imported = JSON.parse(await file.text()), object = imported.versions?.[0]?.config ?? imported
   if (!object || typeof object !== 'object' || !object.id) throw new Error('无效的模板或绑定文件')
-  editorOpen.value = true; savedJSON.value = ''; mode.value = 'form'
-  json.value = JSON.stringify({ ...object, id: `${object.id}-import-${Date.now()}` }, null, 2); selected.value = null; deleting.value = false
+  editorOpen.value = true; mode.value = 'form'
+  const importedObject = { ...object, id: `${object.id}-import-${Date.now()}` }
+  json.value = JSON.stringify(importedObject, null, 2); savedJSON.value = stableJSON(importedObject); selected.value = null; deleting.value = false
 }
 async function preview(effective = false) {
   previewStage.value = 'preparing'; previewBytes.value = 0; previewReady.value = false
@@ -449,6 +487,7 @@ onMounted(() => action(refresh))
                 <button v-if="row.status==='enabled'" type="button" @click="testRow=row">测试</button>
                 <button v-if="row.published_version===row.version && ['enabled','disabled'].includes(row.status)" type="button" :disabled="busy" :class="row.status==='enabled' ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-600'" @click="action(()=>toggleTemplate(row),true)">{{ row.status==='enabled' ? '停用' : '启用' }}</button>
               </template>
+              <button type="button" class="text-red-600 dark:text-red-300" :disabled="busy" @click="deleteRow=row">删除</button>
             </div>
           </div>
         </div>
@@ -466,6 +505,16 @@ onMounted(() => action(refresh))
           <p>复制请求、字段映射、认证方式、查询与下载规则。不会复制账号凭据、版本历史或绑定。</p>
           <p v-if="error" role="alert" class="text-red-600">{{ error }}</p>
           <button class="btn btn-primary" :disabled="busy || !duplicateName" @click="action(duplicateTemplate,true)">创建草稿</button>
+        </div>
+      </BaseDialog>
+      <BaseDialog :show="!!deleteRow" title="确认删除" @close="!busy && (deleteRow=null)">
+        <div v-if="deleteRow" class="space-y-4 text-sm">
+          <p>确定删除“{{ protocolName(deleteRow) }}”？删除会保留历史任务和版本，并停用相关新请求。</p>
+          <p class="text-amber-700 dark:text-amber-300">当前版本 v{{ deleteRow.version }}。如果版本已变化，操作会被拒绝并要求刷新。</p>
+          <div class="flex justify-end gap-2">
+            <button class="btn btn-secondary" :disabled="busy" @click="deleteRow=null">取消</button>
+            <button class="btn btn-primary text-red-700" :disabled="busy" @click="action(() => removeRow(deleteRow!), true)">{{ busy ? '处理中…' : '确认删除' }}</button>
+          </div>
         </div>
       </BaseDialog>
       <BaseDialog :show="!!testRow" width="extra-wide" :title="testRow ? '测试 · '+protocolName(testRow) : '测试与诊断'" @close="testRow=null">
@@ -554,6 +603,16 @@ onMounted(() => action(refresh))
         </div>
         </div>
       </template>
+      </BaseDialog>
+      <BaseDialog :show="closePrompt" title="存在未保存修改" @close="!busy && (closePrompt=false)">
+        <div class="space-y-4 text-sm">
+          <p>当前编辑内容尚未保存，请选择下一步。</p>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button class="btn btn-secondary" :disabled="busy" @click="closePrompt=false">继续编辑</button>
+            <button class="btn btn-secondary text-red-600" :disabled="busy" @click="forceCloseEditor">放弃修改</button>
+            <button class="btn btn-primary" :disabled="busy || !draft" @click="saveAndClose">保存并关闭</button>
+          </div>
+        </div>
       </BaseDialog>
     </div>
     <TotpStepUpDialog :controller="stepUp" />

@@ -20,13 +20,32 @@ type MediaModelCandidate struct {
 	CannotEnable   string   `json:"cannot_enable_reason,omitempty"`
 }
 
-func (s *AccountTestService) MediaModelCandidates(ctx context.Context, account *Account) ([]MediaModelCandidate, error) {
+type MediaModelCandidatesResult struct {
+	Items           []MediaModelCandidate      `json:"items"`
+	DiscoverySource string                     `json:"discovery_source"`
+	Warnings        []UpstreamModelSyncWarning `json:"warnings,omitempty"`
+	EmptyReason     string                     `json:"empty_reason,omitempty"`
+	// GroupID echoes the optional group scope requested by the caller. The
+	// account service still supplies account and upstream candidates, while the
+	// media effective-directory endpoint supplies group-specific entries.
+	GroupID *int64 `json:"group_id,omitempty"`
+}
+
+func (s *AccountTestService) MediaModelCandidates(ctx context.Context, account *Account) (MediaModelCandidatesResult, error) {
+	result := MediaModelCandidatesResult{DiscoverySource: "account"}
 	if account == nil {
-		return nil, ErrAccountNotFound
+		return result, ErrAccountNotFound
 	}
 	catalog, err := s.SyncUpstreamModelCatalog(ctx, account)
 	if err != nil {
-		return nil, err
+		// Media providers frequently do not expose an OpenAI-compatible /models
+		// endpoint. Existing account models remain valid candidates in that case.
+		result.DiscoverySource = "configured_fallback"
+		if syncErr, ok := err.(*UpstreamModelSyncError); ok {
+			result.Warnings = append(result.Warnings, UpstreamModelSyncWarning{Code: "upstream_discovery_unavailable", Message: syncErr.SafeMessage()})
+		} else {
+			result.Warnings = append(result.Warnings, UpstreamModelSyncWarning{Code: "upstream_discovery_unavailable", Message: "上游未提供可用的模型列表，已使用账号现有模型"})
+		}
 	}
 	configured, _ := accountMediaModels(account.Extra)
 	byID := make(map[string]*MediaModelCandidate)
@@ -48,8 +67,13 @@ func (s *AccountTestService) MediaModelCandidates(ctx context.Context, account *
 		candidate.Sources = append(candidate.Sources, source)
 		return candidate
 	}
-	for _, id := range catalog.Models {
-		add(id, "upstream")
+	if catalog != nil {
+		for _, id := range catalog.Models {
+			add(id, "upstream")
+		}
+		if len(catalog.Models) > 0 {
+			result.DiscoverySource = "upstream"
+		}
 	}
 	for _, cap := range configured {
 		candidate := add(cap.Model, "account")
@@ -81,5 +105,9 @@ func (s *AccountTestService) MediaModelCandidates(ctx context.Context, account *
 		out = append(out, *candidate)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ModelID < out[j].ModelID })
-	return out, nil
+	result.Items = out
+	if len(out) == 0 {
+		result.EmptyReason = "暂无上游模型列表、账号模型或分组候选模型，请使用手动添加。"
+	}
+	return result, nil
 }
