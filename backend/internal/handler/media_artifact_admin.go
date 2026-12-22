@@ -41,7 +41,10 @@ func (h *MediaHandler) AdminSetRetention(c *gin.Context) {
 		response.BadRequest(c, "Retention must be an integer between 1 and 3650 days")
 		return
 	}
-	if err := h.Engine.Store.SetRetentionDays(c.Request.Context(), input.Days); err != nil {
+	subject, _ := middleware.GetAuthSubjectFromContext(c)
+	record := h.Engine.Runtime.Record()
+	record.Values.Retention = input.Days
+	if err := h.Engine.SaveRuntime(c.Request.Context(), record, subject.UserID); err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}

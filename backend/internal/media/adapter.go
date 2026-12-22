@@ -396,7 +396,9 @@ func (a *Adapter) call(ctx context.Context, account Account, cap Capability, met
 		client = &scoped
 		req.GetBody = nil
 	}
+	finished := upstreamRequest(ctx, submission)
 	response, e := client.Do(protectMediaCredentials(req, account.Key))
+	finished(response, e)
 	if e != nil {
 		if submission {
 			if account.RouteSubmission && !gotConnection.Load() && ctx.Err() != context.Canceled &&
@@ -417,7 +419,8 @@ func (a *Adapter) call(ctx context.Context, account Account, cap Capability, met
 		return UpstreamResult{}, fmt.Errorf("upstream query unavailable")
 	}
 	defer func() { _ = response.Body.Close() }()
-	raw, e := io.ReadAll(io.LimitReader(response.Body, (256<<20)+1))
+	binary := cap.Template != nil && cap.Template.Mode == "sync_binary"
+	raw, e := readMediaResponse(ctx, response, binary)
 	if e != nil || len(raw) > 256<<20 {
 		if submission {
 			return UpstreamResult{Status: "unknown", Diagnostic: "Submission response incomplete; reconcile acceptance"}, nil
@@ -515,8 +518,9 @@ func (a *Adapter) call(ctx context.Context, account Account, cap Capability, met
 		if !strings.HasPrefix(mime, cap.MediaType+"/") || len(raw) == 0 {
 			return UpstreamResult{Status: "unknown", Diagnostic: "Successful response was not the configured media type; do not resubmit"}, nil
 		}
-		payload, _ := json.Marshal(map[string]any{"_media_binary": map[string]any{"mime": mime, "data": base64String(raw)}})
-		return UpstreamResult{Status: "completed", Accepted: true, Response: payload, UpstreamRequestID: mediaUpstreamRequestID(response, nil, account.Key), UpstreamStatusCode: response.StatusCode, Artifacts: []Artifact{{Key: cap.MediaType + "1", Type: cap.MediaType, MIME: mime, Source: "data:" + mime + ";base64," + base64String(raw)}}}, nil
+		encoded := base64String(raw)
+		payload, _ := json.Marshal(map[string]any{"_media_binary": map[string]any{"mime": mime, "data": encoded}})
+		return UpstreamResult{Status: "completed", Accepted: true, Response: payload, UpstreamRequestID: mediaUpstreamRequestID(response, nil, account.Key), UpstreamStatusCode: response.StatusCode, Artifacts: []Artifact{{Key: cap.MediaType + "1", Type: cap.MediaType, MIME: mime, Source: "data:" + mime + ";base64," + encoded}}}, nil
 	}
 	var object map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(raw))

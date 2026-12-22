@@ -123,3 +123,51 @@ return 1
 func (h *mediaRouteHealth) Observe(ctx context.Context, key, owner string, outcome media.RouteOutcome, delay time.Duration) error {
 	return observeMediaRoute.Run(ctx, h.redis, []string{key}, owner, string(outcome), delay.Milliseconds()).Err()
 }
+
+const mediaRuntimeChannel = "media:runtime:changed"
+
+func (h *mediaRouteHealth) NotifyMedia(ctx context.Context) {
+	_ = h.redis.Publish(ctx, mediaRuntimeChannel, "refresh").Err()
+}
+func (h *mediaRouteHealth) WatchMedia(ctx context.Context, refresh func()) {
+	sub := h.redis.Subscribe(ctx, mediaRuntimeChannel)
+	defer func() { _ = sub.Close() }()
+	messages := sub.Channel()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case _, ok := <-messages:
+			if !ok {
+				return
+			}
+			refresh()
+		}
+	}
+}
+
+var reserveMedia = redis.NewScript(`
+local now=tonumber(redis.call('TIME')[1])
+local count=0
+local size=0
+local entries=redis.call('HGETALL',KEYS[1])
+for i=1,#entries,2 do
+ local expires,weight=string.match(entries[i+1],'(%d+):(%d+)')
+ if tonumber(expires)<=now then redis.call('HDEL',KEYS[1],entries[i])
+ else count=count+1;size=size+tonumber(weight) end
+end
+if count>=tonumber(ARGV[3]) or (count>0 and size+tonumber(ARGV[2])>tonumber(ARGV[4])) then return 0 end
+redis.call('HSET',KEYS[1],ARGV[1],(now+600)..':'..ARGV[2])
+redis.call('EXPIRE',KEYS[1],601)
+return 1
+`)
+
+const mediaResourceKey = "media:runtime:submissions"
+
+func (h *mediaRouteHealth) ReserveMedia(ctx context.Context, token string, size int64, slots, budget int) (bool, error) {
+	count, err := reserveMedia.Run(ctx, h.redis, []string{mediaResourceKey}, token, size, slots, int64(budget)<<20).Int64()
+	return count == 1, err
+}
+func (h *mediaRouteHealth) ReleaseMedia(ctx context.Context, token string) error {
+	return h.redis.HDel(ctx, mediaResourceKey, token).Err()
+}

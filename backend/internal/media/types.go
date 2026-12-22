@@ -185,6 +185,7 @@ type Upload struct {
 	Data  []byte `json:"data"`
 }
 type Snapshot struct {
+	RequestBytes   int64               `json:"request_bytes,omitempty"`
 	Routing        *SubmissionRoutes   `json:"submission_routes,omitempty"`
 	Inputs         *PublicInputSummary `json:"inputs,omitempty"`
 	CostMultiplier string              `json:"cost_multiplier"`

@@ -6,8 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -284,4 +287,85 @@ func TestBackgroundSchedulerDoesNotClaimBeyondConfiguredWorkers(t *testing.T) {
 		return err == nil && accepted == taskCount
 	}, 15*time.Second, 25*time.Millisecond)
 	require.EqualValues(t, taskCount, submits.Load())
+}
+
+func TestMixedMediaDispatchLatency(t *testing.T) {
+	db := testDB(t)
+	snap := fixture(t, db, "1000")
+	parkOtherMediaTasks(t, db, snap.Identity.UserID)
+	defer cleanupMediaTasks(t, db, snap.Identity.UserID)
+	snap.Capability.Adapter, snap.Capability.RequestFormat = "v6k_video_gateway", "v6k_url"
+	snap.Capability.Limits.ObservationSeconds = ptr(600)
+	snap.Capability.Limits.MaxConcurrentTasks = ptr(500)
+	snap.Capability.Delivery.PollSeconds = 600
+	_, err := db.Exec("UPDATE accounts SET concurrency=500 WHERE id=$1", snap.Capability.AccountIDs[0])
+	require.NoError(t, err)
+	var large, small atomic.Int32
+	release := make(chan struct{})
+	var once sync.Once
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		body, _ := io.ReadAll(request.Body)
+		if strings.Contains(string(body), "small-prompt") {
+			small.Add(1)
+		} else {
+			large.Add(1)
+			select {
+			case <-release:
+			case <-request.Context().Done():
+				return
+			}
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(writer).Encode(map[string]string{"id": media.NewTaskID(), "status": "queued"})
+	}))
+	defer server.Close()
+	blobs, err := media.NewBlobStore(t.TempDir(), strings.Repeat("w", 32))
+	require.NoError(t, err)
+	store := &media.Store{DB: db}
+	engine := media.NewEngine(store, blobs, func(id, group int64) (media.Account, error) {
+		return media.Account{ID: id, BaseURL: server.URL, Key: "isolated", Allowed: true}, nil
+	}, nil)
+	engine.Adapter.Client = media.SafeClient(true)
+	engine.Start()
+	defer engine.Stop()
+	defer once.Do(func() { close(release) })
+	enqueue := func(prompt, padding string) {
+		id := media.NewTaskID()
+		path, err := blobs.WriteJSON(id, "request", media.Request{Operation: "video", Parameters: map[string]any{"model": snap.Capability.Model, "prompt": prompt, "seconds": 5}, Incoming: map[string]any{"padding": padding}})
+		require.NoError(t, err)
+		info, err := os.Stat(path)
+		require.NoError(t, err)
+		snap.RequestBytes = info.Size()
+		snap.Request.Parameters = map[string]any{"request_blob": path}
+		_, err = store.CreateTask(context.Background(), snap, snap.Capability.AccountIDs[0], "", "", id)
+		require.NoError(t, err)
+	}
+	measure := func(label string) {
+		var delays []time.Duration
+		for index := 0; index < 20; index++ {
+			before := small.Load()
+			started := time.Now()
+			enqueue("small-prompt", "")
+			require.Eventually(t, func() bool { return small.Load() > before }, 4*time.Second, 5*time.Millisecond)
+			delays = append(delays, time.Since(started))
+		}
+		sort.Slice(delays, func(left, right int) bool { return delays[left] < delays[right] })
+		t.Log(label, "P95", delays[18], "P99", delays[19])
+		require.Less(t, delays[18], time.Second)
+		require.Less(t, delays[19], 3*time.Second)
+	}
+	measure("baseline")
+	padding := strings.Repeat("x", 2<<20)
+	for index := 0; index < 100; index++ {
+		enqueue("large-prompt", padding)
+	}
+	require.Eventually(t, func() bool { return large.Load() == 64 }, 15*time.Second, 20*time.Millisecond)
+	measure("64 blocked submissions")
+	require.EqualValues(t, 64, large.Load())
+	once.Do(func() { close(release) })
+	require.Eventually(t, func() bool {
+		var succeeded int
+		err := db.QueryRow(`SELECT count(*) FROM media_tasks WHERE account_id=$1 AND state='in_progress'`, snap.Capability.AccountIDs[0]).Scan(&succeeded)
+		return err == nil && succeeded == 140 && large.Load() == 100
+	}, 15*time.Second, 20*time.Millisecond)
 }

@@ -148,6 +148,7 @@ func NewMediaHandler(db *sql.DB, cfg *config.Config, accounts service.AccountRep
 	if err = engine.Store.EnsureBuiltinTemplates(context.Background()); err != nil {
 		return nil, err
 	}
+	engine.Bus, _ = health.(media.RuntimeBus)
 	engine.Start()
 	cache.SetMediaAdmissionCheck(func(ctx context.Context, user *service.User, key *service.APIKey, group *service.Group, sub *service.UserSubscription, platform string) error {
 		if !engine.PlatformActive.Load() {

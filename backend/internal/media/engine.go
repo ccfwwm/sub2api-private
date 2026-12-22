@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	defaultMediaWorkers = 128
+	defaultMediaWorkers = 150
 	maxMediaWorkers     = 256
 )
 
@@ -41,12 +41,12 @@ type Engine struct {
 	Lookup               AccountLookup
 	Invalidate           CacheInvalidate
 	Routes               *RoutePolicy
-	// BackgroundWorkers bounds simultaneous polls, recovery and artifact work.
-	// New submissions use the account budget and never wait for this pool.
-	BackgroundWorkers int
-	ctx               context.Context
-	cancel            context.CancelFunc
-	wg                sync.WaitGroup
+	Runtime              *Runtime
+	Bus                  RuntimeBus
+	BackgroundWorkers    int
+	ctx                  context.Context
+	cancel               context.CancelFunc
+	wg                   sync.WaitGroup
 }
 
 func NewEngine(store *Store, blobs *BlobStore, lookup AccountLookup, invalidate CacheInvalidate) *Engine {
@@ -74,54 +74,13 @@ func configuredMediaWorkers() int {
 }
 
 func (e *Engine) Start() {
-	workers := e.BackgroundWorkers
-	if workers < 1 || workers > maxMediaWorkers {
-		workers = defaultMediaWorkers
+	if e.BackgroundWorkers < 1 || e.BackgroundWorkers > maxMediaWorkers {
+		e.BackgroundWorkers = defaultMediaWorkers
 	}
-	slots := make(chan struct{}, workers)
-	slog.Info("media_workers_started", "background_workers", workers, "submission_mode", "immediate_account_budget")
+	e.startRuntime()
+	slog.Info("media_workers_started", "config", e.Runtime.Record().Values)
 	e.wg.Add(1)
-	go func() {
-		defer e.wg.Done()
-		ticker := time.NewTicker(time.Second)
-		defer ticker.Stop()
-		for {
-			if e.ctx.Err() != nil {
-				return
-			}
-			// Reserve capacity before taking a durable lease. Tasks waiting for
-			// a worker must not expire while sitting in an in-memory job queue.
-			select {
-			case slots <- struct{}{}:
-			case <-e.ctx.Done():
-				return
-			}
-			t, err := e.Store.Claim(e.ctx)
-			if err == nil && t != nil {
-				if e.ctx.Err() != nil {
-					return
-				}
-				e.wg.Add(1)
-				go func(task StoredTask) {
-					defer e.wg.Done()
-					defer func() { <-slots }()
-					if err := e.Process(e.ctx, task); err != nil && e.ctx.Err() == nil {
-						slog.Error("media_worker_processing_failed", "task_id", task.ID, "account_id", task.AccountID, "error_type", fmt.Sprintf("%T", err))
-					}
-				}(*t)
-				continue
-			}
-			<-slots
-			if err != nil && e.ctx.Err() == nil {
-				slog.Error("media_worker_claim_failed", "error_type", fmt.Sprintf("%T", err))
-			}
-			select {
-			case <-e.ctx.Done():
-				return
-			case <-ticker.C:
-			}
-		}
-	}()
+	go e.schedule()
 	// Cache invalidation must progress even while every processing slot is busy.
 	e.wg.Add(1)
 	go func() {
@@ -465,6 +424,10 @@ func (e *Engine) persistTask(ctx context.Context, id, blob string, snapshot Snap
 	if err != nil {
 		return StoredTask{}, err
 	}
+	snapshot.RequestBytes, err = requestBytes(path)
+	if err != nil {
+		return StoredTask{}, err
+	}
 	snapshot.Inputs = InputSummary(req)
 	snapshot.Request.Parameters = map[string]any{"request_blob": path}
 	snapshot.Request.Incoming = nil
@@ -479,6 +442,9 @@ func (e *Engine) persistTask(ctx context.Context, id, blob string, snapshot Snap
 		return StoredTask{}, err
 	}
 	e.PlatformActive.Store(true)
+	if e.Runtime != nil {
+		e.Runtime.signal()
+	}
 	_ = e.FlushCaches(context.WithoutCancel(ctx))
 	return task, nil
 }
@@ -489,6 +455,9 @@ func (e *Engine) Process(ctx context.Context, t StoredTask) error {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	hold := &responseHold{}
+	defer hold.close()
+	ctx = context.WithValue(ctx, responseKey{}, hold)
 	// Downloads and multi-output processing can outlast one lease interval.
 	// Renew only the epoch that owns this worker, and stop on lost ownership.
 	done := make(chan struct{})
@@ -513,13 +482,6 @@ func (e *Engine) Process(ctx context.Context, t StoredTask) error {
 	}()
 	if t.State == "failed" {
 		return e.settleTask(ctx, t, "failure")
-	}
-	if t.State == "submitting" && t.SubmissionClaim && !t.RecoveryClaim {
-		release, err := reserveSubmission(ctx, t)
-		if err != nil {
-			return err
-		}
-		defer release()
 	}
 	if t.State == "submitting" && t.SubmissionClaim && !t.RecoveryClaim &&
 		t.Snapshot.Routing != nil && e.Routes.Enabled(t.Identity.GroupID) {
@@ -563,6 +525,7 @@ func (e *Engine) Process(ctx context.Context, t StoredTask) error {
 		}
 		account.ObserveSubmission = func(receipt Submission) error { return e.Blobs.writeSubmission(t.ID, "submission", receipt) }
 		result, err = e.Adapter.Submit(ctx, t.Snapshot.Capability, request, account)
+		finishSubmission(ctx)
 	} else if t.State == "submitting" || (t.State == "unknown" && t.UpstreamID == "") {
 		if t.Snapshot.Capability.Template == nil || t.Snapshot.Capability.Template.Recover == nil {
 			return e.deferTask(ctx, t, "No read-only recovery endpoint configured; acceptance requires manual reconciliation")
@@ -679,6 +642,7 @@ func (e *Engine) settleTask(ctx context.Context, t StoredTask, event string) err
 			t.Quantities["task_count"] = []string{"0"}
 		}
 	}
+	stage(ctx, "settling")
 	calc, err := Calculate(t.Snapshot.SaleRule, t.Quantities, t.Identity.Multiplier, t.Identity.TimeMultiplier, event, &t.Snapshot.Maximum)
 	if err != nil {
 		return err
@@ -830,7 +794,7 @@ func (e *Engine) collectArtifacts(ctx context.Context, t StoredTask, artifacts [
 
 func validateArtifact(ctx context.Context, path string, a *Artifact) error {
 	if a.Type == "image" {
-		finish, err := probeSlots.start(ctx, "")
+		finish, err := imageSlots.start(ctx, "")
 		if err != nil {
 			return err
 		}
@@ -848,6 +812,11 @@ func validateArtifact(ctx context.Context, path string, a *Artifact) error {
 		if _, err = file.Seek(0, 0); err != nil {
 			return err
 		}
+		free, err := workSlots("pixels").reserve(ctx, "", int64(config.Width)*int64(config.Height)*10)
+		if err != nil {
+			return err
+		}
+		defer free(0)
 		if _, _, err = image.Decode(file); err != nil {
 			return fmt.Errorf("incomplete image artifact")
 		}
@@ -869,7 +838,7 @@ func probeMedia(ctx context.Context, path, kind string) (string, error) {
 	defer finish(0)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-show_entries", "format=duration:stream=codec_type", "-of", "json", path)
+	command := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-threads", "1", "-protocol_whitelist", "file,pipe", "-show_entries", "format=duration:stream=codec_type", "-of", "json", path)
 	var output limitedBuffer
 	command.Stdout = &output
 	command.Stderr = &limitedBuffer{}

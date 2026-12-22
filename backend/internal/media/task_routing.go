@@ -406,6 +406,7 @@ func (e *Engine) processRoutedSubmission(ctx context.Context, task StoredTask) e
 		slog.InfoContext(ctx, "media_submission_failover_accepted", "task_id", task.ID, "group_id", task.Identity.GroupID,
 			"account_id", task.AccountID, "attempts", len(routing.Attempts))
 	}
+	finishSubmission(ctx)
 	return e.completeProcessing(ctx, task, account, result, err, nil)
 }
 

@@ -574,7 +574,7 @@ func reserveQuota(ctx context.Context, tx *sql.Tx, taskID string, q quotaSpec, a
 
 // Claim uses database leases; a stale submitting lease is never resubmitted.
 func (s *Store) Claim(ctx context.Context) (*StoredTask, error) {
-	return s.claim(ctx, "")
+	return s.claim(ctx, "", 0)
 }
 
 // ClaimTask claims one durable task for immediate submission or recovery.
@@ -582,16 +582,16 @@ func (s *Store) ClaimTask(ctx context.Context, id string) (*StoredTask, error) {
 	if id == "" {
 		return nil, fmt.Errorf("task ID is required")
 	}
-	return s.claim(ctx, id)
+	return s.claim(ctx, id, 0)
 }
 
-func (s *Store) claim(ctx context.Context, taskID string) (*StoredTask, error) {
+func (s *Store) claim(ctx context.Context, taskID string, expected int64) (*StoredTask, error) {
 	tx, e := s.DB.BeginTx(ctx, nil)
 	if e != nil {
 		return nil, e
 	}
 	defer func() { _ = tx.Rollback() }()
-	t, e := scanTask(tx.QueryRowContext(ctx, `SELECT `+taskSelect+` FROM media_tasks mt WHERE ($1='' OR mt.id=$1) AND mt.settlement_state IN ('held','pending_usage') AND mt.next_poll_at<=now() AND (mt.lease_until IS NULL OR mt.lease_until<now()) AND (mt.state <> 'queued' OR (SELECT count(*) FROM media_tasks running WHERE running.account_id=mt.account_id AND running.settlement_state IN ('held','pending_usage','manual_review') AND (running.state <> 'queued' OR running.settlement_state='manual_review')) < GREATEST((SELECT concurrency FROM accounts capacity WHERE capacity.id=mt.account_id AND capacity.deleted_at IS NULL),1)) ORDER BY mt.created_at,mt.id LIMIT 1 FOR UPDATE OF mt SKIP LOCKED`, taskID))
+	t, e := scanTask(tx.QueryRowContext(ctx, `SELECT `+taskSelect+` FROM media_tasks mt WHERE ($1='' OR mt.id=$1) AND ($2::bigint=0 OR mt.version=$2) AND mt.settlement_state IN ('held','pending_usage') AND mt.next_poll_at<=now() AND (mt.lease_until IS NULL OR mt.lease_until<now()) AND (mt.state <> 'queued' OR (SELECT count(*) FROM media_tasks running WHERE running.account_id=mt.account_id AND running.settlement_state IN ('held','pending_usage','manual_review') AND (running.state <> 'queued' OR running.settlement_state='manual_review')) < GREATEST((SELECT concurrency FROM accounts capacity WHERE capacity.id=mt.account_id AND capacity.deleted_at IS NULL),1)) ORDER BY mt.created_at,mt.id LIMIT 1 FOR UPDATE OF mt SKIP LOCKED`, taskID, expected))
 	if e == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -739,6 +739,10 @@ func (s *Store) requeueOnRoute(ctx context.Context, task StoredTask, route Submi
 		return fail(429, "account_concurrency_exhausted", "Backup media account concurrency exhausted")
 	}
 	next := current.Snapshot
+	next.RequestBytes, err = requestBytes(path)
+	if err != nil {
+		return err
+	}
 	next.Routing = task.Snapshot.Routing
 	next.Request.Parameters = map[string]any{"request_blob": path}
 	next.Request.MaterialDispatch = request.MaterialDispatch
