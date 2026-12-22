@@ -25,6 +25,10 @@ type MediaModelCandidatesResult struct {
 	DiscoverySource string                     `json:"discovery_source"`
 	Warnings        []UpstreamModelSyncWarning `json:"warnings,omitempty"`
 	EmptyReason     string                     `json:"empty_reason,omitempty"`
+	// GroupID echoes the optional group scope requested by the caller. The
+	// account service still supplies account and upstream candidates, while the
+	// media effective-directory endpoint supplies group-specific entries.
+	GroupID *int64 `json:"group_id,omitempty"`
 }
 
 func (s *AccountTestService) MediaModelCandidates(ctx context.Context, account *Account) (MediaModelCandidatesResult, error) {

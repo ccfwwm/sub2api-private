@@ -12,13 +12,16 @@
 ## 兼容性与发布约束
 
 - 不改变媒体请求接口和账号 `extra.media_models` 兼容字段。
-- 不新增数据库迁移。本版本保留私有历史迁移文件和编号。
+- 上游整合新增 `backend/migrations/253_group_image_price_8k.sql`，未删除或重编号私有历史迁移。该迁移需要独立审核后执行 `prepare` 和 `deploy-reviewed`，不能使用无迁移的 `deploy` 流程。
 - 上游媒体目录删除变更不纳入私有整合，私有媒体功能继续由本仓库维护。
 - 渠道验证沿用既有证据，不进行新的付费请求。
 - 生产切换仍通过 GitHub Actions 蓝绿流程完成。Release 默认只执行 `stage`，上线需要单独授权。
 
 ## 验证记录
 
-- 已完成协议模板和媒体模型代码静态检查。
-- 后端和前端完整测试需在依赖环境恢复后执行。
+- 前端媒体 Vitest 通过 28 项。
+- `vue-tsc --noEmit` 和前端生产构建通过。
+- `go test -run '^$' ./...` 全仓 Go 编译检查通过。
+- 媒体相关后端包和管理 handler 测试通过。
+- `internal/service` 全量测试仍有上游整合后既存的 `TestTextRouteResponsesReportedHTTP2Failure` 断言失败，未涉及媒体代码。
 - 当前工作树整合了上游通用改动，发布前必须通过完整 CI、镜像烟测、迁移清单校验和生产验收。

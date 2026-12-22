@@ -630,12 +630,13 @@ export interface MediaModelCandidatesResult {
   discovery_source?: 'upstream' | 'configured_fallback' | 'account' | 'none'
   warnings?: UpstreamModelSyncWarning[]
   empty_reason?: string
+  group_id?: number
 }
-export async function getMediaModelCandidates(id: number): Promise<MediaModelCandidate[]> {
-  return (await getMediaModelCandidatesResult(id)).items
+export async function getMediaModelCandidates(id: number, groupId?: number): Promise<MediaModelCandidate[]> {
+  return (await getMediaModelCandidatesResult(id, groupId)).items
 }
-export async function getMediaModelCandidatesResult(id: number): Promise<MediaModelCandidatesResult> {
-  const { data } = await apiClient.get<MediaModelCandidatesResult>(`/admin/accounts/${id}/models/candidates`)
+export async function getMediaModelCandidatesResult(id: number, groupId?: number): Promise<MediaModelCandidatesResult> {
+  const { data } = await apiClient.get<MediaModelCandidatesResult>(`/admin/accounts/${id}/models/candidates`, { params: groupId ? { group_id: groupId } : undefined })
   return data
 }
 

@@ -179,8 +179,8 @@ async function sync() {
     let discovered: string[]
     if (props.accountId && !props.apiKey && props.baseUrl === String(props.account?.credentials?.base_url || '') && typeof adminAPI.accounts.getMediaModelCandidates === 'function') {
       const result = typeof adminAPI.accounts.getMediaModelCandidatesResult === 'function'
-        ? await adminAPI.accounts.getMediaModelCandidatesResult(props.accountId)
-        : { items: await adminAPI.accounts.getMediaModelCandidates(props.accountId) }
+        ? await adminAPI.accounts.getMediaModelCandidatesResult(props.accountId, selectedGroup.value || undefined)
+        : { items: await adminAPI.accounts.getMediaModelCandidates(props.accountId, selectedGroup.value || undefined) }
       discovered = result.items.map(row => row.model_id)
       if (result.warnings?.length) importNotice.value = result.warnings.map(item => item.message).join('；')
       if (!discovered.length && result.empty_reason) importNotice.value = result.empty_reason
@@ -323,15 +323,9 @@ watch(groupIDs, async ids => {
     error.value = (e as Error).message
   }
 }, { immediate: true })
-watch(selectedGroup, async () => {
+watch(selectedGroup, () => {
   directorySelection.value = []
-  try {
-    await loadEffectiveTemplates()
-    refreshLocalCandidates()
-  } catch (e) {
-    effectiveTemplateState.value = 'error'
-    error.value = (e as Error).message
-  }
+  refreshLocalCandidates()
 })
 watch(() => props.modelValue.map(model => model.model), modelNames => {
   const valid = new Set(modelNames)
