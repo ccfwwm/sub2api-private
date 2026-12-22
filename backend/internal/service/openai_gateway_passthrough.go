@@ -1971,6 +1971,16 @@ func openAIStreamErrorEventShouldFailover(payload []byte, message string) bool {
 	if isOpenAIUpstreamAccessStateError(message, payload) {
 		return true
 	}
+	// A bare Responses error event is the transport-level equivalent of a
+	// response.failed HTTP/2 marker. It must be eligible for account failover
+	// even though the upstream carried it inside an HTTP 200 SSE stream.
+	transportMarker := strings.ToLower(strings.TrimSpace(message + " " +
+		gjson.GetBytes(payload, "error.code").String() + " " +
+		gjson.GetBytes(payload, "error.message").String()))
+	if strings.Contains(transportMarker, "upstream_http2_stream_error") ||
+		strings.Contains(transportMarker, "upstream http/2 stream failed") {
+		return true
+	}
 	switch openAIStreamFailedEventSemanticStatus(payload, message) {
 	case http.StatusForbidden:
 		return openAIStream403AccountFailure(payload, message)
@@ -2279,6 +2289,16 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 	originalModel string,
 	mappedModel string,
 ) (*openaiStreamingResultPassthrough, error) {
+	clearAttemptResponseHeaders := func() {
+		if c == nil || c.Writer == nil {
+			return
+		}
+		// A passthrough stream historically copied upstream identity headers
+		// before the first event. Remove them when a pre-output failover occurs
+		// so a retry cannot leak the failed account's turn or request identity.
+		c.Writer.Header().Del("X-Codex-Turn-State")
+		c.Writer.Header().Del("X-Request-Id")
+	}
 	observer := upstreamResponseModelObserverFromContext(c)
 	if observer == nil {
 		observer = beginUpstreamResponseModelObservation(c)
@@ -2560,6 +2580,7 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthrough(
 						}
 					}
 					if shouldFailover {
+						clearAttemptResponseHeaders()
 						return resultWithUsage(),
 							s.newOpenAIStreamFailoverErrorWithModel(c, account, true, upstreamRequestID, dataBytes, failedMessage, mappedModel, resp.Header)
 					}

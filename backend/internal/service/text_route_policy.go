@@ -391,6 +391,13 @@ func IsTextRouteFailure(err error) bool {
 		errors.Is(err, ErrTextRouteAttemptBudget) {
 		return false
 	}
+	// Responses streams can carry a transport failure as a semantic
+	// response.failed/error event over HTTP 200. Those paths return a regular
+	// error after preserving the upstream event, so recognize the stable
+	// sanitized HTTP/2 marker here as a text-route failure too.
+	if strings.Contains(strings.ToLower(err.Error()), "upstream http/2 stream failed") {
+		return true
+	}
 	var streamFailure *textRouteStreamFailure
 	if errors.As(err, &streamFailure) {
 		return true
