@@ -87,3 +87,18 @@ func TestIndependentMediaStagesAndCancellation(t *testing.T) {
 		require.Empty(t, rt.waiting[string(pool)])
 	}
 }
+
+func TestTestRoutePinFiltersAccountsAndTemplates(t *testing.T) {
+	ctx := WithAdminTest(context.Background(), 5, "image")
+	caps := []Capability{
+		{AccountIDs: []int64{4, 5}, Template: &ProtocolTemplate{ID: "image", Status: "enabled"}},
+		{AccountIDs: []int64{5}, Template: &ProtocolTemplate{ID: "audio", Status: "enabled"}},
+		{AccountIDs: []int64{8}, Template: &ProtocolTemplate{ID: "image", Status: "enabled"}},
+	}
+	selected := filterTestCaps(ctx, caps)
+	require.Len(t, selected, 1)
+	require.Equal(t, []int64{5}, selected[0].AccountIDs)
+	require.Len(t, filterTestCaps(context.Background(), caps), 3)
+	require.Equal(t, []int64{4, 5}, caps[0].AccountIDs)
+	require.Empty(t, filterTestCaps(WithAdminTest(context.Background(), 10, "image"), caps))
+}

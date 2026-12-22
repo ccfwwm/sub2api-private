@@ -76,7 +76,9 @@ func (e *Engine) dispatch(ctx context.Context, item candidate, cfg RuntimeSettin
 	}
 	if e.Bus != nil && item.lane == "large" {
 		token := uuid.NewString()
-		acquired, err := e.Bus.ReserveMedia(ctx, token, item.size, cfg.Submissions, cfg.Budget)
+		reserveCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+		acquired, err := e.Bus.ReserveMedia(reserveCtx, token, item.size, cfg.Submissions, cfg.Budget)
+		cancel()
 		if err != nil || !acquired {
 			done()
 			rt.mu.Lock()

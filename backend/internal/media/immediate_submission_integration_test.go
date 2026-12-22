@@ -369,3 +369,54 @@ func TestMixedMediaDispatchLatency(t *testing.T) {
 		return err == nil && succeeded == 140 && large.Load() == 100
 	}, 15*time.Second, 20*time.Millisecond)
 }
+
+func TestRuntimeRevisionReloadAndConflict(t *testing.T) {
+	db := testDB(t)
+	snap := fixture(t, db, "50")
+	parkOtherMediaTasks(t, db, snap.Identity.UserID)
+	defer cleanupMediaTasks(t, db, snap.Identity.UserID)
+	ctx := context.Background()
+	var initial string
+	require.NoError(t, db.QueryRow("SELECT coalesce((SELECT value FROM settings WHERE key='media_artifact_retention_days'),'')").Scan(&initial))
+	var count int
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM settings WHERE starts_with(key,'media_runtime_')").Scan(&count))
+	require.Zero(t, count)
+	defer func() {
+		_, err := db.Exec("DELETE FROM settings WHERE starts_with(key,'media_runtime_') OR key='media_artifact_retention_days'")
+		require.NoError(t, err)
+		if initial != "" {
+			_, err = db.Exec("INSERT INTO settings(key,value,updated_at) VALUES('media_artifact_retention_days',$1,now())", initial)
+			require.NoError(t, err)
+		}
+	}()
+	makeEngine := func() *media.Engine {
+		engine := media.NewEngine(&media.Store{DB: db}, nil, nil, nil)
+		engine.Start()
+		return engine
+	}
+	first := makeEngine()
+	defer first.Stop()
+	second := makeEngine()
+	defer second.Stop()
+	record := first.Runtime.Record()
+	record.Values = media.RuntimeDefaults()
+	record.Values.Workers = 192
+	record.Values.Budget = 2048
+	record.Values.Submissions = 96
+	record.Values.Threshold = 4
+	record.Values.Retention = 11
+	require.NoError(t, first.SaveRuntime(ctx, record, snap.Identity.UserID))
+	require.Equal(t, record.Values, first.Runtime.Record().Values)
+	require.Error(t, second.SaveRuntime(ctx, record, snap.Identity.UserID))
+	require.Eventually(t, func() bool { return second.Runtime.Record().Values == record.Values }, 6*time.Second, 100*time.Millisecond)
+	reloaded := makeEngine()
+	defer reloaded.Stop()
+	require.Equal(t, record.Values, reloaded.Runtime.Record().Values)
+	history, err := first.RuntimeHistory(ctx)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	require.Equal(t, snap.Identity.UserID, history[0].Actor)
+	record = first.Runtime.Record()
+	record.Values.Workers = 20
+	require.Error(t, first.SaveRuntime(ctx, record, snap.Identity.UserID))
+}

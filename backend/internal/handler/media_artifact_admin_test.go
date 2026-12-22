@@ -143,7 +143,7 @@ func TestMediaAdminReviewKeepsMediaButHidesCredentialsAndLocalPaths(t *testing.T
 func TestMediaDirectFileIsolationAndRetention(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	blobs, err := media.NewBlobStore(t.TempDir(), strings.Repeat("k", 32))
 	require.NoError(t, err)
 	handler := &MediaHandler{Engine: &media.Engine{Store: &media.Store{DB: db}, Blobs: blobs}}

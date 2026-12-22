@@ -573,6 +573,10 @@ func (h *MediaHandler) Artifacts(c *gin.Context) {
 		mediaError(c, err)
 		return
 	}
+	public := media.Task{ID: t.ID, Status: t.State, Artifacts: artifacts}
+	if t.Settlement != "manual_review" {
+		h.directLinks(c, &public)
+	}
 	c.JSON(200, gin.H{"task_id": t.ID, "artifacts": artifacts})
 }
 func (h *MediaHandler) Content(c *gin.Context) {

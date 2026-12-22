@@ -688,6 +688,9 @@ func (s *Store) beginRoutedSubmission(ctx context.Context, task StoredTask) erro
 		AND coalesce(upstream_id,'')='' AND accepted=0 AND captured=0`, routing, task.ID, task.Epoch, task.AccountID))
 }
 
+func (t StoredTask) QueryRestricted() bool {
+	return t.Snapshot.QueryOnly || t.Snapshot.PinnedAccount > 0
+}
 func (t StoredTask) canRetryAcceptedJob() bool {
 	accepted, acceptedErr := number(t.Accepted)
 	captured, capturedErr := number(t.Captured)
@@ -708,7 +711,7 @@ func (s *Store) requeueOnRoute(ctx context.Context, task StoredTask, route Submi
 	newSubmission := current.State == "submitting" && current.UpstreamID == "" &&
 		!result.Accepted && result.ID == "" && !result.PartialOutput && len(result.Artifacts) == 0
 	failedJob := current.canRetryAcceptedJob() && retryableMediaJobFailure(current, result)
-	if current.Epoch != task.Epoch || current.AccountID != task.AccountID || current.UpstreamID != task.UpstreamID ||
+	if current.QueryRestricted() || current.Epoch != task.Epoch || current.AccountID != task.AccountID || current.UpstreamID != task.UpstreamID ||
 		current.Settlement != "held" || current.LeaseUntil == nil || !current.LeaseUntil.After(time.Now()) ||
 		(!newSubmission && !failedJob) {
 		return fail(409, "stale_lease", "Media submission can no longer be moved")

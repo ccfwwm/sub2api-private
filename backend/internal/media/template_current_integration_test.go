@@ -22,6 +22,12 @@ func TestCurrentTemplateEditsWithoutBackupsAndDetachesOnDelete(t *testing.T) {
 	require.NoError(t, err)
 	first, err := store.UpdateTemplate(ctx, template.ID, 0, nil, raw, snap.Identity.UserID, false)
 	require.NoError(t, err)
+	require.NoError(t, store.SetTemplateEnabled(ctx, template.ID, first.Version, first.Config, false, snap.Identity.UserID))
+	disabled, err := store.ConfigVersion(ctx, "template", template.ID, first.Version)
+	require.NoError(t, err)
+	require.Equal(t, "disabled", disabled.Status)
+	require.Error(t, store.SetTemplateEnabled(ctx, template.ID, first.Version, first.Config, true, snap.Identity.UserID))
+	require.NoError(t, store.SetTemplateEnabled(ctx, template.ID, first.Version, disabled.Config, true, snap.Identity.UserID))
 	cap := snap.Capability
 	cap.TemplateRef = &media.TemplateRef{ID: template.ID, Version: 1}
 	models, err := json.Marshal([]media.Capability{cap})
