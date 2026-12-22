@@ -199,6 +199,42 @@ func (h *MediaHandler) AdminRefund(c *gin.Context) {
 	}
 	response.Success(c, gin.H{"ok": true})
 }
+
+func (h *MediaHandler) AdminBatchPreview(c *gin.Context) {
+	if !requireMediaAdmin(c) {
+		return
+	}
+	var input media.ReviewSelection
+	if c.ShouldBindJSON(&input) != nil {
+		response.BadRequest(c, "核对参数不完整")
+		return
+	}
+	subject, _ := middleware.GetAuthSubjectFromContext(c)
+	result, err := h.Engine.PreviewReviews(c.Request.Context(), input, subject.UserID)
+	if err != nil {
+		mediaError(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	response.Success(c, result)
+}
+func (h *MediaHandler) AdminBatchExecute(c *gin.Context) {
+	if !requireMediaAdmin(c) {
+		return
+	}
+	var input media.ReviewExecution
+	if c.ShouldBindJSON(&input) != nil {
+		response.BadRequest(c, "核对参数不完整")
+		return
+	}
+	subject, _ := middleware.GetAuthSubjectFromContext(c)
+	result, err := h.Engine.ExecuteReviews(c.Request.Context(), input, subject.UserID)
+	if err != nil {
+		mediaError(c, err)
+		return
+	}
+	response.Success(c, result)
+}
 func (h *MediaHandler) AdminCost(c *gin.Context) {
 	subject, _ := middleware.GetAuthSubjectFromContext(c)
 	var body struct {

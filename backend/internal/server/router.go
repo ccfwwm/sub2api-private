@@ -122,6 +122,10 @@ func registerRoutes(
 ) {
 	// 通用路由（健康检查、状态等）
 	routes.RegisterCommonRoutes(r)
+	if h.Media != nil {
+		r.GET("/media/files/:filename", h.Media.DirectFile)
+		r.HEAD("/media/files/:filename", h.Media.DirectFile)
+	}
 
 	// API v1
 	v1 := r.Group("/api/v1")

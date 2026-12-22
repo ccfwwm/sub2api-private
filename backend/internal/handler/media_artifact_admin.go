@@ -83,13 +83,23 @@ func (h *MediaHandler) adminTaskReview(c *gin.Context) (gin.H, error) {
 	if err != nil {
 		return nil, err
 	}
+	h.directLinks(c, &rows[0].Task)
 	result := gin.H{
+		"upstream_id":        t.UpstreamID,
+		"upstream_model":     t.Snapshot.Capability.UpstreamModel,
+		"request_bytes":      t.Snapshot.RequestBytes,
 		"record":             rows[0],
 		"incoming_request":   map[string]any{},
 		"normalized_request": map[string]any{},
 		"prepared_request":   nil,
 		"request":            map[string]any{}, // backwards-compatible alias for normalized_request
 		"response":           map[string]any{},
+	}
+	if runtime := h.Engine.Runtime; runtime != nil {
+		result["timeline"] = runtime.Timeline(t.ID)
+	}
+	if template := t.Snapshot.Capability.Template; template != nil {
+		result["protocol"] = gin.H{"name": template.Name, "mode": template.Mode, "version": template.Version, "id": template.ID}
 	}
 	var request media.Request
 	path, _ := t.Snapshot.Request.Parameters["request_blob"].(string)
@@ -251,11 +261,14 @@ func (h *MediaHandler) AdminArtifactContent(c *gin.Context) {
 	h.serveArtifact(c, t)
 }
 func (h *MediaHandler) serveArtifact(c *gin.Context, t media.StoredTask) {
+	h.serveFile(c, t, "")
+}
+func (h *MediaHandler) serveFile(c *gin.Context, t media.StoredTask, requiredMIME string) {
 	if t.State != "completed" && !isMediaAdmin(c) {
 		c.JSON(409, gin.H{"error": gin.H{"type": "artifact_not_ready", "message": "任务尚未完成"}})
 		return
 	}
-	file, kind, hash, err := h.Engine.Store.ArtifactFile(c.Request.Context(), t.ID, c.Param("key"))
+	file, kind, hash, err := h.Engine.Store.OpenArtifact(c.Request.Context(), t.ID, c.Param("key"), requiredMIME)
 	if err != nil {
 		mediaError(c, err)
 		return

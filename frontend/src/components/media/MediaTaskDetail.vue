@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { mediaPhase } from './mediaPhase'
 import { useI18n } from 'vue-i18n'
 import { amountText, netUnits } from './mediaBilling'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -14,6 +15,10 @@ const operationKey = ref(crypto.randomUUID())
 const number = (v: unknown) => v == null ? '—' : String(v)
 const netCharge = (task: MediaTaskRecord['task']) => amountText(netUnits(task), false)
 const review = ref<MediaTaskReview | null>(null), loading = ref(false)
+async function copyLinks(value: string) {
+  try { await navigator.clipboard.writeText(value); notice.value = tr('直链已复制','Link copied') }
+  catch { error.value = tr('复制失败','Copy failed') }
+}
 const current = computed(() => review.value?.record || props.record)
 const latestResponse = computed(() => review.value?.upstream_response ?? review.value?.response)
 function recordedUpstreamID(value: unknown, depth = 0): string {
@@ -29,7 +34,7 @@ function recordedUpstreamID(value: unknown, depth = 0): string {
   }
   return ''
 }
-const upstreamTaskID = computed(() => recordedUpstreamID(review.value?.submission?.response) || recordedUpstreamID(review.value?.upstream_response))
+const upstreamTaskID = computed(() => review.value?.upstream_id || recordedUpstreamID(review.value?.submission?.response) || recordedUpstreamID(review.value?.upstream_response))
 const canQuickReconcile = computed(() => !!props.admin && !!current.value && ['unknown', 'failed'].includes(current.value.task.status) && current.value.task.billing.state === 'manual_review' && !!upstreamTaskID.value)
 const copied = ref('')
 async function copyEvidence(id: string, value: unknown) {
@@ -150,7 +155,13 @@ async function reconcileRecordedTask() {
     <p v-if="notice" role="status" class="mb-3 text-sm text-primary-700 dark:text-primary-300">{{ notice }}</p>
       <div v-if="current" class="mt-4 space-y-4 text-sm">
         <p class="break-all text-xs text-gray-500">{{ current.task.id }} · {{ new Date(current.task.created_at * 1000).toLocaleString() }}</p>
-        <div class="flex items-center justify-between gap-3"><p class="break-all font-medium">{{ current.task.model }} · {{ current.media_type }} · {{ current.task.status }}</p><button class="btn btn-secondary" :disabled="loading || busy" @click="loadDetails()">{{ tr('刷新详情','Refresh details') }}</button></div>
+        <div class="flex items-center justify-between gap-3"><p class="break-all font-medium">{{ current.task.model }} · {{ current.media_type }} · {{ mediaPhase(current.task.delivery_state || current.task.runtime_phase, tr) || current.task.status }}</p><button class="btn btn-secondary" :disabled="loading || busy" @click="loadDetails()">{{ tr('刷新详情','Refresh details') }}</button></div>
+        <details v-if="admin && review" class="rounded-lg border p-3 dark:border-dark-700">
+          <summary class="cursor-pointer font-medium">{{ tr('执行时间线','Execution timeline') }}</summary>
+          <p class="my-2 break-all">{{ current.task.model }} → {{ review.upstream_model || '—' }} · {{ review.protocol?.name }} {{ review.protocol?.version }} {{ review.protocol?.mode }} · {{ review.upstream_id || '—' }} · {{ review.request_bytes || '—' }} B</p>
+          <p v-if="!review.timeline?.length">{{ tr('暂无阶段记录','No stage history available') }}</p>
+          <p v-for="(event,index) in review.timeline" :key="index" class="tabular-nums">{{ new Date(event.at).toLocaleTimeString() }}.{{ new Date(event.at).getMilliseconds().toString().padStart(3,'0') }} · {{ mediaPhase(event.name,tr) || event.name }}</p>
+        </details>
         <p v-if="current.task.submission_phase" class="text-xs text-gray-500">{{ tr('提交阶段','Submission phase') }}：{{ ({local_pending:tr('本站待提交，尚未提交上游','Local pending; not yet submitted'),submitting:tr('正在向上游提交，等待受理响应','Submitting upstream; awaiting acceptance'),upstream_accepted:tr('上游已受理','Accepted upstream'),reconciling:tr('受理结果核对中，请勿重复提交','Reconciling acceptance; do not resubmit')} as Record<string,string>)[current.task.submission_phase] }}</p>
         <div class="grid gap-3 sm:grid-cols-4"><div v-for="(label, key) in {reserved:tr('预留','Reserved'),accepted:tr('受理费','Acceptance fee'),settled:tr('结算','Settled'),released:tr('释放','Released'),refunded:tr('退款','Refunded'),maximum_charge:tr('最高收费','Maximum charge')}" :key="key" class="rounded-lg bg-gray-50 p-3 dark:bg-dark-800"><span class="text-xs text-gray-500">{{ label }}</span><p class="mt-1 font-medium">${{ current.task.billing[key] }}</p></div></div>
         <p class="text-xs text-gray-500">{{ tr('媒体倍率 / 分时倍率','Media / time multiplier') }} ×{{ current.task.billing.multiplier }} / ×{{ current.task.billing.time_multiplier }} · {{ current.task.billing.state }}</p>
@@ -194,7 +205,13 @@ async function reconcileRecordedTask() {
             <button class="btn btn-primary" :disabled="busy || loading" data-testid="accounting-submit" @click="run(current)">{{ tr('执行并刷新','Apply and refresh') }}</button>
           </div>
         </details>
+        <div v-if="current.task.data.some(item=>item.url)" class="flex flex-wrap items-center gap-3">
+          <span class="text-xs text-amber-600">{{ tr('留存期内，任何持有直链的人均可访问对应文件。','Anyone with this link can access the file during retention.') }}</span>
+          <button class="btn btn-secondary" @click="copyLinks(current.task.data.map(item=>item.url).filter(Boolean).join('\\n'))">{{ tr('复制全部直链','Copy all links') }}</button>
+        </div>
         <div v-if="current.task.data.length" class="space-y-2"><h4 class="font-medium">{{ tr('生成产物','Artifacts') }}</h4><div v-for="artifact in current.task.data" :key="artifact.key" class="rounded-lg bg-gray-50 p-3 dark:bg-dark-800"><p>{{ artifact.key }} · {{ artifact.mime_type }} · {{ artifact.available ? tr('可用','Available') : artifact.unavailable_reason === 'missing_at_migration' ? tr('历史文件未迁移','File unavailable after migration') : artifact.unavailable_reason === 'expired' ? tr('已到期','Expired') : tr('不可用','Unavailable') }}</p><p v-if="artifact.expires_at" class="text-xs text-gray-500">{{ tr('下载截止','Download until') }} {{ new Date(artifact.expires_at).toLocaleString() }}</p><p v-if="artifact.size_bytes != null" class="text-xs text-gray-500">{{ tr('文件大小','File size') }}: {{ artifact.size_bytes.toLocaleString() }} B</p><p v-if="artifact.duration_seconds">{{ tr('实际时长','Actual duration') }}: {{ artifact.duration_seconds }} s</p><div v-if="artifact.available && (admin || current.task.status === 'completed')" class="mt-2 space-y-2">
+          <button v-if="artifact.url" class="btn btn-secondary mr-2" @click="copyLinks(artifact.url)">{{ tr('复制成品直链','Copy direct link') }}</button>
+          <a v-if="artifact.url" class="btn btn-secondary mr-2" :href="artifact.url+'&download=1'" referrerpolicy="no-referrer">{{ tr('直接下载','Download') }}</a>
           <button class="btn btn-secondary" :disabled="artifactBusy === artifact.key" @click="preview(artifact.key)">{{ tr('预览 / 更新下载链接','Preview / renew download link') }}</button>
           <p v-if="artifactBusy === artifact.key" role="status">正在获取预览链接…</p><p v-if="artifactErrors[artifact.key]" role="alert" class="text-red-600">{{ artifactErrors[artifact.key] }}</p><template v-if="access[artifact.key]">
             <img v-if="artifact.type === 'image'" :src="access[artifact.key]!.url" @error="artifactErrors[artifact.key] = tr('预览加载失败，请更新链接后重试。','Preview failed; renew the link and retry.')" class="max-h-96 max-w-full rounded" :alt="artifact.key" referrerpolicy="no-referrer" />

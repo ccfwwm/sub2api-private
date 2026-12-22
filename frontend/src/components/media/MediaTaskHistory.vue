@@ -7,6 +7,8 @@ import { keysAPI, userGroupsAPI } from '@/api'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
+import MediaBatchReview from './MediaBatchReview.vue'
+import { mediaPhase } from './mediaPhase'
 import MediaTaskDetail from './MediaTaskDetail.vue'
 import type { AdminUser } from '@/types'
 import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryModal.vue'
@@ -42,7 +44,8 @@ const artifactLinks = ref<Record<string, ArtifactLink>>({})
 const artifactBusy = ref('')
 const exporting = ref(false)
 const previewItem = ref<PreviewItem | null>(null)
-const filters = reactive({ task_id: '', model: '', media_type: '', status: '', settlement_state: '', api_key_id: '', group_id: '', user_id: '', account_id: '' })
+const reviewIDs = ref<string[]>([])
+const filters = reactive({ review_filter: '', template: '', min_reserve: '', max_reserve: '', task_id: '', model: '', media_type: '', status: '', settlement_state: '', api_key_id: '', group_id: '', user_id: '', account_id: '' })
 const groups = ref<{ value: string; label: string }[]>([])
 const names = reactive({ user: '', key: '', account: '' })
 const suggestions = reactive<{ user: { id: number; label: string }[]; key: { id: number; label: string }[]; account: { id: number; label: string }[] }>({ user: [], key: [], account: [] })
@@ -59,12 +62,18 @@ const allColumns = computed(() => [
   { key: 'duration', label: tr('生成耗时','Elapsed') }, { key: 'created_at', label: tr('创建时间','Created'), sortable: true },
   { key: 'actions', label: tr('操作','Actions') }
 ])
-const columns = computed(() => allColumns.value.filter(c => !hidden.value.includes(c.key)))
+const reviewing = computed(() => props.admin && filters.settlement_state === 'manual_review')
+const columns = computed(() => [
+  ...(reviewing.value ? [{ key: 'select', label: tr('选择','Select') }] : []),
+  ...allColumns.value.filter(c => !hidden.value.includes(c.key))
+])
+watch(reviewing, () => { reviewIDs.value = []; filters.review_filter = '' }, { flush: 'sync' })
 const optionalColumns = computed(() => allColumns.value.filter(c => !['model','task_id','actions'].includes(c.key)))
 const modelOptions = computed(() => [...new Set([...imagevideoModels.map(m => m.id), ...tasks.value.map(r => r.task.model)])])
 const typeOptions = computed(() => [{ value: '', label: tr('全部类型','All types') }, ...['image','video','audio'].map(value => ({ value, label: ({image:tr('图片','Image'),video:tr('视频','Video'),audio:tr('音乐','Music')} as Record<string,string>)[value] }))])
 const statusLabel = (status: string) => ({ queued:tr('待提交 / 提交中','Pending / submitting'), in_progress:tr('上游处理中','Upstream processing'), completed:tr('已完成','Completed'), failed:tr('失败','Failed'), unknown:tr('待核对','Unknown') }[status] || status)
-const taskStatusLabel = (row: MediaTaskRecord) => row.task.status === 'queued' ? (({ local_pending:tr('本站待提交','Local pending'), submitting:tr('提交上游中','Submitting upstream'), upstream_accepted:tr('上游处理中','Upstream processing'), reconciling:tr('受理核对中','Reconciling acceptance') } as Record<string,string>)[row.task.submission_phase || 'local_pending'] || statusLabel(row.task.status)) : statusLabel(row.task.status)
+const taskStatusLabel = (row: MediaTaskRecord) => mediaPhase(row.task.delivery_state || row.task.runtime_phase, tr) || legacyStatus(row)
+const legacyStatus = (row: MediaTaskRecord) => row.task.status === 'queued' ? (({ local_pending:tr('本站待提交','Local pending'), submitting:tr('提交上游中','Submitting upstream'), upstream_accepted:tr('上游处理中','Upstream processing'), reconciling:tr('受理核对中','Reconciling acceptance') } as Record<string,string>)[row.task.submission_phase || 'local_pending'] || statusLabel(row.task.status)) : statusLabel(row.task.status)
 const settlementLabel = (status: string) => ({ held:tr('预留中','Held'), pending_usage:tr('待结算','Pending usage'), settled:tr('已结算','Settled'), released:tr('已释放','Released'), manual_review:tr('人工核对','Manual review') }[status] || status)
 const statusOptions = computed(() => [{ value: '', label: tr('全部状态','All statuses') }, ...['queued','in_progress','completed','failed','unknown'].map(value => ({value,label:statusLabel(value)}))])
 const settlementOptions = computed(() => [{value:'',label:tr('全部账务状态','All billing states')}, ...['held','pending_usage','settled','released','manual_review'].map(value => ({value,label:settlementLabel(value)}))])
@@ -92,11 +101,12 @@ const iconForArtifact = (type: string): 'image' | 'music' | 'video' => type === 
 const canAccessArtifact = (row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) => artifact.available && (props.admin || row.task.status === 'completed')
 const appendDownload = (url: string) => `${url}${url.includes('?') ? '&' : '?'}download=1`
 const artifactLabel = (artifact: MediaTaskRecord['task']['data'][number]) => artifact.key || artifact.mime_type || artifact.type
-const artifactPlaybackUrl = (row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) => `${window.location.origin}/media-playback/${encodeURIComponent(row.task.id)}/artifacts/${encodeURIComponent(artifact.key)}`
+const artifactPlaybackUrl = (row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) => artifact.url || `${window.location.origin}/media-playback/${encodeURIComponent(row.task.id)}/artifacts/${encodeURIComponent(artifact.key)}`
 let requestVersion = 0, searchTimer: ReturnType<typeof setTimeout> | undefined
 const searchVersions = { user: 0, key: 0, account: 0 }
 async function loadArtifactLink(row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) {
   if (!canAccessArtifact(row, artifact)) return ''
+  if (artifact.url) return artifact.url
   const id = artifactID(row, artifact.key), existing = artifactLinks.value[id]
   if (existing && existing.expires_at * 1000 > Date.now() + 10_000) return existing.url
   artifactBusy.value = id
@@ -236,6 +246,21 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
 
 <template>
   <section data-testid="media-task-table" class="min-w-0">
+    <div v-if="admin" class="flex flex-wrap items-center gap-2 p-3 text-sm">
+      <button class="btn" :class="reviewing ? 'btn-primary' : 'btn-secondary'" @click="filters.settlement_state = reviewing ? '' : 'manual_review'; apply()">{{ reviewing ? tr('返回全部任务','All tasks') : tr('人工核对工作台','Manual reviews') }}</button>
+      <template v-if="reviewing">
+        <select v-model="filters.review_filter" class="input !w-auto" @change="apply">
+          <option value="">{{ tr('全部待核对','All pending') }}</option>
+          <option value="upstream">{{ tr('有上游 ID','With upstream ID') }}</option><option value="no_upstream">{{ tr('无上游 ID','No upstream ID') }}</option>
+          <option value="response">{{ tr('已有结果记录','Recorded result') }}</option><option value="unconfirmed">{{ tr('未确认发送','Unconfirmed') }}</option><option value="possible">{{ tr('可能已受理','Possibly accepted') }}</option>
+          <option value="available">{{ tr('有成品','Available') }}</option><option value="unavailable">{{ tr('无可用成品','No output') }}</option>
+        </select>
+      </template>
+      <input v-model.trim="filters.template" class="input !w-40" :placeholder="tr('模板 ID','Template ID')" @change="apply" />
+      <input v-model="filters.min_reserve" class="input !w-32" :placeholder="tr('最低预留','Min reserve')" @change="apply" />
+      <input v-model="filters.max_reserve" class="input !w-32" :placeholder="tr('最高预留','Max reserve')" @change="apply" />
+    </div>
+    <MediaBatchReview v-if="reviewing" :rows="tasks" :total="total" :query="queryForPage(page,pageSize)" :selected="reviewIDs" @change="reviewIDs=$event" @done="refresh" />
     <div class="flex items-center justify-between gap-3 border-b border-gray-100 p-4 dark:border-dark-700/50 sm:hidden">
       <button class="btn btn-secondary" :aria-expanded="showFilters" @click="showFilters = !showFilters">{{ showFilters ? tr('收起筛选','Hide filters') : tr('筛选与列设置','Filters and columns') }}</button>
       <button class="btn btn-secondary" :disabled="loading" @click="refresh">{{ tr('刷新','Refresh') }}</button>
@@ -260,6 +285,7 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
     <p v-if="error" role="alert" class="p-4 text-sm text-red-600">{{ error }} <button class="underline" @click="refresh">{{ tr('重试','Retry') }}</button></p>
     <p v-if="userError" role="alert" class="p-3 text-sm text-red-600">{{ userError }}</p>
     <DataTable :columns="columns" :data="tasks" :loading="loading" :row-key="r => r.task.id" :expandable-actions="false" :server-side-sort="true" default-sort-key="created_at" default-sort-order="desc" @sort="handleSort">
+      <template #cell-select="{ row }"><input v-if="row.task.billing.state==='manual_review'" v-model="reviewIDs" type="checkbox" :value="row.task.id" :aria-label="row.task.id" /></template>
       <template #cell-user="{ row }">
         <button v-if="admin && row.user_id" type="button" class="rounded py-1 text-left font-medium text-primary-700 hover:underline focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-300"
           aria-haspopup="dialog" :aria-busy="pendingUser === row.user_id" @click.stop="showUser(row.user_id)">

@@ -74,6 +74,8 @@ func RegisterAdminRoutes(
 			admin.POST("/media/templates/discover", h.Media.AdminProtocolDiscover)
 			admin.POST("/media/templates/test", gin.HandlerFunc(stepUpAuth), h.Media.AdminProtocolTest)
 			admin.GET("/media/tasks", h.Media.AdminTasks)
+			admin.POST("/media/reviews/preview", h.Media.AdminBatchPreview)
+			admin.POST("/media/reviews/execute", gin.HandlerFunc(stepUpAuth), h.Media.AdminBatchExecute)
 			admin.GET("/media/tasks/:id", h.Media.AdminTask)
 			admin.GET("/media/tasks/:id/export", h.Media.AdminTaskExport)
 			admin.GET("/media/tasks/:id/artifacts/:key/content", h.Media.AdminArtifactContent)

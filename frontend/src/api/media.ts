@@ -19,9 +19,13 @@ export interface MediaArtifact {
   expires_at?: string
   unavailable_reason?: string
   content_url: string
+  url?: string
+  url_expires_at?: string
   available: boolean
 }
 export interface MediaTask {
+  delivery_state?: string
+  runtime_phase?: string
   id: string
   model: string
   status: string
@@ -66,6 +70,11 @@ export interface MediaTaskRecord {
 }
 export interface MediaSubmission { stage: 'prepared' | 'attempted' | 'accepted'; method?: string; encoding?: string; request_hash: string; path: string; request: Record<string, unknown>; files?: unknown; references: Record<string, number>; response_status_code?: number; response_content_type?: string; response?: unknown }
 export interface MediaTaskReview {
+  timeline?: { name: string; at: string }[]
+  upstream_id?: string
+  upstream_model?: string
+  request_bytes?: number
+  protocol?: { name: string; mode: string; version: string; id: string }
   incoming_request?: Record<string, unknown>
   normalized_request?: Record<string, unknown>
   prepared_request?: Record<string, unknown> | null
@@ -82,6 +91,10 @@ export interface MediaTaskReview {
   response: Record<string, unknown>
 }
 export interface MediaTaskQuery {
+  review_filter?: string
+  template?: string
+  min_reserve?: string
+  max_reserve?: string
   page?: number
   page_size?: number
   task_id?: string

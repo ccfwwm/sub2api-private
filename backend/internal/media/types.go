@@ -185,6 +185,7 @@ type Upload struct {
 	Data  []byte `json:"data"`
 }
 type Snapshot struct {
+	QueryOnly      bool                `json:"query_only,omitempty"`
 	RequestBytes   int64               `json:"request_bytes,omitempty"`
 	Routing        *SubmissionRoutes   `json:"submission_routes,omitempty"`
 	Inputs         *PublicInputSummary `json:"inputs,omitempty"`
@@ -215,6 +216,8 @@ type Calculation struct {
 	Missing  []string `json:"missing_usage"`
 }
 type Task struct {
+	Delivery        string              `json:"delivery_state,omitempty"`
+	Phase           string              `json:"runtime_phase,omitempty"`
 	Submission      *Submission         `json:"-"`
 	Inputs          *PublicInputSummary `json:"inputs,omitempty"`
 	ID              string              `json:"id"`
@@ -230,6 +233,8 @@ type Task struct {
 	Diagnostic      string              `json:"diagnostic,omitempty"`
 }
 type Artifact struct {
+	URL               string     `json:"url,omitempty"`
+	URLExpiresAt      *time.Time `json:"url_expires_at,omitempty"`
 	Filename          string     `json:"filename,omitempty"`
 	Key               string     `json:"key"`
 	Type              string     `json:"type"`

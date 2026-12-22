@@ -48,6 +48,7 @@ func (h *MediaHandler) UserTask(c *gin.Context) {
 		return
 	}
 	c.Header("Cache-Control", "no-store")
+	h.directLinks(c, &rows[0].Task)
 	response.Success(c, gin.H{"record": rows[0]})
 }
 

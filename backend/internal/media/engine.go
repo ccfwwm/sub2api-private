@@ -823,14 +823,14 @@ func validateArtifact(ctx context.Context, path string, a *Artifact) error {
 		a.MIME = "image/" + format
 		return nil
 	}
-	d, err := probeMedia(ctx, path, a.Type)
+	d, err := probeMedia(ctx, path, a.Type, a)
 	if err != nil {
 		return err
 	}
 	a.Duration = &d
 	return nil
 }
-func probeMedia(ctx context.Context, path, kind string) (string, error) {
+func probeMedia(ctx context.Context, path, kind string, outputArtifact ...*Artifact) (string, error) {
 	finish, err := probeSlots.start(ctx, "")
 	if err != nil {
 		return "", err
@@ -838,7 +838,7 @@ func probeMedia(ctx context.Context, path, kind string) (string, error) {
 	defer finish(0)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-threads", "1", "-protocol_whitelist", "file,pipe", "-show_entries", "format=duration:stream=codec_type", "-of", "json", path)
+	command := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-threads", "1", "-protocol_whitelist", "file,pipe", "-show_entries", "format=duration,format_name:stream=codec_type", "-of", "json", path)
 	var output limitedBuffer
 	command.Stdout = &output
 	command.Stderr = &limitedBuffer{}
@@ -848,6 +848,7 @@ func probeMedia(ctx context.Context, path, kind string) (string, error) {
 	var probe struct {
 		Format struct {
 			Duration string `json:"duration"`
+			Name     string `json:"format_name"`
 		} `json:"format"`
 		Streams []struct {
 			Type string `json:"codec_type"`
@@ -865,6 +866,31 @@ func probeMedia(ctx context.Context, path, kind string) (string, error) {
 		}
 		if !found {
 			return "", fmt.Errorf("missing media stream")
+		}
+	}
+	if len(outputArtifact) > 0 {
+		artifact := outputArtifact[0]
+		switch strings.Split(probe.Format.Name, ",")[0] {
+		case "mov":
+			if kind == "audio" {
+				artifact.MIME = "audio/mp4"
+			} else if artifact.MIME != "video/quicktime" {
+				artifact.MIME = "video/mp4"
+			}
+		case "mp3":
+			artifact.MIME = "audio/mpeg"
+		case "wav":
+			artifact.MIME = "audio/wav"
+		case "flac":
+			artifact.MIME = "audio/flac"
+		case "aac":
+			artifact.MIME = "audio/aac"
+		case "ogg":
+			artifact.MIME = kind + "/ogg"
+		case "matroska":
+			if artifact.MIME != kind+"/webm" {
+				artifact.MIME = kind + "/x-matroska"
+			}
 		}
 	}
 	value := probe.Format.Duration

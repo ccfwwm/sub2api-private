@@ -522,6 +522,7 @@ func (h *MediaHandler) writeTask(c *gin.Context, t media.StoredTask) {
 		return
 	}
 	public.Inputs = h.Engine.PublicInputs(t)
+	h.directLinks(c, &public)
 	code := 200
 	if c.Request.Method == http.MethodPost {
 		code = 202

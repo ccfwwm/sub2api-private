@@ -3,6 +3,7 @@ package handler
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -88,6 +89,21 @@ func parseMediaTaskFilter(c *gin.Context, userID int64, admin bool) (media.TaskL
 	if f.Start != nil && f.End != nil && !f.Start.Before(*f.End) {
 		return f, paged, fmt.Errorf("start_time must precede end_time")
 	}
+	if admin {
+		f.ReviewFilter = c.Query("review_filter")
+		f.Template = c.Query("template")
+		f.MinReserve = c.Query("min_reserve")
+		f.MaxReserve = c.Query("max_reserve")
+		numeric := regexp.MustCompile(`^[0-9]{1,12}(\.[0-9]{1,8})?$`)
+		if len(f.Template) > 200 || f.MinReserve != "" && !numeric.MatchString(f.MinReserve) || f.MaxReserve != "" && !numeric.MatchString(f.MaxReserve) {
+			return f, paged, fmt.Errorf("invalid reserve or template")
+		}
+		switch f.ReviewFilter {
+		case "", "upstream", "no_upstream", "response", "unconfirmed", "possible", "available", "unavailable":
+		default:
+			return f, paged, fmt.Errorf("invalid review filter")
+		}
+	}
 	if len(f.TaskID) > 200 || len(f.Model) > 300 {
 		return f, paged, fmt.Errorf("task or model filter is too long")
 	}
@@ -116,6 +132,18 @@ func (h *MediaHandler) listTasks(c *gin.Context, userID int64, admin bool) {
 		mediaError(c, err)
 		return
 	}
+	links := make([]*media.Task, 0, len(items))
+	for index := range items {
+		task := &items[index].Task
+		links = append(links, task)
+		if admin && h.Engine.Runtime != nil {
+			events := h.Engine.Runtime.Timeline(task.ID)
+			if len(events) > 0 && (task.Billing["state"] == "held" || task.Billing["state"] == "pending_usage") {
+				task.Phase = events[len(events)-1].Name
+			}
+		}
+	}
+	h.directLinks(c, links...)
 	if paged {
 		response.Paginated(c, items, total, f.Page, f.PageSize)
 	} else {

@@ -21,6 +21,9 @@ type ManualReview struct {
 }
 
 func (s *Store) ReviewTask(ctx context.Context, id, idem string, input ManualReview, actor int64) error {
+	return s.reviewTask(ctx, id, idem, input, actor, false)
+}
+func (s *Store) reviewTask(ctx context.Context, id, idem string, input ManualReview, actor int64, manualOnly bool) error {
 	if actor <= 0 || idem == "" || len(idem) > 200 || strings.TrimSpace(input.Reason) == "" || len(input.Reason) > 2000 {
 		return fail(400, "review_identity_required", "请填写核对原因和幂等键")
 	}
@@ -54,7 +57,7 @@ func (s *Store) ReviewTask(ctx context.Context, id, idem string, input ManualRev
 	if err != sql.ErrNoRows {
 		return err
 	}
-	if t.Version != input.Version {
+	if t.Version != input.Version || (manualOnly && t.Settlement != "manual_review") {
 		return fail(409, "version_conflict", "任务已更新，请刷新后重新核对")
 	}
 	reserved, _ := number(t.Reserved)

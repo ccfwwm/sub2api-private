@@ -139,3 +139,48 @@ func TestMediaAdminReviewKeepsMediaButHidesCredentialsAndLocalPaths(t *testing.T
 	require.Contains(t, body, "signature=signed-reference")
 	require.Contains(t, body, `"input_tokens":12`)
 }
+
+func TestMediaDirectFileIsolationAndRetention(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer db.Close()
+	blobs, err := media.NewBlobStore(t.TempDir(), strings.Repeat("k", 32))
+	require.NoError(t, err)
+	handler := &MediaHandler{Engine: &media.Engine{Store: &media.Store{DB: db}, Blobs: blobs}}
+	router := gin.New()
+	router.GET("/media/files/:filename", handler.DirectFile)
+	router.HEAD("/media/files/:filename", handler.DirectFile)
+	expires := time.Now().Add(time.Hour)
+	task := media.Task{ID: "mt_abc", Status: "completed", Artifacts: []media.Artifact{{Key: "result", MIME: "image/png", Available: true, ExpiresAt: &expires}, {Key: "no-date", MIME: "image/png", Available: true}}}
+	mock.ExpectQuery("SELECT value FROM settings").WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow("https://media.example.org/v1"))
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx.Request = httptest.NewRequest("GET", "https://untrusted.invalid/", nil)
+	handler.directLinks(ctx, &task)
+	link := task.Artifacts[0].URL
+	require.True(t, strings.HasPrefix(link, "https://media.example.org/media/files/"))
+	require.Contains(t, link, ".png?access=")
+	require.Empty(t, task.Artifacts[1].URL)
+	path := filepath.Join(t.TempDir(), "output")
+	require.NoError(t, os.WriteFile(path, []byte("abcdef"), 0600))
+	for _, test := range []struct {
+		method, link string
+		status       int
+	}{
+		{"GET", strings.Replace(link, ".png", ".mp4", 1), 404}, {"GET", link + "invalid", 404}, {"HEAD", link, 200}, {"GET", link, 206}, {"GET", link, 410},
+	} {
+		if test.status != 404 {
+			mock.ExpectQuery("SELECT file_path.*delivered_at IS NOT NULL.*").WithArgs("mt_abc", "result", "image/png").WillReturnRows(sqlmock.NewRows([]string{"path", "mime", "hash", "available"}).AddRow(path, "image/png", "hash", test.status != 410))
+		}
+		req := httptest.NewRequest(test.method, test.link, nil)
+		if test.status == 206 {
+			req.Header.Set("Range", "bytes=1-2")
+		}
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, req)
+		require.Equal(t, test.status, recorder.Code)
+		if test.status == 206 {
+			require.Equal(t, "bc", recorder.Body.String())
+		}
+	}
+	require.NoError(t, mock.ExpectationsWereMet())
+}

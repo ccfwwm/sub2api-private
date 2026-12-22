@@ -13,11 +13,12 @@ import (
 
 // TaskListFilter is shared by count and page queries. UserID is enforced by the handler.
 type TaskListFilter struct {
-	UserID, KeyID, AccountID, GroupID            int64
-	TaskID, Model, MediaType, Status, Settlement string
-	Start, End                                   *time.Time
-	Page, PageSize                               int
-	SortOrder                                    string
+	ReviewFilter, Template, MinReserve, MaxReserve string
+	UserID, KeyID, AccountID, GroupID              int64
+	TaskID, Model, MediaType, Status, Settlement   string
+	Start, End                                     *time.Time
+	Page, PageSize                                 int
+	SortOrder                                      string
 }
 
 func (f TaskListFilter) predicate() (string, []any) {
@@ -38,6 +39,32 @@ func (f TaskListFilter) predicate() (string, []any) {
 		if v.value != "" {
 			add(v.field+"=$%d", v.value)
 		}
+	}
+	if f.Template != "" {
+		add("snapshot#>>'{capability,execution_template,id}'=$%d", f.Template)
+	}
+	if f.MinReserve != "" {
+		add("reserved>=$%d", f.MinReserve)
+	}
+	if f.MaxReserve != "" {
+		add("reserved<=$%d", f.MaxReserve)
+	}
+	available := "EXISTS(SELECT 1 FROM media_artifacts ar WHERE ar.task_id=media_tasks.id AND ar.available AND ar.unavailable_reason IS NULL AND (ar.delivered_at IS NULL OR " + artifactExpirySQL + ">now()))"
+	switch f.ReviewFilter {
+	case "upstream":
+		parts = append(parts, "coalesce(upstream_id,'')<>''")
+	case "no_upstream":
+		parts = append(parts, "coalesce(upstream_id,'')=''")
+	case "response":
+		parts = append(parts, "coalesce(result_path,'')<>''")
+	case "unconfirmed":
+		parts = append(parts, "coalesce(upstream_id,'')='' AND coalesce(result_path,'')='' AND accepted=0")
+	case "possible":
+		parts = append(parts, "(coalesce(upstream_id,'')<>'' OR accepted>0 OR coalesce(result_path,'')<>'')")
+	case "available":
+		parts = append(parts, available)
+	case "unavailable":
+		parts = append(parts, "NOT "+available)
 	}
 	if f.Status == "queued" {
 		parts = append(parts, "state IN ('queued','submitting')")
@@ -161,6 +188,9 @@ func (s *Store) TaskRecords(ctx context.Context, tasks []StoredTask, admin bool)
 	_ = rows.Close()
 	if err != nil {
 		return nil, err
+	}
+	for index := range result {
+		result[index].Task.applyDelivery(tasks[index])
 	}
 	keys := make([]string, len(ids))
 	for i, id := range ids {

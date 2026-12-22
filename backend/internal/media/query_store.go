@@ -89,6 +89,9 @@ func (s *Store) ArtifactFilename(ctx context.Context, id, key string) string {
 	return safeArtifactFilename(name)
 }
 func (s *Store) ArtifactFile(ctx context.Context, id, key string) (*os.File, string, string, error) {
+	return s.OpenArtifact(ctx, id, key, "")
+}
+func (s *Store) OpenArtifact(ctx context.Context, id, key, requiredMIME string) (*os.File, string, string, error) {
 	var path, mime, hash string
 	var available bool
 	query := `SELECT file_path,mime_type,content_hash,(available AND unavailable_reason IS NULL AND (delivered_at IS NULL OR ` + artifactExpirySQL + ` > now())) FROM media_artifacts WHERE task_id=$1`
@@ -96,6 +99,10 @@ func (s *Store) ArtifactFile(ctx context.Context, id, key string) (*os.File, str
 	if key != "" {
 		query += ` AND key=$2`
 		args = append(args, key)
+	}
+	if requiredMIME != "" {
+		query += ` AND delivered_at IS NOT NULL AND mime_type=$3 AND EXISTS(SELECT 1 FROM media_tasks WHERE id=$1 AND state='completed')`
+		args = append(args, requiredMIME)
 	}
 	query += ` ORDER BY key LIMIT 1`
 	if e := s.DB.QueryRowContext(ctx, query, args...).Scan(&path, &mime, &hash, &available); e != nil {
@@ -119,17 +126,7 @@ func (s *Store) PublicTask(ctx context.Context, t StoredTask) (Task, error) {
 		return Task{}, e
 	}
 	public := publicTaskValue(t, artifacts)
-	// The worker records upstream completion before downloading and validating the video.
-	// Clients can stop polling on completed, so publish it after the video is available.
-	if public.Status == "completed" && t.Snapshot.Capability.MediaType == "video" &&
-		(t.Settlement == "held" || t.Settlement == "pending_usage") &&
-		!slices.ContainsFunc(artifacts, func(artifact Artifact) bool {
-			return artifact.Type == "video" && artifact.Available
-		}) {
-		public.Status = "in_progress"
-		public.Progress = 99
-		public.CompletedAt = nil
-	}
+	public.applyDelivery(t)
 	var raw []byte
 	e = s.DB.QueryRowContext(ctx, `SELECT details FROM media_ledger_entries WHERE operation_key=$1`, t.ID+":finalize").Scan(&raw)
 	if e != nil && e != sql.ErrNoRows {
@@ -144,6 +141,39 @@ func (s *Store) PublicTask(ctx context.Context, t StoredTask) (Task, error) {
 	return public, nil
 }
 
+func (public *Task) applyDelivery(t StoredTask) {
+	if t.Settlement == "manual_review" {
+		public.Delivery = "review"
+		if public.Status == "completed" {
+			public.Status = "unknown"
+			public.Progress = 0
+		}
+		return
+	}
+	if public.Status != "completed" {
+		return
+	}
+	if slices.ContainsFunc(public.Artifacts, func(artifact Artifact) bool {
+		return artifact.Type == t.Snapshot.Capability.MediaType && artifact.Available
+	}) {
+		public.Delivery = "ready"
+		return
+	}
+	if t.Settlement == "held" || t.Settlement == "pending_usage" {
+		public.Delivery = "processing"
+		public.Status = "in_progress"
+		public.Progress = 99
+		public.CompletedAt = nil
+	} else if len(public.Artifacts) == 0 {
+		public.Delivery = "undelivered"
+		public.Status = "failed"
+		public.Progress = 0
+	} else if slices.ContainsFunc(public.Artifacts, func(artifact Artifact) bool { return artifact.UnavailableReason == "expired" }) {
+		public.Delivery = "expired"
+	} else {
+		public.Delivery = "unavailable"
+	}
+}
 func publicTaskValue(t StoredTask, artifacts []Artifact) Task {
 	status := t.State
 	if status == "submitting" {
@@ -241,6 +271,9 @@ func (s *Store) DisableConfig(ctx context.Context, kind, id string, expected, ac
 	return ConfigRecord{ID: id, Version: version, PublishedVersion: &version, Status: "disabled", Config: raw}, nil
 }
 func (s *Store) Reconcile(ctx context.Context, id, upstreamID, decision, evidence string, version, actor int64) error {
+	return s.reconcile(ctx, id, upstreamID, decision, evidence, version, actor, "")
+}
+func (s *Store) reconcile(ctx context.Context, id, upstreamID, decision, evidence string, version, actor int64, batch string) error {
 	if evidence == "" || len(evidence) > 2000 {
 		return fail(400, "evidence_required", "Reconciliation requires a recorded reason and evidence")
 	}
@@ -262,6 +295,14 @@ func (s *Store) Reconcile(ctx context.Context, id, upstreamID, decision, evidenc
 	if t.Version != version || t.Settlement != "manual_review" {
 		return fail(409, "reconcile_conflict", "Task must be in manual review at the submitted version")
 	}
+	if batch != "" {
+		if upstreamID != t.UpstreamID || decision != "query" {
+			return fail(409, "reconcile_conflict", "原上游任务已变更")
+		}
+		if _, e = tx.ExecContext(ctx, `UPDATE media_tasks SET snapshot=jsonb_set(snapshot,'{query_only}','true') WHERE id=$1`, id); e != nil {
+			return e
+		}
+	}
 	state := "in_progress"
 	if decision == "failed" {
 		state = "failed"
@@ -270,7 +311,7 @@ func (s *Store) Reconcile(ctx context.Context, id, upstreamID, decision, evidenc
 	if e = requireOne(r, e); e != nil {
 		return e
 	}
-	details, _ := json.Marshal(map[string]any{"decision": decision, "evidence": evidence, "at": time.Now().UTC()})
+	details, _ := json.Marshal(map[string]any{"batch_id": batch, "decision": decision, "evidence": evidence, "at": time.Now().UTC()})
 	_, e = tx.ExecContext(ctx, `INSERT INTO media_ledger_entries(operation_key,task_id,kind,amount,details,actor_id) VALUES($1,$2,'reconcile',0,$3,$4)`, fmt.Sprintf("%s:reconcile:%d", id, version), id, details, actor)
 	if e != nil {
 		return e

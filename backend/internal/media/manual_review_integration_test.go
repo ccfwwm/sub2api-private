@@ -48,3 +48,53 @@ func TestManualReviewReleasesUnknownAndCanChargeAndRefundAnyTask(t *testing.T) {
 	require.NoError(t, db.QueryRow(`SELECT quota_used::text FROM api_keys WHERE id=$1`, snap.Identity.KeyID).Scan(&quota))
 	require.Equal(t, "0.20000000", quota)
 }
+
+func TestManualReviewBatchIdempotent(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	snap := fixture(t, db, "50")
+	actor := snap.Identity.UserID
+	defer cleanupMediaTasks(t, db, actor)
+	store := &media.Store{DB: db}
+	blobs, err := media.NewBlobStore(t.TempDir(), "12345678901234567890123456789012")
+	require.NoError(t, err)
+	engine := &media.Engine{Store: store, Blobs: blobs}
+	selection := media.ReviewSelection{Action: "amount", Amount: "0.5", Reason: "verified against provider statement"}
+	for index := 0; index < 3; index++ {
+		task, err := store.CreateTask(ctx, snap, snap.Capability.AccountIDs[0], "", "", media.NewTaskID())
+		require.NoError(t, err)
+		selection.IDs = append(selection.IDs, task.ID)
+		if index < 2 {
+			_, err = db.Exec("UPDATE media_tasks SET state='unknown',settlement_state='manual_review' WHERE id=$1", task.ID)
+			require.NoError(t, err)
+		}
+	}
+	preview, err := engine.PreviewReviews(ctx, selection, actor)
+	require.NoError(t, err)
+	require.Equal(t, 2, preview.Count)
+	require.Equal(t, "1", preview.Debit.String())
+	execution := media.ReviewExecution{Ticket: preview.Ticket}
+	_, err = engine.ExecuteReviews(ctx, execution, actor+1)
+	require.Error(t, err)
+	_, err = db.Exec("UPDATE media_tasks SET version=version+1 WHERE id=$1", selection.IDs[1])
+	require.NoError(t, err)
+	for index := 0; index < 2; index++ {
+		result, err := engine.ExecuteReviews(ctx, execution, actor)
+		require.NoError(t, err)
+		require.Equal(t, "ok", result[selection.IDs[0]])
+		require.Equal(t, "conflict", result[selection.IDs[1]])
+	}
+	task, err := store.GetTask(ctx, selection.IDs[0])
+	require.NoError(t, err)
+	public, err := store.PublicTask(ctx, task)
+	require.NoError(t, err)
+	require.Equal(t, "undelivered", public.Delivery)
+	require.NotEqual(t, "completed", public.Status)
+	var count int
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM media_ledger_entries WHERE task_id=$1 AND kind='manual_review'", task.ID).Scan(&count))
+	require.Equal(t, 1, count)
+	selection.Amount = "2"
+	preview, err = engine.PreviewReviews(ctx, selection, actor)
+	require.NoError(t, err)
+	require.Zero(t, preview.Count)
+}

@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
+import { useStepUp } from '@/composables/useStepUp'
 import { useI18n } from 'vue-i18n'
 import { apiClient } from '@/api/client'
 
+const stepUp = useStepUp()
 const props = defineProps<{ settings: boolean }>()
 const { locale } = useI18n()
 const tr = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
@@ -73,7 +76,8 @@ async function save() {
   saving.value = true
   message.value = ''
   try {
-    await apiClient.put(base, { version: current.value.version, values: draft.value })
+    const body = { version: current.value.version, values: { ...draft.value } }
+    await stepUp.run(() => apiClient.put(base, body))
     await load()
     await refresh()
     message.value = tr('已保存并应用至当前实例','Applied to this instance')
@@ -157,5 +161,6 @@ onUnmounted(() => { clearInterval(timer); document.removeEventListener('visibili
         <button class="btn btn-primary" :disabled="!valid || !dirty || saving">{{ tr('保存并立即生效','Apply now') }}</button>
       </div>
     </form>
+    <TotpStepUpDialog :controller="stepUp" />
   </section>
 </template>
