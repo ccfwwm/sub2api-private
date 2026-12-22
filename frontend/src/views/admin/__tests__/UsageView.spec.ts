@@ -202,30 +202,19 @@ describe('admin UsageView route filters', () => {
     vi.useRealTimers()
   })
 
-  it('keeps the filtered cache totals across pages and ignores stale filter responses', async () => {
+  it('marks the fast list total as a lower bound and clears it on the last page', async () => {
+    list.mockResolvedValueOnce({ items: [], total: 21, pages: 2, total_is_lower_bound: true })
+      .mockResolvedValueOnce({ items: [], total: 37, pages: 2 })
     const wrapper = mountRouteFilteredUsageView()
     await flushPromises()
-    const vm = wrapper.vm as any
-    expect(wrapper.getComponent({ name: 'UsageStatsCards' }).props('showCacheRate')).toBe(true)
-    expect(wrapper.getComponent({ name: 'UsageTable' }).props('showCacheRate')).toBe(true)
-    let resolveOld!: (value: unknown) => void
-    getStats.mockClear().mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve }))
-    vm.filters.model = 'old'
-    vm.applyFilters()
-    expect(vm.usageStats).toBeNull()
-    const current = { total_input_tokens: 30, total_cache_creation_tokens: 20, total_cache_read_tokens: 50 }
-    getStats.mockResolvedValueOnce(current)
-    vm.filters.model = 'current'
-    vm.applyFilters()
+    const pagination = wrapper.getComponent({ name: 'Pagination' })
+    expect(pagination.props('totalIsLowerBound')).toBe(true)
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({ exact_total: false }), expect.anything())
+
+    pagination.vm.$emit('update:page', 2)
     await flushPromises()
-    resolveOld({ ...current, total_cache_read_tokens: 0 })
-    await flushPromises()
-    expect(vm.usageStats).toEqual(current)
-    vm.handlePageChange(2)
-    await flushPromises()
-    expect(getStats).toHaveBeenCalledTimes(2)
-    expect(vm.usageStats).toEqual(current)
-    wrapper.unmount()
+    expect(pagination.props('total')).toBe(37)
+    expect(pagination.props('totalIsLowerBound')).toBe(false)
   })
 
   it('shows the routed user while applying user_id to usage requests', async () => {
@@ -788,8 +777,8 @@ describe('admin UsageView ranking tab', () => {
     expect(wrapper.find('[data-test="ranking"]').exists()).toBe(false)
 
     const tabs = wrapper.findAll('[data-testid="usage-detail-tab"]')
-    expect(tabs.map(tab => tab.text())).toEqual(['usage.tabs.usage', 'usage.tabs.errors', 'usage.tabs.media', 'usage.tabs.ranking'])
-    await tabs[3].trigger('click')
+    expect(tabs).toHaveLength(3)
+    await tabs[2].trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-test="ranking"]').exists()).toBe(true)
 

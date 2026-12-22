@@ -81,18 +81,10 @@ func RegisterGatewayRoutes(
 		dispatchCodexModelsGateway(c, h.OpenAIGateway.CodexModels, h.Gateway.CodexModels)
 	}
 	modelsHandler := func(c *gin.Context) {
-		if getGroupPlatform(c) == service.PlatformImageVideo && h.Media != nil {
-			h.Media.Models(c, h.Gateway.Models)
-			return
-		}
 		// The download UI selects the manifest format without pinning a client
 		// version; the service then uses its automatically maintained identity.
 		if c.Query("format") == "codex" || c.Query("client_version") != "" {
 			codexModelsHandler(c)
-			return
-		}
-		if h.Media != nil {
-			h.Media.Models(c, h.Gateway.Models)
 			return
 		}
 		h.Gateway.Models(c)
@@ -101,14 +93,6 @@ func RegisterGatewayRoutes(
 		return getGroupPlatform(c) == service.PlatformOpenAI
 	}
 	imagesHandler := func(c *gin.Context) {
-		operation := "image"
-		if strings.HasSuffix(c.Request.URL.Path, "/edits") {
-			operation = "image_edit"
-		}
-		if h.Media != nil && h.Media.TrySubmit(c, operation) {
-			return
-		}
-		h.Media.AttachRouting(c)
 		switch getGroupPlatform(c) {
 		case service.PlatformOpenAI:
 			h.OpenAIGateway.Images(c)
@@ -125,9 +109,6 @@ func RegisterGatewayRoutes(
 		}
 	}
 	videoGenerationHandler := func(c *gin.Context) {
-		if h.Media != nil && h.Media.TrySubmit(c, "video") {
-			return
-		}
 		// Video status/content lookups below already allow Composite groups; keep
 		// task creation aligned so composite keys that route to Grok accounts can
 		// submit video generation jobs.
@@ -144,10 +125,6 @@ func RegisterGatewayRoutes(
 		})
 	}
 	videoStatusHandler := func(c *gin.Context) {
-		if h.Media != nil && strings.HasPrefix(c.Param("request_id"), "mt_") {
-			h.Media.Get(c)
-			return
-		}
 		// Video status requests do not carry a model, so composite groups cannot
 		// be resolved by compositeTargetPlatformMiddleware. Route them through
 		// the Grok handler and let scheduler/account selection enforce capacity.
@@ -164,10 +141,6 @@ func RegisterGatewayRoutes(
 		})
 	}
 	videoContentHandler := func(c *gin.Context) {
-		if h.Media != nil && strings.HasPrefix(c.Param("request_id"), "mt_") {
-			h.Media.Content(c)
-			return
-		}
 		// Video content requests do not carry a model, so composite groups cannot
 		// be resolved by compositeTargetPlatformMiddleware. Route them through
 		// the Grok handler just like video status lookups.
@@ -235,17 +208,10 @@ func RegisterGatewayRoutes(
 	// API网关（Claude API兼容）
 	gateway := r.Group("/v1")
 	gateway.Use(groupBodyLimit)
-	if h.Media != nil {
-		gateway.Use(h.Media.LegacyImageProxy())
-	}
 	gateway.Use(clientRequestID)
 	gateway.Use(opsErrorLogger)
 	gateway.Use(endpointNorm)
-	if h.Media != nil {
-		gateway.Use(h.Media.MarkBillingDelegate)
-	}
 	gateway.Use(gin.HandlerFunc(apiKeyAuth))
-	gateway.Use(mediaProtocolGuard)
 	gateway.GET("/sub2api/billing", h.Gateway.KeyBillingInfo)
 	gateway.Use(groupModelAllowlist)
 	gateway.Use(rejectConflictingFields)
@@ -286,9 +252,6 @@ func RegisterGatewayRoutes(
 		})
 		// OpenAI Chat Completions API: auto-route based on group platform
 		gateway.POST("/chat/completions", func(c *gin.Context) {
-			if h.Media != nil && h.Media.TrySubmit(c, "chat_music") {
-				return
-			}
 			dispatchOpenAICompatibleGateway(c, h.OpenAIGateway.ChatCompletions, h.Gateway.ChatCompletions)
 		})
 		gateway.POST("/embeddings", func(c *gin.Context) {
@@ -306,28 +269,8 @@ func RegisterGatewayRoutes(
 		})
 		gateway.POST("/images/generations", imagesHandler)
 		gateway.POST("/images/edits", imagesHandler)
-		asyncImage := func(c *gin.Context) {
-			if h.Media != nil && h.Media.LegacyImageRequest(c) {
-				operation := "image"
-				if strings.HasSuffix(c.Request.URL.Path, "/edits/async") {
-					operation = "image_edit"
-				}
-				if !h.Media.TrySubmit(c, operation) {
-					c.AbortWithStatus(404)
-				}
-				return
-			}
-			h.AsyncImage.Submit(c)
-		}
-		gateway.POST("/images/generations/async", asyncImage)
-		gateway.POST("/images/edits/async", asyncImage)
-		if h.Media != nil {
-			gateway.GET("/image-tasks", h.Media.LegacyImageTasks)
-			gateway.GET("/image-tasks/:id", h.Media.LegacyImageTasks)
-			gateway.GET("/images/generations/:id", h.Media.LegacyImageTasks)
-			gateway.GET("/balance", h.Media.LegacyImageBalance)
-			gateway.GET("/key-balance", h.Media.LegacyImageBalance)
-		}
+		gateway.POST("/images/generations/async", h.AsyncImage.Submit)
+		gateway.POST("/images/edits/async", h.AsyncImage.Submit)
 		gateway.GET("/images/tasks/:task_id", h.AsyncImage.Get)
 		gateway.POST("/images/batches", h.BatchImage.Submit)
 		gateway.GET("/images/batches", h.BatchImage.List)
@@ -353,22 +296,6 @@ func RegisterGatewayRoutes(
 		gateway.GET("/videos/extensions/:request_id", videoStatusHandler)
 		gateway.GET("/videos/:request_id", videoStatusHandler)
 		gateway.GET("/videos/:request_id/content", videoContentHandler)
-		if h.Media != nil {
-			gateway.GET("/media/capabilities", h.Media.KeyCapabilities)
-			gateway.GET("/media/tasks/recover", h.Media.Recover)
-			gateway.HEAD("/videos/:request_id/content", videoContentHandler)
-			gateway.POST("/audio/generations", h.Media.SubmitAudio)
-			gateway.POST("/audio/speech", h.Media.SubmitSpeech)
-			gateway.POST("/music/generations", h.Media.SubmitAudio)
-			gateway.GET("/audio/generations/:id", h.Media.Get)
-			gateway.GET("/audio/generations/:id/content", h.Media.Content)
-			gateway.HEAD("/audio/generations/:id/content", h.Media.Content)
-			gateway.GET("/tasks/:id", h.Media.Get)
-			gateway.GET("/tasks/:id/artifacts", h.Media.Artifacts)
-			gateway.GET("/tasks/:id/artifacts/:key/content", h.Media.Content)
-			gateway.HEAD("/tasks/:id/artifacts/:key/content", h.Media.Content)
-			gateway.POST("/sub2api/estimates", h.Media.Estimate)
-		}
 
 		// xAI Voice APIs (Grok platform only): HTTP TTS/STT + Realtime WS.
 		// Not part of the creation-center product surface — gateway relay only.
@@ -430,11 +357,7 @@ func RegisterGatewayRoutes(
 	gemini.Use(clientRequestID)
 	gemini.Use(opsErrorLogger)
 	gemini.Use(endpointNorm)
-	if h.Media != nil {
-		gemini.Use(h.Media.MarkBillingDelegate)
-	}
 	gemini.Use(middleware.APIKeyAuthWithSubscriptionGoogle(apiKeyService, subscriptionService, cfg))
-	gemini.Use(mediaProtocolGuard)
 	gemini.Use(groupModelAllowlist)
 	gemini.Use(rejectConflictingFields)
 	gemini.Use(compositeGeminiTarget)
@@ -443,12 +366,7 @@ func RegisterGatewayRoutes(
 		gemini.GET("/models", h.Gateway.GeminiV1BetaListModels)
 		gemini.GET("/models/:model", h.Gateway.GeminiV1BetaGetModel)
 		// Gin treats ":" as a param marker, but Gemini uses "{model}:{action}" in the same segment.
-		gemini.POST("/models/*modelAction", func(c *gin.Context) {
-			if h.Media != nil && h.Media.TrySubmit(c, "gemini_image") {
-				return
-			}
-			h.Gateway.GeminiV1BetaModels(c)
-		})
+		gemini.POST("/models/*modelAction", h.Gateway.GeminiV1BetaModels)
 		gemini.POST("/interactions", h.Gateway.GeminiV1BetaInteractions)
 		// 显式上下文缓存：网关自管资源 ID 与账号绑定，list/get 只读本地记录。
 		gemini.POST("/cachedContents", h.Gateway.GeminiCachedContentsCreate)
@@ -465,7 +383,7 @@ func RegisterGatewayRoutes(
 	// 根路径别名共用中间件链：白名单准入在 apiKeyAuth 之后、compositeTarget
 	// 之前，避免逐条路由手工维护链导致漏挂。
 	rootRoute := func(method, path string, limit gin.HandlerFunc, handler gin.HandlerFunc) {
-		r.Handle(method, path, limit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), mediaProtocolGuard, groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic, handler)
+		r.Handle(method, path, limit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic, handler)
 	}
 	for _, prefix := range []string{"/api/v3", "/v3", "/v1", ""} {
 		rootRoute(http.MethodPost, prefix+"/contents/generations/tasks", bodyLimit, h.OpenAIGateway.SeedanceTasks)
@@ -484,7 +402,7 @@ func RegisterGatewayRoutes(
 	rootRoute(http.MethodGet, "/models/:model", bodyLimit, h.Gateway.Models)
 	rootRoute(http.MethodPost, "/messages/count_tokens", bodyLimit, countTokensHandler)
 	codexDirect := r.Group("/backend-api/codex")
-	codexDirect.Use(groupBodyLimit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), mediaProtocolGuard, groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic)
+	codexDirect.Use(groupBodyLimit, clientRequestID, opsErrorLogger, endpointNorm, gin.HandlerFunc(apiKeyAuth), groupModelAllowlist, rejectConflictingFields, compositeTarget, requireGroupAnthropic)
 	{
 		codexDirect.POST("/realtime/calls", h.OpenAIGateway.Live)
 		codexDirect.GET("/:call_id", h.OpenAIGateway.LiveSideband)
@@ -498,9 +416,6 @@ func RegisterGatewayRoutes(
 	}
 	// OpenAI Chat Completions API（不带v1前缀的别名）— auto-route based on group platform
 	rootRoute(http.MethodPost, "/chat/completions", bodyLimit, func(c *gin.Context) {
-		if h.Media != nil && h.Media.TrySubmit(c, "chat_music") {
-			return
-		}
 		dispatchOpenAICompatibleGateway(c, h.OpenAIGateway.ChatCompletions, h.Gateway.ChatCompletions)
 	})
 	rootRoute(http.MethodPost, "/embeddings", textBodyLimit, func(c *gin.Context) {
@@ -879,7 +794,7 @@ func compositeGeminiTargetPlatformMiddleware(resolver *service.CompositeRouteRes
 		apiKey, ok := middleware.GetAPIKeyFromContext(c)
 		if ok && apiKey != nil && apiKey.Group != nil && apiKey.Group.Platform == service.PlatformComposite {
 			model := compositeGeminiModelFromParams(c)
-			if model == "" && c.Request.Method == http.MethodPost && strings.HasSuffix(c.FullPath(), "/interactions") {
+			if model == "" && c.Request != nil && (c.Request.Method == http.MethodPost || c.Request.Method == http.MethodPut || c.Request.Method == http.MethodPatch) {
 				body, err := pkghttputil.ReadRequestBodyWithPrealloc(c.Request)
 				if err != nil {
 					if middleware.RejectRequestBodyReadError(c, "middleware.composite_gemini_route", err) {
