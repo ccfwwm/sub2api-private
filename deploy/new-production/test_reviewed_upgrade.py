@@ -26,6 +26,23 @@ class ReviewedUpgradeTests(unittest.TestCase):
         self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('268_group_image_price_8k.sql'", executed[0])
         self.assertTrue(executed[0].endswith('COMMIT;'))
 
+    def test_v153_duplicate_image_price_migration_keeps_268_history(self):
+        before = {**self.before, **upgrade.IMAGE_8K_SQL}
+        target = {**before, **upgrade.IMAGE_8K_DUPLICATE_SQL}
+        files = upgrade.validate(upgrade.IMAGE_8K_DUPLICATE_RELEASE, before, target, self.sql)
+        self.assertEqual(['253_group_image_price_8k.sql'], [item[0] for item in files])
+        original = (self.sql / '268_group_image_price_8k.sql').read_text(encoding='utf8').replace('\r\n', '\n').strip()
+        duplicate = files[0][2]
+        self.assertEqual(original, duplicate)
+        executed = []
+        upgrade.apply(files, lambda _, sql: executed.append(sql), None, 'app')
+        self.assertEqual(len(executed), 1)
+        self.assertIn('ADD COLUMN IF NOT EXISTS image_price_8k DECIMAL(20,8)', executed[0])
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('253_group_image_price_8k.sql'", executed[0])
+        self.assertTrue(executed[0].endswith('COMMIT;'))
+        with self.assertRaises(ValueError):
+            upgrade.validate(upgrade.IMAGE_8K_DUPLICATE_RELEASE, before, {**target, '999_unreviewed.sql': 'f' * 64}, self.sql)
+
     def test_billing_migration_bound_to_reviewed_candidate(self):
         target = {**self.before, **upgrade.BILLING_SQL}
         files = upgrade.validate(upgrade.BILLING_RELEASE, self.before, target, self.sql)
