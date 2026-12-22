@@ -25,7 +25,7 @@ export class Client {
   async json(...args) { return (await this.request(...args)).json() }
   async download(artifact, directory, index) {
     if (artifact.available === false) throw new Error('Artifact unavailable')
-    const r = await this.request('GET', artifact.content_url)
+    const r = await this.request('GET', artifact.url || artifact.content_url)
     const mime = r.headers.get('content-type')?.split(';')[0].trim()
     const extensions = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'video/mp4': '.mp4', 'audio/mpeg': '.mp3', 'audio/mp3': '.mp3', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/mp4': '.m4a', 'audio/ogg': '.ogg', 'audio/flac': '.flac', 'application/octet-stream': '.bin' }
     if (!extensions[mime]) throw new Error(`Unexpected artifact MIME: ${mime}`)

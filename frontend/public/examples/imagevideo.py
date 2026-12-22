@@ -47,7 +47,7 @@ class Client:
     def download(self, artifact, directory, index):
         if not artifact.get("available", True):
             raise ValueError("Artifact unavailable")
-        with self.request("GET", artifact["content_url"]) as r:
+        with self.request("GET", artifact.get("url") or artifact["content_url"]) as r:
             mime = r.headers.get_content_type()
             extensions = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "video/mp4": ".mp4", "audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mp4": ".m4a", "audio/ogg": ".ogg", "audio/flac": ".flac", "application/octet-stream": ".bin"}
             if mime not in extensions:
