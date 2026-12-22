@@ -3,59 +3,120 @@ import { flushPromises, mount } from '@vue/test-utils'
 import VersionBadge from '../VersionBadge.vue'
 
 const mocks = vi.hoisted(() => ({
-  auth: { isAdmin: true }, get: vi.fn(), request: vi.fn(), info: vi.fn()
+  auth: { isAdmin: true },
+  app: {
+    versionLoading: false,
+    currentVersion: '1.5.0',
+    latestVersion: '1.5.1',
+    hasUpdate: true,
+    releaseInfo: { html_url: '#' },
+    buildType: 'release'
+  },
+  fetchVersion: vi.fn(),
+  clearVersionCache: vi.fn(),
+  performUpdate: vi.fn(),
+  restartService: vi.fn(),
+  getRollbackVersions: vi.fn(),
+  rollback: vi.fn()
 }))
+
 vi.mock('@/stores', () => ({
   useAuthStore: () => mocks.auth,
-  useAppStore: () => ({ showInfo: mocks.info, showError: vi.fn() })
+  useAppStore: () => ({
+    ...mocks.app,
+    fetchVersion: mocks.fetchVersion,
+    clearVersionCache: mocks.clearVersionCache
+  })
 }))
+
 vi.mock('@/api/admin/system', () => ({
-  default: {}, getImageDeployment: mocks.get, requestImageDeployment: mocks.request
+  performUpdate: mocks.performUpdate,
+  restartService: mocks.restartService,
+  getRollbackVersions: mocks.getRollbackVersions,
+  rollback: mocks.rollback
 }))
-vi.mock('@/composables/useStepUp', () => ({ useStepUp: () => ({ run: (fn: () => unknown) => fn() }) }))
+
+vi.mock('@/composables/useClipboard', () => ({
+  useClipboard: () => ({ copied: false, copyToClipboard: vi.fn() })
+}))
+
+vi.mock('vue-i18n', () => ({
+  useI18n: () => ({ t: (key: string) => key })
+}))
 
 function mountBadge() {
   return mount(VersionBadge, {
-    props: { version: '1.5.0' },
-    global: { stubs: {
-      TotpStepUpDialog: true,
-      BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }
-    } }
+    props: { version: '1.5.0' }
   })
 }
+
 describe('VersionBadge', () => {
   beforeEach(() => {
     mocks.auth.isAdmin = true
-    mocks.get.mockResolvedValue({ enabled: true, current: 'v1.5.0', job: null,
-      releases: [{ version: 'v1.6.0', notes: 'release notes' }, { version: 'v1.5.1' }],
-      rollbacks: ['v1.4.4', 'v1.4.3'] })
-    mocks.request.mockResolvedValue({ job: { id: 'test', status: 'queued', phase: 'received' } })
+    mocks.app.versionLoading = false
+    mocks.app.currentVersion = '1.5.0'
+    mocks.app.latestVersion = '1.5.1'
+    mocks.app.hasUpdate = true
+    mocks.app.releaseInfo = { html_url: '#' }
+    mocks.app.buildType = 'release'
+    mocks.performUpdate.mockResolvedValue({ need_restart: true })
+    mocks.restartService.mockResolvedValue({ boot_id: 'new-worker' })
   })
-  afterEach(() => { vi.clearAllMocks() })
-  it('shows only the version to non-admins', () => {
+
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('shows only the static version to non-admins', () => {
     mocks.auth.isAdmin = false
+
     const wrapper = mountBadge()
+
     expect(wrapper.text()).toBe('v1.5.0')
-    expect(mocks.get).not.toHaveBeenCalled()
+    expect(mocks.fetchVersion).not.toHaveBeenCalled()
     wrapper.unmount()
   })
-  it.each([
-    ['deploy', 'release-version', 'v1.5.1', '在线更新'],
-    ['rollback', 'rollback-version', 'v1.4.3', '回退版本']
-  ])('confirms the selected target before %s', async (action, select, version, label) => {
+
+  it('opens the current version panel and renders update information', async () => {
     const wrapper = mountBadge()
-    await flushPromises()
+
+    expect(mocks.fetchVersion).toHaveBeenCalledWith(false)
     expect(wrapper.text()).toBe('v1.5.0')
-    expect(wrapper.find('[aria-label="有新版本"]').exists()).toBe(true)
+
     await wrapper.get('button').trigger('click')
+
+    expect(wrapper.text()).toContain('version.currentVersion')
+    expect(wrapper.text()).toContain('version.latestVersion: v1.5.1')
+    expect(wrapper.text()).toContain('version.updateNow')
+    wrapper.unmount()
+  })
+
+  it('runs the update and exposes the restart action after success', async () => {
+    const wrapper = mountBadge()
+
+    await wrapper.get('button').trigger('click')
+    const updateButton = wrapper.findAll('button').find((button) =>
+      button.text().includes('version.updateNow')
+    )
+    expect(updateButton).toBeDefined()
+
+    await updateButton!.trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('release notes')
-    await wrapper.get('#' + select).setValue(version)
-    await wrapper.findAll('button').find(b => b.text() === label)!.trigger('click')
-    expect(mocks.request).not.toHaveBeenCalled()
-    await wrapper.findAll('button').find(b => b.text() === '确认执行')!.trigger('click')
-    await flushPromises()
-    expect(mocks.request).toHaveBeenCalledWith({ action, version, current_version: 'v1.5.0', confirm: true })
+
+    expect(mocks.performUpdate).toHaveBeenCalledOnce()
+    expect(mocks.clearVersionCache).toHaveBeenCalledOnce()
+    expect(wrapper.text()).toContain('version.restartNow')
+    wrapper.unmount()
+  })
+
+  it('does not show an update action when the instance is current', async () => {
+    mocks.app.hasUpdate = false
+
+    const wrapper = mountBadge()
+    await wrapper.get('button').trigger('click')
+
+    expect(wrapper.text()).toContain('version.upToDate')
+    expect(wrapper.text()).not.toContain('version.updateNow')
     wrapper.unmount()
   })
 })
