@@ -585,7 +585,7 @@ func (e *Engine) completeProcessing(ctx context.Context, t StoredTask, account A
 		return e.deferTask(ctx, t, "Temporary upstream query failure")
 	}
 	path := t.ResultPath
-	if len(result.Response) > 0 && !(t.State == "completed" && t.ResultPath != "" && previous != nil) {
+	if len(result.Response) > 0 && (t.State != "completed" || t.ResultPath == "" || previous == nil) {
 		var object map[string]any
 		unchanged := previous != nil && result.Status == "in_progress" && json.Unmarshal(result.Response, &object) == nil && equivalentPoll(t, result, previous, object)
 		if !unchanged && json.Valid(result.Response) {
