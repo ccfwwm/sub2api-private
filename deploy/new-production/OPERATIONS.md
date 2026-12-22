@@ -1,5 +1,9 @@
 # Sub2API production deployment
 
+**Start with the [中文发布、验收与回滚清单](RELEASE_CN.md).** Use GitHub Actions for routine
+releases. Do not manually stop, restart or recreate a serving container. Host installation
+instructions below are for provisioning or explicitly scoped maintenance, not release steps.
+
 Production runs on the host known locally as `aicodeme`. After changing hosts, check the connection through **Sub2API Release** from `main` with `verify_only=true` and the current live tag. This exercises the same SSH configuration as release staging, compares the live version with the tag and skips building, publishing and deploying. **Production Deployment** with `action=verify` checks the standalone path.
 
 Repository and `production` environment settings use `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`. Each repository has its own forced-command key. Keep strict host-key verification enabled. Never reuse a key from the retired host.
@@ -33,9 +37,9 @@ If verification fails, the gateway restores the previous upstream, Compose confi
 
 For the Image Studio sidebar, place a root-owned `/app/data/.image-studio.json` with read permission for the application's group. Use `origin` for GPTImageWeb's public origin and `secret` for the same server credential configured in GPTImageWeb. The application reads this file at startup when neither `IMAGE_STUDIO_ORIGIN` nor `IMAGE_STUDIO_SECRET` is set. Deploy GPTImageWeb first.
 
-Use `action=deploy` to retry a published release, `action=prepare` for a production-snapshot rehearsal, and `action=rollback` with a successful deployment job ID to restore the previous application and documentation images. Rollback keeps the live database and its writes. An interrupted workflow leaves the detached host job running. Inspect the existing receipt before retrying.
+Use `action=deploy` only for an approved release with an identical migration inventory. Use `action=rollback` with a successful host deployment job ID (not an Actions run ID) to restore the previous application and documentation images. Rollback keeps the live database and its writes. An interrupted workflow can leave the detached host job running. Inspect the existing receipt before retrying.
 
-Use `action=deploy-reviewed` for v1.3.67. The installed `reviewed_upgrade.py` authorizes the exact migration SHA-256. The gateway backs up PostgreSQL once, restores it offline, checks protected table fingerprints, applies migration 265 to the clone and starts both the previous and candidate application images against it. Only then does it apply the same SQL to production and switch images. Other migrations need a separate review and a host-installed checksum authorization.
+For each new migration, independently review the SQL and compatibility, back up the installed `reviewed_upgrade.py` and install the reviewed version-bound checksums on the host. Run `action=prepare` first. The gateway backs up PostgreSQL, restores it offline, checks protected table fingerprints, applies reviewed migrations to the clone and starts both previous and candidate images against it. Verify the rehearsal succeeded without production changes. Only then run `action=deploy-reviewed` to repeat the rehearsal, apply the approved SQL and switch traffic.
 
 Install the versioned gateway modules and backup units as root before the first deployment. Release archives cannot replace these modules. Daily backups run at 03:00 Beijing time and retain 14 days. On Sunday at 04:00 the recovery job restores the latest backup into a network-isolated PostgreSQL container and verifies table fingerprints. Receipts and backups are private under `/var/lib/codeme-deploy/sub2api`.
 

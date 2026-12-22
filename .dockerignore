@@ -88,6 +88,8 @@ issues/
 CLAUDE.md
 
 # Local audit artifacts never enter image build context
+docs-local/
+.playwright-mcp/
 output/
 backend/.gocache/
 **/__pycache__/

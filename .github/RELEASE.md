@@ -1,5 +1,9 @@
 # Public releases
 
+For managed production follow the [release and rollback checklist](../deploy/new-production/RELEASE_CN.md)
+and [host operations guide](../deploy/new-production/OPERATIONS.md). Never restart or recreate
+live containers directly. Publishing, staging and switching traffic are separate operations.
+
 Sub2API releases are public from v1.2.19 onward. The existing repository and
 package names are retained so production manifests and rollback references remain
 valid; `sub2api-private` is now a legacy name, not a visibility requirement.
@@ -14,10 +18,12 @@ valid; `sub2api-private` is now a legacy name, not a visibility requirement.
   `finalize-private-release.yml` with the original tag, exact application and docs
   digests, and source build run. It verifies provenance and reruns image checks
   and deployment rehearsals before publishing; it does not move the source tag.
-- After a stable publication, the release workflow calls **Production Deployment**.
-  An unchanged migration inventory permits the application-only path. The
-  documentation image is reused when its inputs match.
-- v1.3.67 uses **Production Deployment** with `action=deploy-reviewed`. See the
-  [production operations guide](../deploy/new-production/OPERATIONS.md).
+- Since v1.5.0 the normal release workflow calls **Production Deployment** with
+  `action=stage`. Success does not mean traffic switched. After approval, use
+  `deploy` for identical migration inventories, or track an administrator's
+  existing online update. Never submit both.
+- New migrations require independent review and host installation of the
+  version-bound checksums. Run `prepare`, verify the rehearsal, then run
+  `deploy-reviewed`. Confirm the live version, completed drain and rollback receipt.
 - Production credentials, database dumps, backups and operational logs are never
   release assets. Existing deployment paths keep their names for compatibility.

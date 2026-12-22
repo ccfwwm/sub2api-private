@@ -1,5 +1,7 @@
 # Sub2API 服务器管理脚本
 
+> 历史管理器说明，不是当前生产操作入口。请使用 [GitHub Actions 蓝绿发布手册](../new-production/RELEASE_CN.md)，不要在生产执行下列旧命令。
+
 服务器入口：`/root/sub2api-manage`。脚本通过 systemd 启动后台任务，SSH 断开后继续执行。所有写操作有全局互斥锁；重复操作会被拒绝。启动命令返回 JOB_ID 只表示任务已提交，必须检查最终状态。
 
 ## 查看任务和日志

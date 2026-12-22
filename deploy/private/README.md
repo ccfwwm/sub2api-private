@@ -1,12 +1,11 @@
 # Sub2API 公开版本发布与生产交接
 
 从 `v1.2.19` 起，源码仓库、正式 GitHub Release、应用镜像和文档镜像均公开发布。源码仓库为 `ccfwwm/sub2api-private`，镜像为 `ghcr.io/ccfwwm/sub2api-private` 和 `ghcr.io/ccfwwm/sub2api-private-docs`；名称中的 `private` 以及现有部署目录仅为兼容历史清单和回滚引用而保留，不代表可见性。当前发布规则见 [Public releases](../../.github/RELEASE.md)。
-当前私有代码基于上游 `v0.2.19`，精确提交和版本说明记录在 `deploy/private-release.json`。旧版本及其恢复材料保留历史用途，不能代替当前发布流程。
+上游基线元数据记录在 `deploy/private-release.json`。下文旧版本及其恢复材料仅供历史核对，不能代替[当前生产发布流程](../new-production/RELEASE_CN.md)。
 
 ## 发布不等于部署
 
-推送 main 只运行 CI。推送正式标签或手动运行 **Sub2API Release** 时，使用同一提交完成测试、镜像构建、隔离启动检查，验证仓库和两个镜像包均公开且可匿名拉取，再公开发布带有提交、digest 和迁移 SHA-256 清单的 `deployment.json`。已发布的标签和镜像摘要保持不可变。发布流程不调用生产部署工作流；生产切换必须独立执行 **Manual Production Deployment** 或已授权的宿主机管理命令。
-任何构建或发布流程都不连接生产。**Manual Production Deployment** 仅支持 `workflow_dispatch`，保留请求排空、备份、恢复演练和精确迁移门禁。宿主机管理命令支持在用户明确要求时使用 `--immediate` 跳过排空等待，其余校验不跳过。
+推送 main 不上线。自 v1.5.0 起，正式 **Sub2API Release** 默认调用 **Production Deployment** 暂存已验证归档。获准上线后按迁移清单选择 `deploy`，或在独立审核及 `prepare` 演练通过后执行 `deploy-reviewed`。禁止直接动生产容器、绕过排空或并发提交作业。
 
 ### v1.2.15 的受审迁移
 

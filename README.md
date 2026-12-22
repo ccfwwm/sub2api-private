@@ -237,6 +237,9 @@ Nginx drops headers containing underscores by default (e.g. `session_id`), which
 
 ## Deployment
 
+> For this project's managed production use the [blue/green release checklist](deploy/new-production/RELEASE_CN.md).
+> The self-hosting instructions below are not a production upgrade procedure.
+
 ### Method 1: Script Installation (Recommended)
 
 One-click installation script that downloads pre-built binaries from GitHub Releases.

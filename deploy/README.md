@@ -1,5 +1,8 @@
 # Sub2API Deployment Files
 
+> **Managed production:** use the [production release checklist](new-production/RELEASE_CN.md).
+> The installation and container commands below are for self-hosting, not production updates on this project.
+
 This directory contains files for deploying Sub2API on Linux servers and Apple-silicon Macs.
 
 ## Deployment Methods

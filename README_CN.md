@@ -263,6 +263,8 @@ fast_mode = true
 
 ## 部署方式
 
+> **本项目托管生产环境**请走 [GitHub Actions 蓝绿发布流程](deploy/new-production/RELEASE_CN.md)。以下是自托管安装方法，不用于更新或重启现有生产实例。
+
 ### 方式一：脚本安装（推荐）
 
 一键安装脚本，自动从 GitHub Releases 下载预编译的二进制文件。

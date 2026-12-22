@@ -2,16 +2,16 @@
 
 > 本文档记录项目环境配置、常见坑点和注意事项，供 Claude Code 和团队成员参考。
 
-## 私有项目当前开发分支
+## 项目分支与生产发布
 
-本工作区使用私有仓库 `ccfwwm/sub2api-private`，`origin` 指向该仓库。自 2026-10-14 起，后续常规开发直接使用 `main`，其跟踪分支为 `origin/main`；不要将本地 `main` 配置为跟踪官方 `upstream/main`。同步官方代码时保留本项目的私有定制。普通 push 不部署生产，正式 Release 通过现有备份、恢复演练及受限主机管理器部署。
+本工作区的 `origin` 是公开仓库 `ccfwwm/sub2api-private`；`main` 跟踪 `origin/main`，不能改为跟踪 `upstream/main`。同步上游时保留项目定制。先读 [AGENTS.md](AGENTS.md) 和[生产发布手册](deploy/new-production/RELEASE_CN.md)。普通 push 不部署，正式 Release 默认只暂存。上线由 GitHub Actions 蓝绿切换，禁止手动重启生产容器。
 
 ## 一、项目基本信息
 
 | 项目 | 说明 |
 |------|------|
 | **上游仓库** | Wei-Shaw/sub2api |
-| **Fork 仓库** | bayma888/sub2api-bmai |
+| **发布仓库** | ccfwwm/sub2api-private |
 | **技术栈** | Go 后端 (Ent ORM + Gin) + Vue3 前端 (pnpm) |
 | **数据库** | PostgreSQL 16 + Redis |
 | **包管理** | 后端: go modules, 前端: **pnpm**（不是 npm） |
