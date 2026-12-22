@@ -682,6 +682,11 @@ func (s *OpenAIGatewayService) handleStreamingResponseWithReasoning(ctx context.
 						return
 					}
 				}
+				if !outputStarted && !cyberHit && isOpenAIStreamDeterministicClientError(dataBytes, failedMessage) {
+					clientMsg := sanitizeOpenAIPassthroughClientErrorText(account, failedMessage)
+					MarkOpsRequestScopedError(c, openAIUpstreamClientErrorFallbackType)
+					setOpsUpstreamError(c, http.StatusBadRequest, clientMsg, "")
+				}
 				forceFlushFailedEvent = true
 				sawFailedEvent = true
 				terminalFailurePending = !codexFailureTerminal || eventType == "response.failed"
