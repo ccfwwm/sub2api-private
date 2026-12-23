@@ -82,9 +82,8 @@
                       @change="config.expiry = toExpiry(($event.target as HTMLInputElement).value)" />
                   </label>
                 </div>
-                <span v-if="config.free" class="text-xs text-emerald-600">{{ t('admin.groups.form.freeGroup') }}</span>
                 <!-- 专属倍率输入 -->
-                <div v-else class="flex flex-shrink-0 items-center gap-3">
+                <div class="flex flex-shrink-0 items-center gap-3">
                   <label class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
                   <input
                     type="number"
@@ -223,7 +222,6 @@ interface GroupRateConfig {
   groupName: string
   platform: GroupPlatform
   isExclusive: boolean
-  free: boolean
   defaultRate: number
   customRate: number | null
   autoGranted: boolean
@@ -286,8 +284,7 @@ const load = async () => {
       }) ?? false,
       platform: g.platform,
       isExclusive: g.is_exclusive,
-      free: !!g.free_group,
-      defaultRate: g.free_group ? 0 : g.rate_multiplier,
+      defaultRate: g.rate_multiplier,
       customRate: userGroupRates[g.id] ?? null,
       // 专属分组：检查是否在 allowed_groups 中
       // 公开分组：未开启限制时恒可用；开启后同样以 allowed_groups 为准
@@ -367,7 +364,6 @@ const handleSave = async () => {
     // - 原本有专属倍率但现在被清空: 设置为 null（表示删除）
     const groupRates: Record<number, number | null> = {}
     for (const c of groupConfigs.value) {
-      if (c.free) continue
       const hadOriginalRate = originalGroupRates.value[c.groupId] !== undefined
 
       if (c.customRate !== null) {

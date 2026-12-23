@@ -150,7 +150,6 @@ type PriceCard struct {
 type Identity struct {
 	LegacyImageFormat                      string            `json:"legacy_image_format,omitempty"`
 	PlatformBaseline                       map[string]string `json:"platform_baseline,omitempty"`
-	FreeGroup                              bool              `json:"free_group,omitempty"`
 	UserConcurrencyLimit                   int               `json:"user_concurrency_limit,omitempty"`
 	UserID, KeyID, GroupID, SubscriptionID int64
 	Platform                               string

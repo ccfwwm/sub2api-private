@@ -10,9 +10,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestAccountWithoutCapacityRejectsRequestsEvenInLimitedGroup(t *testing.T) {
+	srv := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: srv.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+	cache := NewConcurrencyCache(client, 15, 900)
+	ctx := service.WithConcurrencyGroup(context.Background(), &service.Group{ID: 11, UserConcurrencyLimit: 1})
+	for _, limit := range []int{0, -1} {
+		ok, err := cache.AcquireAccountSlot(ctx, 7, limit, "request")
+		require.NoError(t, err)
+		require.False(t, ok)
+	}
+	n, err := cache.GetAccountConcurrency(ctx, 7)
+	require.NoError(t, err)
+	require.Zero(t, n)
+}
+
 func TestUserGroupConcurrencyLimitSharesAcrossAPIKeys(t *testing.T) {
 	redisServer := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
 	cache := NewConcurrencyCache(client, 15, 900)
 	ctx := service.WithConcurrencyGroup(context.Background(), &service.Group{ID: 11, UserConcurrencyLimit: 1})
 
@@ -41,6 +58,7 @@ func TestUserGroupConcurrencyLimitSharesAcrossAPIKeys(t *testing.T) {
 func TestUserGroupConcurrencyLimitKeepsUserLimitIndependent(t *testing.T) {
 	redisServer := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: redisServer.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
 	cache := NewConcurrencyCache(client, 15, 900)
 	ctx := service.WithConcurrencyGroup(context.Background(), &service.Group{ID: 12, UserConcurrencyLimit: 2})
 
@@ -60,7 +78,8 @@ func TestUserGroupGlobalAndLiveIsolation(t *testing.T) {
 	srv := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: srv.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
-	c := NewConcurrencyCache(client, 15, 900).(*concurrencyCache)
+	c, valid := NewConcurrencyCache(client, 15, 900).(*concurrencyCache)
+	require.True(t, valid)
 	ctx := context.Background()
 	group := func(id int64, n int) context.Context {
 		return service.WithConcurrencyGroup(ctx, &service.Group{ID: id, UserConcurrencyLimit: n})
@@ -99,7 +118,8 @@ func TestGroupSlotIncludesDurableJobsAndReleasesOnError(t *testing.T) {
 	srv := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: srv.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
-	c := NewConcurrencyCache(client, 15, 900).(*concurrencyCache)
+	c, valid := NewConcurrencyCache(client, 15, 900).(*concurrencyCache)
+	require.True(t, valid)
 	slots := service.NewConcurrencyService(c)
 	ctx := service.WithConcurrencyGroup(context.Background(), &service.Group{ID: 7, UserConcurrencyLimit: 2})
 	jobs := 1

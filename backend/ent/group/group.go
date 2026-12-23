@@ -148,8 +148,6 @@ const (
 	FieldRpmLimit = "rpm_limit"
 	// FieldUserConcurrencyLimit holds the string denoting the user_concurrency_limit field in the database.
 	FieldUserConcurrencyLimit = "user_concurrency_limit"
-	// FieldFreeGroup holds the string denoting the free_group field in the database.
-	FieldFreeGroup = "free_group"
 	// FieldBusinessRoles holds the string denoting the business_roles field in the database.
 	FieldBusinessRoles = "business_roles"
 	// FieldMaxReasoningEffort holds the string denoting the max_reasoning_effort field in the database.
@@ -305,7 +303,6 @@ var Columns = []string{
 	FieldCodexModelsManifestConfig,
 	FieldRpmLimit,
 	FieldUserConcurrencyLimit,
-	FieldFreeGroup,
 	FieldBusinessRoles,
 	FieldMaxReasoningEffort,
 	FieldMaxReasoningEffortOverLimit,
@@ -454,8 +451,6 @@ var (
 	DefaultRpmLimit int
 	// DefaultUserConcurrencyLimit holds the default value on creation for the "user_concurrency_limit" field.
 	DefaultUserConcurrencyLimit int
-	// DefaultFreeGroup holds the default value on creation for the "free_group" field.
-	DefaultFreeGroup bool
 	// DefaultBusinessRoles holds the default value on creation for the "business_roles" field.
 	DefaultBusinessRoles []string
 	// DefaultMaxReasoningEffort holds the default value on creation for the "max_reasoning_effort" field.
@@ -772,11 +767,6 @@ func ByRpmLimit(opts ...sql.OrderTermOption) OrderOption {
 // ByUserConcurrencyLimit orders the results by the user_concurrency_limit field.
 func ByUserConcurrencyLimit(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUserConcurrencyLimit, opts...).ToFunc()
-}
-
-// ByFreeGroup orders the results by the free_group field.
-func ByFreeGroup(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldFreeGroup, opts...).ToFunc()
 }
 
 // ByMaxReasoningEffort orders the results by the max_reasoning_effort field.

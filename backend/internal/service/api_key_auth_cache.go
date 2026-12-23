@@ -127,7 +127,6 @@ type APIKeyAuthGroupSnapshot struct {
 	// UserConcurrencyLimit 分组内每用户并发上限（0 = 不限制）。
 	BusinessRoles        []string `json:"business_roles,omitempty"`
 	UserConcurrencyLimit int      `json:"user_concurrency_limit"`
-	FreeGroup            bool     `json:"free_group"`
 
 	// MaxReasoningEffort Anthropic/OpenAI 请求的推理强度上限，空字符串表示不限制。
 	MaxReasoningEffort string `json:"max_reasoning_effort,omitempty"`

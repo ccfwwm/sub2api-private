@@ -663,7 +663,6 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		// 成员关系无从校验（前端创建对话框也不展示）。
 		CodexModelsManifestConfig:   normalizeCodexModelsManifestConfig(platform, input.CodexModelsManifestConfig),
 		RPMLimit:                    input.RPMLimit,
-		FreeGroup:                   input.FreeGroup,
 		UserConcurrencyLimit:        input.UserConcurrencyLimit,
 		BusinessRoles:               normalizeBusinessRoles(input.BusinessRoles),
 		MaxReasoningEffort:          maxReasoningEffort,
@@ -1096,9 +1095,6 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	}
 	if input.RPMLimit != nil {
 		group.RPMLimit = *input.RPMLimit
-	}
-	if input.FreeGroup != nil {
-		group.FreeGroup = *input.FreeGroup
 	}
 	if input.UserConcurrencyLimit != nil {
 		if *input.UserConcurrencyLimit < 0 {

@@ -300,7 +300,6 @@ func (Group) Fields() []ent.Field {
 		field.Int("user_concurrency_limit").
 			Default(0).
 			Comment("分组内每用户并发上限，0 表示不限制；与用户级并发同时生效时取较小值"),
-		field.Bool("free_group").Default(false).Comment("免除专属分组用户费用"),
 		field.JSON("business_roles", []string{}).
 			Default([]string{}).
 			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).

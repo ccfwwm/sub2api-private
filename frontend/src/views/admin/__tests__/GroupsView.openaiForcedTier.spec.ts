@@ -258,25 +258,26 @@ describe("GroupsView OpenAI forced service tier", () => {
     const input = form.get<HTMLInputElement>('[data-test="group-user-concurrency"]');
     expect(input.element.value).toBe("0");
     await input.setValue("1");
+    await form.get('[data-test="group-rate-multiplier"]').setValue("0.001");
     await form.get('input[placeholder="admin.groups.enterGroupName"]').setValue("Science");
     await form.findAll("button").find(btn => btn.text().includes("zerowallscience"))!.trigger("click");
     await form.trigger("submit");
     await flushPromises();
     expect(createGroup.mock.calls[0]?.[0]).toMatchObject({
-      user_concurrency_limit: 1, is_exclusive: true, business_roles: ["zerowallscience"],
+      user_concurrency_limit: 1, rate_multiplier: 0.001, is_exclusive: true, business_roles: ["zerowallscience"],
     });
     wrapper.unmount();
   });
 
   it.each([2, 0])("edits the per-user group limit to %i and keeps the linked roles", async (value) => {
     const wrapper = await openEditDialog({
-      ...sourceGroup, user_concurrency_limit: 1, business_roles: ["vip", "student"], is_exclusive: true,
+      ...sourceGroup, rate_multiplier: 0.001, user_concurrency_limit: 1, business_roles: ["vip", "student"], is_exclusive: true,
     });
     const input = wrapper.get<HTMLInputElement>('[data-test="group-user-concurrency"]');
     expect(input.element.value).toBe("1");
     await input.setValue(String(value));
     expect(await submit(wrapper)).toMatchObject({
-      user_concurrency_limit: value, business_roles: ["vip", "student"], is_exclusive: true,
+      user_concurrency_limit: value, rate_multiplier: 0.001, business_roles: ["vip", "student"], is_exclusive: true,
     });
     wrapper.unmount();
   });

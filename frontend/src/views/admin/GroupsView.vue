@@ -277,7 +277,6 @@
                 value ? t("admin.groups.exclusive") : t("admin.groups.public")
               }}
             </span>
-            <div v-if="row.free_group" class="text-xs text-emerald-600">{{ t("admin.groups.form.freeGroup") }}</div>
             <div v-if="row.user_concurrency_limit" class="text-xs">{{ t("admin.groups.form.perUser") }} {{ row.user_concurrency_limit }}</div>
             <div v-if="row.business_roles?.length" class="max-w-44 break-words text-xs">{{ row.business_roles.join(", ") }}</div>
           </template>
@@ -612,6 +611,7 @@
           }}</label>
           <input
             v-model.number="createForm.rate_multiplier"
+            data-test="group-rate-multiplier"
             type="number"
             step="0.001"
             min="0.001"
@@ -649,10 +649,6 @@
         </div>
         <div>
           <label class="input-label">{{ t("admin.groups.form.businessRoles") }}</label>
-          <label class="mb-2 flex items-center gap-2 text-sm">
-            <input v-model="createForm.free_group" type="checkbox" />
-            {{ t("admin.groups.form.freeGroup") }}
-          </label>
           <BusinessRoles v-model="createBusinessRolesText" :options="groups.flatMap(g => g.business_roles ?? [])" :placeholder="t('admin.groups.form.businessRolesPlaceholder')" />
           <p class="input-hint">{{ t("admin.groups.form.businessRolesHint") }}</p>
         </div>
@@ -702,7 +698,7 @@
             </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
-            <Toggle v-model="createForm.is_exclusive" :disabled="createForm.free_group || !!createBusinessRolesText.trim()" />
+            <Toggle v-model="createForm.is_exclusive" :disabled="!!createBusinessRolesText.trim()" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 createForm.is_exclusive
@@ -2241,6 +2237,7 @@
           }}</label>
           <input
             v-model.number="editForm.rate_multiplier"
+            data-test="group-rate-multiplier"
             type="number"
             step="0.001"
             min="0.001"
@@ -2277,10 +2274,6 @@
         </div>
         <div>
           <label class="input-label">{{ t("admin.groups.form.businessRoles") }}</label>
-          <label class="mb-2 flex items-center gap-2 text-sm">
-            <input v-model="editForm.free_group" type="checkbox" />
-            {{ t("admin.groups.form.freeGroup") }}
-          </label>
           <BusinessRoles v-model="editBusinessRolesText" :options="groups.flatMap(g => g.business_roles ?? [])" :placeholder="t('admin.groups.form.businessRolesPlaceholder')" />
           <p class="input-hint">{{ t("admin.groups.form.businessRolesHint") }}</p>
         </div>
@@ -2327,7 +2320,7 @@
             </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
-            <Toggle v-model="editForm.is_exclusive" :disabled="editForm.free_group || !!editBusinessRolesText.trim()" />
+            <Toggle v-model="editForm.is_exclusive" :disabled="!!editBusinessRolesText.trim()" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 editForm.is_exclusive
@@ -5029,7 +5022,6 @@ const createForm = reactive({
   // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
   rpm_limit: 0 as number,
   user_concurrency_limit: 0 as number,
-  free_group: false,
   max_reasoning_effort: "",
   max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
   reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
@@ -5401,7 +5393,6 @@ const editForm = reactive({
   // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
   rpm_limit: 0 as number,
   user_concurrency_limit: 0 as number,
-  free_group: false,
   max_reasoning_effort: "",
   max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
   reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
@@ -5807,12 +5798,12 @@ const openCreateModal = () => {
   loadModelAllowlistCandidates("create", 0, createForm.platform);
 };
 
-watch([() => createForm.free_group, createBusinessRolesText], ([free, roles]) => {
-  if (free || roles.trim()) createForm.is_exclusive = true;
+watch(createBusinessRolesText, (roles) => {
+  if (roles.trim()) createForm.is_exclusive = true;
 });
 
-watch([() => editForm.free_group, editBusinessRolesText], ([free, roles]) => {
-  if (free || roles.trim()) editForm.is_exclusive = true;
+watch(editBusinessRolesText, (roles) => {
+  if (roles.trim()) editForm.is_exclusive = true;
 });
 
 const closeCreateModal = () => {
@@ -5878,7 +5869,6 @@ const closeCreateModal = () => {
   createForm.copy_accounts_from_group_ids = [];
   createForm.rpm_limit = 0;
   createForm.user_concurrency_limit = 0;
-  createForm.free_group = false;
   createForm.max_reasoning_effort = "";
   createForm.max_reasoning_effort_over_limit = reasoningEffortOverLimitDowngrade;
   createForm.reasoning_effort_mappings = [];
@@ -6209,7 +6199,6 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.mcp_xml_inject = group.mcp_xml_inject ?? true;
   editForm.copy_accounts_from_group_ids = []; // 复制账号字段每次编辑时重置为空
   editForm.rpm_limit = group.rpm_limit ?? 0;
-  editForm.free_group = group.free_group ?? false;
   editForm.user_concurrency_limit = group.user_concurrency_limit ?? 0;
   editForm.max_reasoning_effort = normalizeReasoningEffortForPlatform(
     group.platform,
@@ -6268,7 +6257,6 @@ const closeEditModal = () => {
   editModelRoutingRules.value = [];
   editForm.copy_accounts_from_group_ids = [];
   editForm.user_concurrency_limit = 0;
-  editForm.free_group = false;
   editBusinessRolesText.value = "";
   editForm.peak_rate_enabled = false;
   editForm.peak_start = "";

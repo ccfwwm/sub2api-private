@@ -347,7 +347,7 @@ func (s *Store) createTask(ctx context.Context, snapshot Snapshot, accountID int
 	if e != nil {
 		return StoredTask{}, e
 	}
-	if identity.SubscriptionID == 0 && !identity.FreeGroup {
+	if identity.SubscriptionID == 0 {
 		if s.LegacyBalanceHeld != nil {
 			held, err := s.LegacyBalanceHeld(ctx, identity.UserID)
 			if err != nil {

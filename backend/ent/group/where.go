@@ -345,11 +345,6 @@ func UserConcurrencyLimit(v int) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldUserConcurrencyLimit, v))
 }
 
-// FreeGroup applies equality check predicate on the "free_group" field. It's identical to FreeGroupEQ.
-func FreeGroup(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldFreeGroup, v))
-}
-
 // MaxReasoningEffort applies equality check predicate on the "max_reasoning_effort" field. It's identical to MaxReasoningEffortEQ.
 func MaxReasoningEffort(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldMaxReasoningEffort, v))
@@ -2633,16 +2628,6 @@ func UserConcurrencyLimitLT(v int) predicate.Group {
 // UserConcurrencyLimitLTE applies the LTE predicate on the "user_concurrency_limit" field.
 func UserConcurrencyLimitLTE(v int) predicate.Group {
 	return predicate.Group(sql.FieldLTE(FieldUserConcurrencyLimit, v))
-}
-
-// FreeGroupEQ applies the EQ predicate on the "free_group" field.
-func FreeGroupEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldEQ(FieldFreeGroup, v))
-}
-
-// FreeGroupNEQ applies the NEQ predicate on the "free_group" field.
-func FreeGroupNEQ(v bool) predicate.Group {
-	return predicate.Group(sql.FieldNEQ(FieldFreeGroup, v))
 }
 
 // MaxReasoningEffortEQ applies the EQ predicate on the "max_reasoning_effort" field.

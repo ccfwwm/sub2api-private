@@ -1218,20 +1218,6 @@ func (_u *GroupUpdate) AddUserConcurrencyLimit(v int) *GroupUpdate {
 	return _u
 }
 
-// SetFreeGroup sets the "free_group" field.
-func (_u *GroupUpdate) SetFreeGroup(v bool) *GroupUpdate {
-	_u.mutation.SetFreeGroup(v)
-	return _u
-}
-
-// SetNillableFreeGroup sets the "free_group" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableFreeGroup(v *bool) *GroupUpdate {
-	if v != nil {
-		_u.SetFreeGroup(*v)
-	}
-	return _u
-}
-
 // SetBusinessRoles sets the "business_roles" field.
 func (_u *GroupUpdate) SetBusinessRoles(v []string) *GroupUpdate {
 	_u.mutation.SetBusinessRoles(v)
@@ -2041,9 +2027,6 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedUserConcurrencyLimit(); ok {
 		_spec.AddField(group.FieldUserConcurrencyLimit, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.FreeGroup(); ok {
-		_spec.SetField(group.FieldFreeGroup, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.BusinessRoles(); ok {
 		_spec.SetField(group.FieldBusinessRoles, field.TypeJSON, value)
@@ -3577,20 +3560,6 @@ func (_u *GroupUpdateOne) AddUserConcurrencyLimit(v int) *GroupUpdateOne {
 	return _u
 }
 
-// SetFreeGroup sets the "free_group" field.
-func (_u *GroupUpdateOne) SetFreeGroup(v bool) *GroupUpdateOne {
-	_u.mutation.SetFreeGroup(v)
-	return _u
-}
-
-// SetNillableFreeGroup sets the "free_group" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableFreeGroup(v *bool) *GroupUpdateOne {
-	if v != nil {
-		_u.SetFreeGroup(*v)
-	}
-	return _u
-}
-
 // SetBusinessRoles sets the "business_roles" field.
 func (_u *GroupUpdateOne) SetBusinessRoles(v []string) *GroupUpdateOne {
 	_u.mutation.SetBusinessRoles(v)
@@ -4430,9 +4399,6 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.AddedUserConcurrencyLimit(); ok {
 		_spec.AddField(group.FieldUserConcurrencyLimit, field.TypeInt, value)
-	}
-	if value, ok := _u.mutation.FreeGroup(); ok {
-		_spec.SetField(group.FieldFreeGroup, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.BusinessRoles(); ok {
 		_spec.SetField(group.FieldBusinessRoles, field.TypeJSON, value)

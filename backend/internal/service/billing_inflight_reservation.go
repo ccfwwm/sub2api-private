@@ -330,7 +330,7 @@ func (s *BillingCacheService) reserveInflight(ctx context.Context, user *User, g
 	if capped && cfg.MaxReservationUSD > 0 && estimate > cfg.MaxReservationUSD {
 		estimate = cfg.MaxReservationUSD
 	}
-	if group.IsFreeGroup() || estimate <= 0 || math.IsNaN(estimate) || math.IsInf(estimate, 0) {
+	if estimate <= 0 || math.IsNaN(estimate) || math.IsInf(estimate, 0) {
 		return nil, nil
 	}
 	rc, ok := s.cache.(InflightBalanceReservationCache)
@@ -801,7 +801,7 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 	pricingAt := inflightPricingAt(ctx)
 	textRate, imageRate := d.rates(ctx, apiKey, pricingAt)
 	if textRate <= 0 && imageRate <= 0 {
-		// 免费分组：不计费，也无需预留。
+		// 没有可计价项目时无需预留。
 		return 0, true
 	}
 	composite := apiKey.Group != nil && apiKey.Group.Platform == PlatformComposite

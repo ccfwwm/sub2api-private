@@ -165,7 +165,6 @@ type Group struct {
 	// RPMLimit 分组级每分钟请求数上限（0 = 不限制），设置后覆盖用户级 rpm_limit。
 	RPMLimit                int      `json:"rpm_limit"`
 	UserConcurrencyLimit    int      `json:"user_concurrency_limit"`
-	FreeGroup               bool     `json:"free_group"`
 	BusinessRoles           []string `json:"business_roles,omitempty"`
 	EffectiveRateMultiplier *float64 `json:"effective_rate_multiplier,omitempty"`
 	// MaxReasoningEffort Anthropic/OpenAI 请求的推理强度上限，空字符串表示不限制。

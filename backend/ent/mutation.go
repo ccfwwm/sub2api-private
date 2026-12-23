@@ -23296,7 +23296,6 @@ type GroupMutation struct {
 	addrpm_limit                            *int
 	user_concurrency_limit                  *int
 	adduser_concurrency_limit               *int
-	free_group                              *bool
 	business_roles                          *[]string
 	appendbusiness_roles                    []string
 	max_reasoning_effort                    *string
@@ -26693,42 +26692,6 @@ func (m *GroupMutation) ResetUserConcurrencyLimit() {
 	m.adduser_concurrency_limit = nil
 }
 
-// SetFreeGroup sets the "free_group" field.
-func (m *GroupMutation) SetFreeGroup(b bool) {
-	m.free_group = &b
-}
-
-// FreeGroup returns the value of the "free_group" field in the mutation.
-func (m *GroupMutation) FreeGroup() (r bool, exists bool) {
-	v := m.free_group
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldFreeGroup returns the old "free_group" field's value of the Group entity.
-// If the Group object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *GroupMutation) OldFreeGroup(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldFreeGroup is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldFreeGroup requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldFreeGroup: %w", err)
-	}
-	return oldValue.FreeGroup, nil
-}
-
-// ResetFreeGroup resets all changes to the "free_group" field.
-func (m *GroupMutation) ResetFreeGroup() {
-	m.free_group = nil
-}
-
 // SetBusinessRoles sets the "business_roles" field.
 func (m *GroupMutation) SetBusinessRoles(s []string) {
 	m.business_roles = &s
@@ -27409,7 +27372,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 74)
+	fields := make([]string, 0, 73)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -27608,9 +27571,6 @@ func (m *GroupMutation) Fields() []string {
 	if m.user_concurrency_limit != nil {
 		fields = append(fields, group.FieldUserConcurrencyLimit)
 	}
-	if m.free_group != nil {
-		fields = append(fields, group.FieldFreeGroup)
-	}
 	if m.business_roles != nil {
 		fields = append(fields, group.FieldBusinessRoles)
 	}
@@ -27772,8 +27732,6 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.RpmLimit()
 	case group.FieldUserConcurrencyLimit:
 		return m.UserConcurrencyLimit()
-	case group.FieldFreeGroup:
-		return m.FreeGroup()
 	case group.FieldBusinessRoles:
 		return m.BusinessRoles()
 	case group.FieldMaxReasoningEffort:
@@ -27929,8 +27887,6 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldRpmLimit(ctx)
 	case group.FieldUserConcurrencyLimit:
 		return m.OldUserConcurrencyLimit(ctx)
-	case group.FieldFreeGroup:
-		return m.OldFreeGroup(ctx)
 	case group.FieldBusinessRoles:
 		return m.OldBusinessRoles(ctx)
 	case group.FieldMaxReasoningEffort:
@@ -28415,13 +28371,6 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUserConcurrencyLimit(v)
-		return nil
-	case group.FieldFreeGroup:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetFreeGroup(v)
 		return nil
 	case group.FieldBusinessRoles:
 		v, ok := value.([]string)
@@ -29210,9 +29159,6 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldUserConcurrencyLimit:
 		m.ResetUserConcurrencyLimit()
-		return nil
-	case group.FieldFreeGroup:
-		m.ResetFreeGroup()
 		return nil
 	case group.FieldBusinessRoles:
 		m.ResetBusinessRoles()

@@ -214,7 +214,7 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 				c.Set(string(ContextKeySubscription), subscription)
 			}
 		} else {
-			if !delegateMedia && !apiKey.Group.IsFreeGroup() && apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
+			if !delegateMedia && apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
 				abortWithGoogleError(c, 403, "Insufficient account balance")
 				return
 			}

@@ -31,6 +31,26 @@ func testCard(charges ...Charge) PriceCard {
 	c.Scope.Reference = "1"
 	return c
 }
+func TestLowRateRetainsPositiveQuoteAndReservation(t *testing.T) {
+	card := testCard(baseCharge("request", "task_count", "2"))
+	id := Identity{GroupID: 1, Multiplier: "0.001", TimeMultiplier: "1"}
+	for _, tc := range []struct {
+		override *string
+		want     string
+	}{
+		{nil, "0.00200000"},
+		{pointer("0.02"), "0.04000000"},
+	} {
+		quoteID := id
+		quoteID.VideoOverride = tc.override
+		quoteID.Multiplier = EffectiveMultiplier(Capability{MediaType: "video"}, quoteID)
+		calc, reserve, err := Quote(card, card.Rules[0], Request{}, quoteID)
+		require.NoError(t, err)
+		require.Equal(t, tc.want, calc.Total)
+		require.Equal(t, tc.want, reserve)
+	}
+}
+
 func TestBillingAcceptanceVectors(t *testing.T) {
 	raw, err := os.ReadFile("../../../docs/multimodal/billing-vectors.json")
 	require.NoError(t, err)
@@ -160,18 +180,4 @@ func TestDraftRejectsInvalidTierPricesAndFiniteReserve(t *testing.T) {
 	_, err = money("1000000000000")
 	require.Error(t, err)
 	require.Equal(t, decimal.Zero, decimal.Zero)
-}
-
-func TestFreeGroupBypassesMediaOverridesAndFixedReservation(t *testing.T) {
-	identity := Identity{FreeGroup: true, Multiplier: "2", ImageOverride: pointer("3"), VideoOverride: pointer("4"), TimeMultiplier: "5"}
-	for _, kind := range []string{"image", "video", "audio"} {
-		require.Equal(t, "0", EffectiveMultiplier(Capability{MediaType: kind, MusicRateOverride: pointer("6")}, identity))
-	}
-	card := testCard(baseCharge("second", "artifact_duration", "0.01"))
-	card.Reservation.MaximumCharge = pointer("15")
-	req := Request{Quantities: map[string][]string{"artifact_duration": {"10"}}}
-	sale, hold, err := Quote(card, card.Rules[0], req, identity)
-	require.NoError(t, err)
-	require.Equal(t, "0.00000000", sale.Total)
-	require.Equal(t, "0.00000000", hold)
 }

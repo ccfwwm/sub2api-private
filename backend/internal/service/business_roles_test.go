@@ -23,9 +23,10 @@ func TestGroupConcurrencyAdminRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	repo := &roleTestGroups{}
 	admin := &adminServiceImpl{groupRepo: repo}
-	g, err := admin.CreateGroup(ctx, &CreateGroupInput{Name: "test", RateMultiplier: 1, BusinessRoles: []string{" VIP ", "vip"}})
+	g, err := admin.CreateGroup(ctx, &CreateGroupInput{Name: "test", RateMultiplier: 0.001, BusinessRoles: []string{" VIP ", "vip"}})
 	require.NoError(t, err)
 	require.True(t, g.IsExclusive)
+	require.Equal(t, 0.001, g.RateMultiplier)
 	require.Equal(t, []string{"vip"}, g.BusinessRoles)
 	require.Zero(t, g.UserConcurrencyLimit)
 	repo.getByID = g
@@ -40,20 +41,20 @@ func TestGroupConcurrencyAdminRoundTrip(t *testing.T) {
 		updated, err = admin.UpdateGroup(ctx, g.ID, &UpdateGroupInput{Name: "edited"})
 		require.NoError(t, err)
 		require.Equal(t, limit, updated.UserConcurrencyLimit)
+		require.Equal(t, 0.001, updated.RateMultiplier)
 	}
 }
 
 func TestGroupRoleExpiryAndAuthSnapshot(t *testing.T) {
 	past := time.Now().Add(-time.Minute)
 	u := &User{ID: 2, Concurrency: 7, BusinessRoles: []string{"one", "vip"}, BusinessRoleExpiries: map[string]time.Time{"one": past}}
-	g := &Group{ID: 5, IsExclusive: true, UserConcurrencyLimit: 1, BusinessRoles: []string{"one", "vip"}, FreeGroup: true}
+	g := &Group{ID: 5, IsExclusive: true, UserConcurrencyLimit: 1, BusinessRoles: []string{"one", "vip"}}
 	svc := &APIKeyService{}
 	entry := svc.snapshotFromAPIKey(context.Background(), &APIKey{ID: 6, User: u, UserID: u.ID, Group: g, GroupID: &g.ID})
 	key := svc.snapshotToAPIKey("test", entry)
 	require.Equal(t, 7, key.User.Concurrency)
 	require.Equal(t, 1, key.Group.UserConcurrencyLimit)
 	require.True(t, key.User.CanUseStandardGroup(key.Group))
-	require.True(t, key.Group.IsFreeGroup())
 	key.User.BusinessRoleExpiries["vip"] = past
 	require.False(t, key.User.CanUseStandardGroup(key.Group))
 	key.User.AllowedGroups = []int64{g.ID}
@@ -67,8 +68,8 @@ func TestGroupRoleExpiryAndAuthSnapshot(t *testing.T) {
 	require.False(t, key.User.CanUseStandardGroup(key.Group))
 }
 
-func TestProjectRulesAndFreeGroup(t *testing.T) {
-	for _, bad := range []string{"vip", "free", "admin", "student", "unknown"} {
+func TestProjectRules(t *testing.T) {
+	for _, bad := range []string{"vip", "special", "admin", "student", "unknown"} {
 		_, ok := registrationProjectRoles(bad)
 		require.False(t, ok)
 	}
@@ -84,12 +85,9 @@ func TestProjectRulesAndFreeGroup(t *testing.T) {
 	applyProjectRules(u, rules, map[int64]string{4: "ok"}, true, now)
 	require.Equal(t, []string{"project_school", "zerowallscience"}, u.ActiveBusinessRoles(now))
 	require.Equal(t, []string{"zerowallscience"}, u.ActiveBusinessRoles(now.AddDate(0, 0, 2)))
-	g := &Group{BusinessRoles: u.BusinessRoles, FreeGroup: true}
-	require.Error(t, validateGroupGrants(g))
+	g := &Group{BusinessRoles: u.BusinessRoles}
+	require.NoError(t, validateGroupGrants(g))
 	g.BusinessRoles = []string{"vip"}
 	require.NoError(t, validateGroupGrants(g))
 	require.True(t, g.IsExclusive)
-	text, image := computePeakAwareMultipliers(&APIKey{Group: g}, 1, now)
-	require.Zero(t, text)
-	require.Zero(t, image)
 }

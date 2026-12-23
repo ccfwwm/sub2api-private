@@ -27,7 +27,7 @@ const props = defineProps<{ placeholder: string; options?: string[] }>()
 const value = defineModel<string>({ required: true })
 const expiries = defineModel<Record<string,string>>('expiries')
 const selected = computed(() => parseBusinessRoles(value.value))
-const choices = computed(() => [...new Set(['zerowallscience', 'compainexus', 'vip', 'student', 'free', 'special', ...(props.options ?? []), ...selected.value])])
+const choices = computed(() => [...new Set(['zerowallscience', 'compainexus', 'vip', 'student', 'special', ...(props.options ?? []), ...selected.value])])
 function toggle(role: string) {
   const roles = new Set(selected.value)
   if (roles.has(role)) roles.delete(role)

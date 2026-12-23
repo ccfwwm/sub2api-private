@@ -104,12 +104,11 @@ func (s *APIKeyRepoSuite) TestGetByKeyForAuth_GroupRolesAndConcurrency() {
 		SetGroupGrantExpiries(map[int64]time.Time{group.ID: expires}).Exec(s.ctx)
 	s.Require().NoError(err)
 	s.Require().Zero(read().Group.UserConcurrencyLimit)
-	err = s.client.Group.UpdateOneID(group.ID).SetIsExclusive(true).SetFreeGroup(true).
+	err = s.client.Group.UpdateOneID(group.ID).SetIsExclusive(true).
 		SetBusinessRoles([]string{"vip"}).SetUserConcurrencyLimit(1).Exec(s.ctx)
 	s.Require().NoError(err)
 	k := read()
 	s.Require().Equal(1, k.Group.UserConcurrencyLimit)
-	s.Require().True(k.Group.IsFreeGroup())
 	s.Require().True(k.User.CanUseStandardGroup(k.Group))
 	s.Require().True(k.User.BusinessRoleExpiries["vip"].Equal(expires))
 	s.Require().True(k.User.GroupGrantExpiries[group.ID].Equal(expires))

@@ -137,11 +137,6 @@ func GroupFromServiceShallow(g *service.Group) *Group {
 	}
 	out := groupFromServiceBase(g)
 	out.BusinessRoles = nil // Membership criteria are an admin setting.
-	if g.IsFreeGroup() {
-		out.RateMultiplier = 0
-		out.ImageRateMultiplier = 0
-		out.VideoRateMultiplier = 0
-	}
 	return &out
 }
 
@@ -240,7 +235,6 @@ func groupFromServiceBase(g *service.Group) Group {
 		RequireOAuthOnly:                g.RequireOAuthOnly,
 		RequirePrivacySet:               g.RequirePrivacySet,
 		RPMLimit:                        g.RPMLimit,
-		FreeGroup:                       g.FreeGroup,
 		UserConcurrencyLimit:            g.UserConcurrencyLimit,
 		BusinessRoles:                   append([]string(nil), g.BusinessRoles...),
 		MaxReasoningEffort:              g.MaxReasoningEffort,

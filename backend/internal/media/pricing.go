@@ -486,15 +486,12 @@ func Quote(card PriceCard, rule Rule, req Request, identity Identity) (Calculati
 			}
 		}
 	}
-	if identity.FreeGroup {
-		identity.Multiplier = "0"
-	}
 	calc, e := Calculate(rule, q, identity.Multiplier, identity.TimeMultiplier, "all", nil)
 	if e != nil {
 		return calc, "", e
 	}
 	maximum := calc.Total
-	if !identity.FreeGroup && card.Reservation.MaximumCharge != nil {
+	if card.Reservation.MaximumCharge != nil {
 		d, e := money(*card.Reservation.MaximumCharge)
 		if e != nil {
 			return calc, "", e

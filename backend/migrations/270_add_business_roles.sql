@@ -6,5 +6,4 @@ ALTER TABLE users
     ADD COLUMN IF NOT EXISTS registration_project varchar(64) NOT NULL DEFAULT '';
 
 ALTER TABLE groups
-    ADD COLUMN IF NOT EXISTS free_group boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS business_roles jsonb NOT NULL DEFAULT '[]'::jsonb;

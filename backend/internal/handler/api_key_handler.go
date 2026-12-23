@@ -340,7 +340,7 @@ func (h *APIKeyHandler) GetAvailableGroups(c *gin.Context) {
 	out := make([]dto.Group, 0, len(groups))
 	for i := range groups {
 		group := dto.GroupFromService(&groups[i]).Localized(c.GetHeader("Accept-Language"))
-		if rate, ok := rates[group.ID]; ok && !groups[i].IsFreeGroup() {
+		if rate, ok := rates[group.ID]; ok {
 			group.EffectiveRateMultiplier = &rate
 		}
 		out = append(out, *group)

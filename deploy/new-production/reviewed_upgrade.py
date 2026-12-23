@@ -40,7 +40,7 @@ IMAGE_8K_DUPLICATE_SQL = {'253_group_image_price_8k.sql': '374502b6fb23349053fa7
 BUSINESS_ACCESS_RELEASE = 'v1.5.14'
 BUSINESS_ACCESS_SQL = {
     '269_add_group_user_concurrency_limit.sql': 'cd4dec9f10d0f28938c3b98197f22bf6a3299df1fa169d739bef86886502d633',
-    '270_add_business_roles.sql': '6d3564cdd509f8e3cd514e3b1b509bb16de68446a9ac241f01e66b59c684f6a5',
+    '270_add_business_roles.sql': 'dbec96e4a5bf22792dd5492011b2e9d9e1819da73b4b21211c4901f00223a1a6',
 }
 BILLING_SQL = {'267_service_billing.sql': '76b645151e1b0784c3d7a46510bd9b059719abdb3aeea52c9de7644deb2664f0'}
 BILLING_TABLES = ('billing_services', 'billing_products', 'billing_price_versions', 'billing_authorizations', 'billing_grants', 'billing_orders', 'billing_price_snapshots', 'billing_usage_events', 'billing_transactions', 'billing_receivables', 'billing_anomalies', 'billing_operations')

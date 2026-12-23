@@ -906,20 +906,6 @@ func (_c *GroupCreate) SetNillableUserConcurrencyLimit(v *int) *GroupCreate {
 	return _c
 }
 
-// SetFreeGroup sets the "free_group" field.
-func (_c *GroupCreate) SetFreeGroup(v bool) *GroupCreate {
-	_c.mutation.SetFreeGroup(v)
-	return _c
-}
-
-// SetNillableFreeGroup sets the "free_group" field if the given value is not nil.
-func (_c *GroupCreate) SetNillableFreeGroup(v *bool) *GroupCreate {
-	if v != nil {
-		_c.SetFreeGroup(*v)
-	}
-	return _c
-}
-
 // SetBusinessRoles sets the "business_roles" field.
 func (_c *GroupCreate) SetBusinessRoles(v []string) *GroupCreate {
 	_c.mutation.SetBusinessRoles(v)
@@ -1303,10 +1289,6 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultUserConcurrencyLimit
 		_c.mutation.SetUserConcurrencyLimit(v)
 	}
-	if _, ok := _c.mutation.FreeGroup(); !ok {
-		v := group.DefaultFreeGroup
-		_c.mutation.SetFreeGroup(v)
-	}
 	if _, ok := _c.mutation.BusinessRoles(); !ok {
 		v := group.DefaultBusinessRoles
 		_c.mutation.SetBusinessRoles(v)
@@ -1533,9 +1515,6 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.UserConcurrencyLimit(); !ok {
 		return &ValidationError{Name: "user_concurrency_limit", err: errors.New(`ent: missing required field "Group.user_concurrency_limit"`)}
-	}
-	if _, ok := _c.mutation.FreeGroup(); !ok {
-		return &ValidationError{Name: "free_group", err: errors.New(`ent: missing required field "Group.free_group"`)}
 	}
 	if _, ok := _c.mutation.BusinessRoles(); !ok {
 		return &ValidationError{Name: "business_roles", err: errors.New(`ent: missing required field "Group.business_roles"`)}
@@ -1858,10 +1837,6 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UserConcurrencyLimit(); ok {
 		_spec.SetField(group.FieldUserConcurrencyLimit, field.TypeInt, value)
 		_node.UserConcurrencyLimit = value
-	}
-	if value, ok := _c.mutation.FreeGroup(); ok {
-		_spec.SetField(group.FieldFreeGroup, field.TypeBool, value)
-		_node.FreeGroup = value
 	}
 	if value, ok := _c.mutation.BusinessRoles(); ok {
 		_spec.SetField(group.FieldBusinessRoles, field.TypeJSON, value)
@@ -3106,18 +3081,6 @@ func (u *GroupUpsert) UpdateUserConcurrencyLimit() *GroupUpsert {
 // AddUserConcurrencyLimit adds v to the "user_concurrency_limit" field.
 func (u *GroupUpsert) AddUserConcurrencyLimit(v int) *GroupUpsert {
 	u.Add(group.FieldUserConcurrencyLimit, v)
-	return u
-}
-
-// SetFreeGroup sets the "free_group" field.
-func (u *GroupUpsert) SetFreeGroup(v bool) *GroupUpsert {
-	u.Set(group.FieldFreeGroup, v)
-	return u
-}
-
-// UpdateFreeGroup sets the "free_group" field to the value that was provided on create.
-func (u *GroupUpsert) UpdateFreeGroup() *GroupUpsert {
-	u.SetExcluded(group.FieldFreeGroup)
 	return u
 }
 
@@ -4501,20 +4464,6 @@ func (u *GroupUpsertOne) AddUserConcurrencyLimit(v int) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateUserConcurrencyLimit() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateUserConcurrencyLimit()
-	})
-}
-
-// SetFreeGroup sets the "free_group" field.
-func (u *GroupUpsertOne) SetFreeGroup(v bool) *GroupUpsertOne {
-	return u.Update(func(s *GroupUpsert) {
-		s.SetFreeGroup(v)
-	})
-}
-
-// UpdateFreeGroup sets the "free_group" field to the value that was provided on create.
-func (u *GroupUpsertOne) UpdateFreeGroup() *GroupUpsertOne {
-	return u.Update(func(s *GroupUpsert) {
-		s.UpdateFreeGroup()
 	})
 }
 
@@ -6080,20 +6029,6 @@ func (u *GroupUpsertBulk) AddUserConcurrencyLimit(v int) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateUserConcurrencyLimit() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateUserConcurrencyLimit()
-	})
-}
-
-// SetFreeGroup sets the "free_group" field.
-func (u *GroupUpsertBulk) SetFreeGroup(v bool) *GroupUpsertBulk {
-	return u.Update(func(s *GroupUpsert) {
-		s.SetFreeGroup(v)
-	})
-}
-
-// UpdateFreeGroup sets the "free_group" field to the value that was provided on create.
-func (u *GroupUpsertBulk) UpdateFreeGroup() *GroupUpsertBulk {
-	return u.Update(func(s *GroupUpsert) {
-		s.UpdateFreeGroup()
 	})
 }
 

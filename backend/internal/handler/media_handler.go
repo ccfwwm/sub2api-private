@@ -290,7 +290,6 @@ func (h *MediaHandler) identity(c *gin.Context) (media.Identity, error) {
 	}
 	base := h.gateway.ResolveUserGroupRateMultiplier(c.Request.Context(), key.UserID, key.Group.ID, key.Group.RateMultiplier)
 	identity := media.Identity{UserID: key.UserID, KeyID: key.ID, GroupID: key.Group.ID, Platform: key.Group.Platform, Multiplier: strconv.FormatFloat(base, 'f', -1, 64), TimeMultiplier: strconv.FormatFloat(key.Group.PeakMultiplierAt(time.Now()), 'f', -1, 64)}
-	identity.FreeGroup = key.Group.IsFreeGroup()
 	identity.UserConcurrencyLimit = key.Group.UserConcurrencyLimit
 	if key.Group.ImageRateIndependent {
 		s := strconv.FormatFloat(key.Group.ImageRateMultiplier, 'f', -1, 64)

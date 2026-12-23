@@ -657,7 +657,7 @@ export default {
         grantEnd: '手工授权截止时间，留空永久',
         businessRoles: '业务角色',
         businessRolesPlaceholder: '例如 zerowallscience, vip（逗号分隔）',
-        businessRolesHint: '可填写多个角色。角色会自动授予绑定了相同角色的分组。VIP、免费和特价角色请通过可信流程发放。'
+        businessRolesHint: '可选择多个角色，用户自动获得匹配分组的访问权限。VIP 和特价角色请通过后台或可信服务端发放。'
       },
       adjustBalance: '调整余额',
       adjustConcurrency: '调整并发数',
@@ -922,7 +922,6 @@ export default {
         rpmLimit: '每分钟请求数 (RPM)',
         rpmLimitPlaceholder: '0 表示不限制',
         rpmLimitHint: '每用户在本分组每分钟最大请求数，0 = 不限制；一旦设置即接管该用户的限流（覆盖用户级 rpm_limit）',
-        freeGroup: '免费分组（仅限手工或受控角色）',
         perUser: '每用户并发',
         invalidConcurrency: '并发上限需为 0 到 2147483647 之间的整数',
         projectRules: '项目注册授权规则',
@@ -940,7 +939,7 @@ export default {
         userConcurrencyLimitHint: '本分组内每个用户同时进行的最大请求数，0 = 不限制；与现有用户并发同时生效并取较小值',
         businessRoles: '自动授权业务角色',
         businessRolesPlaceholder: '例如 zerowallscience, vip（逗号分隔）',
-        businessRolesHint: '用户拥有任一角色时自动获得本分组。VIP、免费和特价角色请通过后台或可信服务端发放。',
+        businessRolesHint: '用户拥有任一有效角色即可访问本分组。按分组倍率计费，已设置的用户专属倍率优先。',
         maxReasoningEffort: '推理强度上限',
         maxReasoningEffortUnlimited: '不限制（跟随请求）',
         maxReasoningEffortHint: '仅限制客户端主动请求的 Anthropic/OpenAI 推理强度；Composite 分组按实际目标平台生效。不会为缺省请求主动开启推理。上限优先级高于推理强度映射。',

@@ -590,7 +590,6 @@ export interface Group {
   media_availability?: 'available' | 'unavailable'
   rate_multiplier: number
   rpm_limit?: number // Group-level RPM cap (0 = unlimited); overrides user-level rpm_limit when set
-  free_group?: boolean
   user_concurrency_limit?: number // Per-user concurrency cap within this group (0 = unlimited)
   business_roles?: string[] // Business roles that auto-grant this group
   max_reasoning_effort?: string // Anthropic/OpenAI reasoning ceiling; empty means unlimited
@@ -881,7 +880,6 @@ export interface CreateGroupRequest {
   model_routing?: Record<string, number[]> | null
   model_routing_enabled?: boolean
   rpm_limit?: number
-  free_group?: boolean
   user_concurrency_limit?: number
   business_roles?: string[]
   max_reasoning_effort?: string
@@ -955,7 +953,6 @@ export interface UpdateGroupRequest {
   model_routing?: Record<string, number[]> | null
   model_routing_enabled?: boolean
   rpm_limit?: number
-  free_group?: boolean
   user_concurrency_limit?: number
   business_roles?: string[]
   max_reasoning_effort?: string

@@ -23,7 +23,7 @@ func normalizeRegistrationProject(value string) string {
 }
 
 // registrationProjectRoles intentionally exposes only ordinary project roles.
-// VIP, free and special-price roles are never granted from a client-controlled
+// VIP and special-price roles are never granted from a client-controlled
 // project_code. They must be assigned by an invitation, an administrator, or a
 // trusted server-side flow.
 func registrationProjectRoles(project string) ([]string, bool) {
@@ -113,28 +113,13 @@ func validExpiries[K comparable](keys []K, dates map[K]time.Time) map[K]time.Tim
 	return result
 }
 
-func (g *Group) IsFreeGroup() bool {
-	return g != nil && g.FreeGroup && g.IsExclusive && !g.IsSubscriptionType()
-}
-
 func validateGroupGrants(g *Group) error {
-	if len(g.BusinessRoles) == 0 && !g.FreeGroup {
+	if len(g.BusinessRoles) == 0 {
 		return nil
 	}
 	if g.IsSubscriptionType() {
-		return infraerrors.BadRequest("INVALID_ROLE_GROUP", "角色授权和免费分组仅支持标准分组")
-	}
-	if g.FreeGroup {
-		for _, role := range g.BusinessRoles {
-			if publicProjectRole(role) {
-				return infraerrors.BadRequest("PUBLIC_FREE_ROLE", "免费分组需绑定管理员授予的角色或单独授权")
-			}
-		}
+		return infraerrors.BadRequest("INVALID_ROLE_GROUP", "角色授权仅支持标准分组")
 	}
 	g.IsExclusive = true
 	return nil
-}
-
-func publicProjectRole(role string) bool {
-	return role == "zerowallscience" || role == "compainexus" || strings.HasPrefix(role, "project_")
 }

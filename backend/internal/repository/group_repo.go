@@ -150,7 +150,6 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetCodexModelsManifestConfig(groupIn.CodexModelsManifestConfig).
 		SetRpmLimit(groupIn.RPMLimit).
 		SetUserConcurrencyLimit(groupIn.UserConcurrencyLimit).
-		SetFreeGroup(groupIn.FreeGroup).
 		SetBusinessRoles(groupIn.BusinessRoles).
 		SetMaxReasoningEffort(groupIn.MaxReasoningEffort).
 		SetMaxReasoningEffortOverLimit(groupIn.MaxReasoningEffortOverLimit).
@@ -341,7 +340,6 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetCodexModelsManifestConfig(groupIn.CodexModelsManifestConfig).
 		SetRpmLimit(groupIn.RPMLimit).
 		SetUserConcurrencyLimit(groupIn.UserConcurrencyLimit).
-		SetFreeGroup(groupIn.FreeGroup).
 		SetBusinessRoles(groupIn.BusinessRoles).
 		SetMaxReasoningEffort(groupIn.MaxReasoningEffort).
 		SetMaxReasoningEffortOverLimit(groupIn.MaxReasoningEffortOverLimit).

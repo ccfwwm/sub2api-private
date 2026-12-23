@@ -592,7 +592,7 @@ export default {
         grantEnd: 'Manual grant until (blank for permanent)',
         businessRoles: 'Business roles',
         businessRolesPlaceholder: 'e.g. zerowallscience, vip (comma separated)',
-        businessRolesHint: 'Multiple roles are supported. Roles automatically grant groups with matching roles. Grant VIP, free, and special-price roles through trusted flows.'
+        businessRolesHint: 'Select multiple roles to grant access to matching groups. Assign VIP and discount roles through an administrator or a trusted server.'
       },
       columns: {
         user: 'User',
@@ -940,7 +940,6 @@ export default {
         rpmLimit: 'Requests Per Minute (RPM)',
         rpmLimitPlaceholder: '0 = unlimited',
         rpmLimitHint: 'Max requests per minute for each user in this group; 0 = unlimited. Once set, it takes over per-user rate limiting in this group (overrides the user-level rpm_limit fallback).',
-        freeGroup: 'Free group (manual or restricted roles only)',
         perUser: 'Concurrency per user',
         invalidConcurrency: 'Enter an integer from 0 to 2147483647.',
         projectRules: 'Project registration rules',
@@ -958,7 +957,7 @@ export default {
         userConcurrencyLimitHint: 'Maximum active requests per user in this group; 0 = unlimited. It is combined with the existing user concurrency and the smaller limit applies.',
         businessRoles: 'Auto-grant business roles',
         businessRolesPlaceholder: 'e.g. zerowallscience, vip (comma separated)',
-        businessRolesHint: 'Users with any listed role automatically receive this group. Grant VIP, free, and special-price roles through trusted admin or server flows.',
+        businessRolesHint: 'Any active role listed here grants access. A user-specific rate overrides the group rate.',
         maxReasoningEffort: 'Max reasoning effort',
         maxReasoningEffortUnlimited: 'Unlimited (follow request)',
         maxReasoningEffortHint: 'Limits explicit Anthropic and OpenAI reasoning effort requests. For Composite groups, it applies to the resolved target platform. Omitted effort stays omitted. The ceiling takes precedence over reasoning effort mappings.',

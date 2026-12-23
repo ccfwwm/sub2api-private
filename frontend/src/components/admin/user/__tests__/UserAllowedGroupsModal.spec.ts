@@ -61,16 +61,16 @@ describe('UserAllowedGroupsModal load readiness', () => {
   })
 
   it('keeps hidden manual grants and never materializes a role as permanent access', async () => {
-    mocks.list.mockResolvedValue({ items: [{ ...response.items[0], business_roles: ['vip'], free_group: true }] })
+    mocks.list.mockResolvedValue({ items: [{ ...response.items[0], business_roles: ['vip'] }] })
     const expiry = '2035-01-01T00:00:00Z'
     const wrapper = await openDialog({ business_roles: ['vip'], allowed_groups: [8], group_grant_expiries: { 8: expiry } })
     await flushPromises()
     expect(wrapper.text()).toContain('admin.users.form.roleGrant')
-    expect(wrapper.find('input[type="number"]').exists()).toBe(false)
+    expect(wrapper.find('input[type="number"]').exists()).toBe(true)
     await wrapper.get('button.btn-primary').trigger('click')
     await flushPromises()
     expect(mocks.update).toHaveBeenCalledWith(1, expect.objectContaining({
-      allowed_groups: [8], group_grant_expiries: { 8: expiry }, group_rates: undefined
+      allowed_groups: [8], group_grant_expiries: { 8: expiry }, group_rates: { 7: 0.5 }
     }))
   })
 

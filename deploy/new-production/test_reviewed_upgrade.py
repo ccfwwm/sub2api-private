@@ -49,6 +49,9 @@ class ReviewedUpgradeTests(unittest.TestCase):
         self.assertEqual([item[0] for item in files], list(upgrade.BUSINESS_ACCESS_SQL))
         with self.assertRaises(ValueError):
             upgrade.validate('v1.5.13', self.before, target, self.sql)
+        for name in upgrade.BUSINESS_ACCESS_SQL:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                upgrade.validate(upgrade.BUSINESS_ACCESS_RELEASE, self.before, {**target, name: 'f' * 64}, self.sql)
         executed = []
         upgrade.apply(files, lambda _, sql: executed.append(sql), lambda _: '', 'sub2api_app')
         self.assertEqual(len(executed), 2)
