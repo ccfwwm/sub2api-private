@@ -38,6 +38,14 @@
         />
       </div>
       <div>
+        <label class="input-label">{{ t('admin.users.form.businessRoles') }}</label>
+        <label v-if="user?.registration_project" class="mb-2 flex gap-2 text-xs">
+          <input type="checkbox" v-model="applyRules" /> {{ t('admin.users.form.applyRules') }} · {{ user.registration_project }}
+        </label>
+        <BusinessRoles v-model="form.business_roles" v-model:expiries="form.business_role_expiries" :placeholder="t('admin.users.form.businessRolesPlaceholder')" />
+        <p class="input-hint">{{ t('admin.users.form.businessRolesHint') }}</p>
+      </div>
+      <div>
         <label class="input-label">{{ t('admin.users.notes') }}</label>
         <textarea v-model="form.notes" rows="3" class="input"></textarea>
       </div>
@@ -83,7 +91,10 @@
 </template>
 
 <script setup lang="ts">
+import type { UpdateUserRequest } from '@/types'
 import { computed, ref, reactive, watch } from 'vue'
+import BusinessRoles from '@/components/admin/BusinessRoles.vue'
+import { parseBusinessRoles } from '@/components/admin/businessRoles'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
@@ -105,12 +116,15 @@ const roleOptions = computed(() => [
   { value: 'user', label: t('admin.users.roles.user') },
   { value: 'admin', label: t('admin.users.roles.admin') }
 ])
+const applyRules = ref(false)
 const form = reactive({
   email: '',
   password: '',
   username: '',
   notes: '',
   role: 'user' as AdminUser['role'],
+  business_roles: '',
+  business_role_expiries: {} as Record<string, string>,
   concurrency: 1,
   rpm_limit: 0,
   customAttributes: {} as UserAttributeValuesMap
@@ -118,7 +132,13 @@ const form = reactive({
 
 watch(() => props.user, (u) => {
   if (u) {
-    Object.assign(form, { email: u.email, password: '', username: u.username || '', notes: u.notes || '', role: u.role || 'user', concurrency: u.concurrency, rpm_limit: u.rpm_limit ?? 0, customAttributes: {} })
+    applyRules.value = false
+    Object.assign(form, {
+      email: u.email, password: '', username: u.username || '', notes: u.notes || '',
+      role: u.role || 'user', business_roles: (u.business_roles || []).join(', '),
+      business_role_expiries: { ...u.business_role_expiries },
+      concurrency: u.concurrency, rpm_limit: u.rpm_limit ?? 0, customAttributes: {}
+    })
     passwordCopied.value = false
   }
 }, { immediate: true })
@@ -149,11 +169,18 @@ const handleUpdateUser = async () => {
   const userId = props.user.id
   submitting.value = true
   try {
-    const data: any = { email: form.email, username: form.username, notes: form.notes, role: form.role, concurrency: form.concurrency, rpm_limit: form.rpm_limit }
+    const data: UpdateUserRequest = {
+      email: form.email, username: form.username, notes: form.notes, role: form.role,
+      rpm_limit: form.rpm_limit,
+      business_roles: parseBusinessRoles(form.business_roles),
+      business_role_expiries: form.business_role_expiries
+    }
+    if (form.concurrency !== props.user.concurrency) data.concurrency = form.concurrency
     if (form.password.trim()) data.password = form.password.trim()
     // 提升为管理员属敏感操作：后端返回 STEP_UP_REQUIRED 时弹 TOTP 验证并重试
     await stepUp.run(() => adminAPI.users.update(userId, data))
     if (Object.keys(form.customAttributes).length > 0) await adminAPI.userAttributes.updateUserAttributeValues(userId, form.customAttributes)
+    if (applyRules.value) await adminAPI.users.update(userId, { apply_project_rules: true })
     appStore.showSuccess(t('admin.users.userUpdated'))
     emit('success'); emit('close')
   } catch (e: any) {

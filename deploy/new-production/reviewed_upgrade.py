@@ -37,6 +37,11 @@ IMAGE_8K_RELEASE = 'v1.5.1'
 IMAGE_8K_SQL = {'268_group_image_price_8k.sql': '374502b6fb23349053fa71cb9ee73f51c6ea3f9d1544df1344cf5e374398579c'}
 IMAGE_8K_DUPLICATE_RELEASE = 'v1.5.3'
 IMAGE_8K_DUPLICATE_SQL = {'253_group_image_price_8k.sql': '374502b6fb23349053fa71cb9ee73f51c6ea3f9d1544df1344cf5e374398579c'}
+BUSINESS_ACCESS_RELEASE = 'v1.5.14'
+BUSINESS_ACCESS_SQL = {
+    '269_add_group_user_concurrency_limit.sql': 'cd4dec9f10d0f28938c3b98197f22bf6a3299df1fa169d739bef86886502d633',
+    '270_add_business_roles.sql': '6d3564cdd509f8e3cd514e3b1b509bb16de68446a9ac241f01e66b59c684f6a5',
+}
 BILLING_SQL = {'267_service_billing.sql': '76b645151e1b0784c3d7a46510bd9b059719abdb3aeea52c9de7644deb2664f0'}
 BILLING_TABLES = ('billing_services', 'billing_products', 'billing_price_versions', 'billing_authorizations', 'billing_grants', 'billing_orders', 'billing_price_snapshots', 'billing_usage_events', 'billing_transactions', 'billing_receivables', 'billing_anomalies', 'billing_operations')
 
@@ -73,6 +78,8 @@ def validate(version, before, target, folder):
         inventory = IMAGE_8K_DUPLICATE_SQL
     elif version == GPTIMAGE_RELEASE:
         inventory = GPTIMAGE_SQL
+    elif version == BUSINESS_ACCESS_RELEASE:
+        inventory = BUSINESS_ACCESS_SQL
     elif version and version == reviewed_login_firewall_release():
         inventory = LOGIN_FIREWALL_SEALED
     else:
@@ -99,7 +106,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL | BILLING_SQL | IMAGE_8K_SQL | IMAGE_8K_DUPLICATE_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL | BILLING_SQL | IMAGE_8K_SQL | IMAGE_8K_DUPLICATE_SQL | BUSINESS_ACCESS_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):

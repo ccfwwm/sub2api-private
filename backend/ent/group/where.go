@@ -340,6 +340,16 @@ func RpmLimit(v int) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldRpmLimit, v))
 }
 
+// UserConcurrencyLimit applies equality check predicate on the "user_concurrency_limit" field. It's identical to UserConcurrencyLimitEQ.
+func UserConcurrencyLimit(v int) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldUserConcurrencyLimit, v))
+}
+
+// FreeGroup applies equality check predicate on the "free_group" field. It's identical to FreeGroupEQ.
+func FreeGroup(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldFreeGroup, v))
+}
+
 // MaxReasoningEffort applies equality check predicate on the "max_reasoning_effort" field. It's identical to MaxReasoningEffortEQ.
 func MaxReasoningEffort(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldMaxReasoningEffort, v))
@@ -2583,6 +2593,56 @@ func RpmLimitLT(v int) predicate.Group {
 // RpmLimitLTE applies the LTE predicate on the "rpm_limit" field.
 func RpmLimitLTE(v int) predicate.Group {
 	return predicate.Group(sql.FieldLTE(FieldRpmLimit, v))
+}
+
+// UserConcurrencyLimitEQ applies the EQ predicate on the "user_concurrency_limit" field.
+func UserConcurrencyLimitEQ(v int) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldUserConcurrencyLimit, v))
+}
+
+// UserConcurrencyLimitNEQ applies the NEQ predicate on the "user_concurrency_limit" field.
+func UserConcurrencyLimitNEQ(v int) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldUserConcurrencyLimit, v))
+}
+
+// UserConcurrencyLimitIn applies the In predicate on the "user_concurrency_limit" field.
+func UserConcurrencyLimitIn(vs ...int) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldUserConcurrencyLimit, vs...))
+}
+
+// UserConcurrencyLimitNotIn applies the NotIn predicate on the "user_concurrency_limit" field.
+func UserConcurrencyLimitNotIn(vs ...int) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldUserConcurrencyLimit, vs...))
+}
+
+// UserConcurrencyLimitGT applies the GT predicate on the "user_concurrency_limit" field.
+func UserConcurrencyLimitGT(v int) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldUserConcurrencyLimit, v))
+}
+
+// UserConcurrencyLimitGTE applies the GTE predicate on the "user_concurrency_limit" field.
+func UserConcurrencyLimitGTE(v int) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldUserConcurrencyLimit, v))
+}
+
+// UserConcurrencyLimitLT applies the LT predicate on the "user_concurrency_limit" field.
+func UserConcurrencyLimitLT(v int) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldUserConcurrencyLimit, v))
+}
+
+// UserConcurrencyLimitLTE applies the LTE predicate on the "user_concurrency_limit" field.
+func UserConcurrencyLimitLTE(v int) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldUserConcurrencyLimit, v))
+}
+
+// FreeGroupEQ applies the EQ predicate on the "free_group" field.
+func FreeGroupEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldFreeGroup, v))
+}
+
+// FreeGroupNEQ applies the NEQ predicate on the "free_group" field.
+func FreeGroupNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldFreeGroup, v))
 }
 
 // MaxReasoningEffortEQ applies the EQ predicate on the "max_reasoning_effort" field.

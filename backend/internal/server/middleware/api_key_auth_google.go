@@ -117,6 +117,7 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			return
 		}
 		// 请求头覆写变量（{{user_id}} 等）的取值来源，与 APIKeyAuth 保持一致。
+		c.Request = c.Request.WithContext(service.WithConcurrencyGroup(c.Request.Context(), apiKey.Group))
 		c.Request = c.Request.WithContext(service.WithHeaderOverrideRequestScope(
 			c.Request.Context(), apiKey.User.ID, apiKey.ID, apiKey.GroupID))
 		if code, message, ok := validateAPIKeyGroupAvailable(apiKey); !ok {
@@ -213,7 +214,7 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 				c.Set(string(ContextKeySubscription), subscription)
 			}
 		} else {
-			if !delegateMedia && apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
+			if !delegateMedia && !apiKey.Group.IsFreeGroup() && apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
 				abortWithGoogleError(c, 403, "Insufficient account balance")
 				return
 			}

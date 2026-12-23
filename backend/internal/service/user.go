@@ -32,12 +32,15 @@ type User struct {
 	// value expected in JWT claims and refresh-token state.
 	TokenVersionResolved bool
 	SignupSource         string
-	LastLoginAt          *time.Time
-	LastActiveAt         *time.Time
-	LastUsedAt           *time.Time
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
-	DeletedAt            *time.Time // 非 nil 表示用户已软删除
+	RegistrationProject  string
+	// Set only on creation, persisted as the provenance of the email identity.
+	VerifiedProjectSignup bool
+	LastLoginAt           *time.Time
+	LastActiveAt          *time.Time
+	LastUsedAt            *time.Time
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	DeletedAt             *time.Time // 非 nil 表示用户已软删除
 
 	// GroupRates 用户专属分组倍率配置
 	// map[groupID]rateMultiplier
@@ -57,7 +60,10 @@ type User struct {
 
 	// RPMLimit 用户级每分钟请求数上限（0 = 不限制）。仅在所用分组未设置 rpm_limit
 	// 且该 (用户, 分组) 无 rpm_override 时作为全局兜底生效，计数键 rpm:u:{userID}:{min}。
-	RPMLimit int
+	RPMLimit             int
+	BusinessRoles        []string
+	BusinessRoleExpiries map[string]time.Time
+	GroupGrantExpiries   map[int64]time.Time
 
 	// UserGroupRPMOverride 来自 auth cache snapshot 的 (user, group) RPM 覆盖值。
 	// nil = 该 API Key 对应的 (user, group) 无 override；非 nil 时 checkRPM 直接使用，
@@ -93,7 +99,8 @@ func (u *User) CanBindGroup(groupID int64, isExclusive bool) bool {
 	// 专属分组，以及受限用户的公开分组：需要在 AllowedGroups 中
 	for _, id := range u.AllowedGroups {
 		if id == groupID {
-			return true
+			end, timed := u.GroupGrantExpiries[id]
+			return !timed || time.Now().Before(end)
 		}
 	}
 	return false

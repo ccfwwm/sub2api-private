@@ -892,6 +892,40 @@ func (_c *GroupCreate) SetNillableRpmLimit(v *int) *GroupCreate {
 	return _c
 }
 
+// SetUserConcurrencyLimit sets the "user_concurrency_limit" field.
+func (_c *GroupCreate) SetUserConcurrencyLimit(v int) *GroupCreate {
+	_c.mutation.SetUserConcurrencyLimit(v)
+	return _c
+}
+
+// SetNillableUserConcurrencyLimit sets the "user_concurrency_limit" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableUserConcurrencyLimit(v *int) *GroupCreate {
+	if v != nil {
+		_c.SetUserConcurrencyLimit(*v)
+	}
+	return _c
+}
+
+// SetFreeGroup sets the "free_group" field.
+func (_c *GroupCreate) SetFreeGroup(v bool) *GroupCreate {
+	_c.mutation.SetFreeGroup(v)
+	return _c
+}
+
+// SetNillableFreeGroup sets the "free_group" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableFreeGroup(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetFreeGroup(*v)
+	}
+	return _c
+}
+
+// SetBusinessRoles sets the "business_roles" field.
+func (_c *GroupCreate) SetBusinessRoles(v []string) *GroupCreate {
+	_c.mutation.SetBusinessRoles(v)
+	return _c
+}
+
 // SetMaxReasoningEffort sets the "max_reasoning_effort" field.
 func (_c *GroupCreate) SetMaxReasoningEffort(v string) *GroupCreate {
 	_c.mutation.SetMaxReasoningEffort(v)
@@ -1265,6 +1299,18 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultRpmLimit
 		_c.mutation.SetRpmLimit(v)
 	}
+	if _, ok := _c.mutation.UserConcurrencyLimit(); !ok {
+		v := group.DefaultUserConcurrencyLimit
+		_c.mutation.SetUserConcurrencyLimit(v)
+	}
+	if _, ok := _c.mutation.FreeGroup(); !ok {
+		v := group.DefaultFreeGroup
+		_c.mutation.SetFreeGroup(v)
+	}
+	if _, ok := _c.mutation.BusinessRoles(); !ok {
+		v := group.DefaultBusinessRoles
+		_c.mutation.SetBusinessRoles(v)
+	}
 	if _, ok := _c.mutation.MaxReasoningEffort(); !ok {
 		v := group.DefaultMaxReasoningEffort
 		_c.mutation.SetMaxReasoningEffort(v)
@@ -1484,6 +1530,15 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.RpmLimit(); !ok {
 		return &ValidationError{Name: "rpm_limit", err: errors.New(`ent: missing required field "Group.rpm_limit"`)}
+	}
+	if _, ok := _c.mutation.UserConcurrencyLimit(); !ok {
+		return &ValidationError{Name: "user_concurrency_limit", err: errors.New(`ent: missing required field "Group.user_concurrency_limit"`)}
+	}
+	if _, ok := _c.mutation.FreeGroup(); !ok {
+		return &ValidationError{Name: "free_group", err: errors.New(`ent: missing required field "Group.free_group"`)}
+	}
+	if _, ok := _c.mutation.BusinessRoles(); !ok {
+		return &ValidationError{Name: "business_roles", err: errors.New(`ent: missing required field "Group.business_roles"`)}
 	}
 	if _, ok := _c.mutation.MaxReasoningEffort(); !ok {
 		return &ValidationError{Name: "max_reasoning_effort", err: errors.New(`ent: missing required field "Group.max_reasoning_effort"`)}
@@ -1799,6 +1854,18 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.RpmLimit(); ok {
 		_spec.SetField(group.FieldRpmLimit, field.TypeInt, value)
 		_node.RpmLimit = value
+	}
+	if value, ok := _c.mutation.UserConcurrencyLimit(); ok {
+		_spec.SetField(group.FieldUserConcurrencyLimit, field.TypeInt, value)
+		_node.UserConcurrencyLimit = value
+	}
+	if value, ok := _c.mutation.FreeGroup(); ok {
+		_spec.SetField(group.FieldFreeGroup, field.TypeBool, value)
+		_node.FreeGroup = value
+	}
+	if value, ok := _c.mutation.BusinessRoles(); ok {
+		_spec.SetField(group.FieldBusinessRoles, field.TypeJSON, value)
+		_node.BusinessRoles = value
 	}
 	if value, ok := _c.mutation.MaxReasoningEffort(); ok {
 		_spec.SetField(group.FieldMaxReasoningEffort, field.TypeString, value)
@@ -3021,6 +3088,48 @@ func (u *GroupUpsert) UpdateRpmLimit() *GroupUpsert {
 // AddRpmLimit adds v to the "rpm_limit" field.
 func (u *GroupUpsert) AddRpmLimit(v int) *GroupUpsert {
 	u.Add(group.FieldRpmLimit, v)
+	return u
+}
+
+// SetUserConcurrencyLimit sets the "user_concurrency_limit" field.
+func (u *GroupUpsert) SetUserConcurrencyLimit(v int) *GroupUpsert {
+	u.Set(group.FieldUserConcurrencyLimit, v)
+	return u
+}
+
+// UpdateUserConcurrencyLimit sets the "user_concurrency_limit" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateUserConcurrencyLimit() *GroupUpsert {
+	u.SetExcluded(group.FieldUserConcurrencyLimit)
+	return u
+}
+
+// AddUserConcurrencyLimit adds v to the "user_concurrency_limit" field.
+func (u *GroupUpsert) AddUserConcurrencyLimit(v int) *GroupUpsert {
+	u.Add(group.FieldUserConcurrencyLimit, v)
+	return u
+}
+
+// SetFreeGroup sets the "free_group" field.
+func (u *GroupUpsert) SetFreeGroup(v bool) *GroupUpsert {
+	u.Set(group.FieldFreeGroup, v)
+	return u
+}
+
+// UpdateFreeGroup sets the "free_group" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateFreeGroup() *GroupUpsert {
+	u.SetExcluded(group.FieldFreeGroup)
+	return u
+}
+
+// SetBusinessRoles sets the "business_roles" field.
+func (u *GroupUpsert) SetBusinessRoles(v []string) *GroupUpsert {
+	u.Set(group.FieldBusinessRoles, v)
+	return u
+}
+
+// UpdateBusinessRoles sets the "business_roles" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateBusinessRoles() *GroupUpsert {
+	u.SetExcluded(group.FieldBusinessRoles)
 	return u
 }
 
@@ -4371,6 +4480,55 @@ func (u *GroupUpsertOne) AddRpmLimit(v int) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateRpmLimit() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateRpmLimit()
+	})
+}
+
+// SetUserConcurrencyLimit sets the "user_concurrency_limit" field.
+func (u *GroupUpsertOne) SetUserConcurrencyLimit(v int) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetUserConcurrencyLimit(v)
+	})
+}
+
+// AddUserConcurrencyLimit adds v to the "user_concurrency_limit" field.
+func (u *GroupUpsertOne) AddUserConcurrencyLimit(v int) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddUserConcurrencyLimit(v)
+	})
+}
+
+// UpdateUserConcurrencyLimit sets the "user_concurrency_limit" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateUserConcurrencyLimit() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateUserConcurrencyLimit()
+	})
+}
+
+// SetFreeGroup sets the "free_group" field.
+func (u *GroupUpsertOne) SetFreeGroup(v bool) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetFreeGroup(v)
+	})
+}
+
+// UpdateFreeGroup sets the "free_group" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateFreeGroup() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateFreeGroup()
+	})
+}
+
+// SetBusinessRoles sets the "business_roles" field.
+func (u *GroupUpsertOne) SetBusinessRoles(v []string) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetBusinessRoles(v)
+	})
+}
+
+// UpdateBusinessRoles sets the "business_roles" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateBusinessRoles() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateBusinessRoles()
 	})
 }
 
@@ -5901,6 +6059,55 @@ func (u *GroupUpsertBulk) AddRpmLimit(v int) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateRpmLimit() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateRpmLimit()
+	})
+}
+
+// SetUserConcurrencyLimit sets the "user_concurrency_limit" field.
+func (u *GroupUpsertBulk) SetUserConcurrencyLimit(v int) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetUserConcurrencyLimit(v)
+	})
+}
+
+// AddUserConcurrencyLimit adds v to the "user_concurrency_limit" field.
+func (u *GroupUpsertBulk) AddUserConcurrencyLimit(v int) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddUserConcurrencyLimit(v)
+	})
+}
+
+// UpdateUserConcurrencyLimit sets the "user_concurrency_limit" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateUserConcurrencyLimit() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateUserConcurrencyLimit()
+	})
+}
+
+// SetFreeGroup sets the "free_group" field.
+func (u *GroupUpsertBulk) SetFreeGroup(v bool) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetFreeGroup(v)
+	})
+}
+
+// UpdateFreeGroup sets the "free_group" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateFreeGroup() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateFreeGroup()
+	})
+}
+
+// SetBusinessRoles sets the "business_roles" field.
+func (u *GroupUpsertBulk) SetBusinessRoles(v []string) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetBusinessRoles(v)
+	})
+}
+
+// UpdateBusinessRoles sets the "business_roles" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateBusinessRoles() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateBusinessRoles()
 	})
 }
 

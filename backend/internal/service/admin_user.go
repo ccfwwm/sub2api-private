@@ -13,6 +13,7 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/authidentity"
 	"github.com/Wei-Shaw/sub2api/ent/authidentitychannel"
+	"github.com/Wei-Shaw/sub2api/ent/userattributevalue"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
@@ -132,15 +133,18 @@ func (s *adminServiceImpl) CreateUser(ctx context.Context, input *CreateUserInpu
 	}
 
 	user := &User{
-		Email:         input.Email,
-		Username:      input.Username,
-		Notes:         input.Notes,
-		Role:          role,
-		Balance:       balance,
-		Concurrency:   input.Concurrency,
-		RPMLimit:      input.RPMLimit,
-		Status:        StatusActive,
-		AllowedGroups: input.AllowedGroups,
+		Email:                input.Email,
+		Username:             input.Username,
+		Notes:                input.Notes,
+		Role:                 role,
+		Balance:              balance,
+		Concurrency:          input.Concurrency,
+		RPMLimit:             input.RPMLimit,
+		Status:               StatusActive,
+		AllowedGroups:        input.AllowedGroups,
+		BusinessRoles:        normalizeBusinessRoles(input.BusinessRoles),
+		BusinessRoleExpiries: validExpiries(normalizeBusinessRoles(input.BusinessRoles), input.BusinessRoleExpiries),
+		GroupGrantExpiries:   validExpiries(input.AllowedGroups, input.GroupGrantExpiries),
 
 		RestrictPublicGroups: input.RestrictPublicGroups,
 	}
@@ -295,10 +299,57 @@ func (s *adminServiceImpl) UpdateUser(ctx context.Context, id int64, input *Upda
 	}
 
 	if input.AllowedGroups != nil {
-		user.AllowedGroups = *input.AllowedGroups
+		user.AllowedGroups = unionInt64Set(*input.AllowedGroups)
 		fields.AllowedGroups = true
 	}
+	if input.GroupGrantExpiries != nil || input.AllowedGroups != nil {
+		if input.GroupGrantExpiries != nil {
+			user.GroupGrantExpiries = *input.GroupGrantExpiries
+		}
+		user.GroupGrantExpiries = validExpiries(user.AllowedGroups, user.GroupGrantExpiries)
+		fields.GroupGrantExpiries = true
+	}
+	if input.BusinessRoles != nil || input.BusinessRoleExpiries != nil {
+		if input.BusinessRoles != nil {
+			user.BusinessRoles = normalizeBusinessRoles(*input.BusinessRoles)
+		}
+		if input.BusinessRoleExpiries != nil {
+			user.BusinessRoleExpiries = *input.BusinessRoleExpiries
+		}
+		user.BusinessRoleExpiries = validExpiries(user.BusinessRoles, user.BusinessRoleExpiries)
+		fields.BusinessRoleExpiries = true
+		fields.BusinessRoles = true
+	}
 
+	if input.ApplyProjectRules && s.settingService != nil && s.entClient != nil && user.RegistrationProject != "" {
+		rules, err := s.settingService.ProjectRoleRules(ctx)
+		if err != nil {
+			return nil, err
+		}
+		values, err := s.entClient.UserAttributeValue.Query().Where(userattributevalue.UserIDEQ(id)).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		attrs := map[int64]string{}
+		for _, v := range values {
+			attrs[v.AttributeID] = v.Value
+		}
+		identity, err := s.entClient.AuthIdentity.Query().Where(
+			authidentity.UserIDEQ(id),
+			authidentity.ProviderTypeEQ("email"),
+			authidentity.ProviderKeyEQ("email"),
+			authidentity.ProviderSubjectEQ(strings.ToLower(strings.TrimSpace(user.Email))),
+		).Only(ctx)
+		if err != nil && !dbent.IsNotFound(err) {
+			return nil, err
+		}
+		verified := identity != nil && identity.Metadata["source"] == VerifiedProjectEmailSource
+		applyProjectRules(user, rules, attrs, verified, time.Now().UTC())
+		if len(user.BusinessRoles) > 32 {
+			return nil, infraerrors.BadRequest("TOO_MANY_BUSINESS_ROLES", "最多可设置 32 个业务角色")
+		}
+		fields.BusinessRoles, fields.BusinessRoleExpiries = true, true
+	}
 	oldRestrictPublicGroups := user.RestrictPublicGroups
 	if input.RestrictPublicGroups != nil {
 		user.RestrictPublicGroups = *input.RestrictPublicGroups
@@ -308,7 +359,6 @@ func (s *adminServiceImpl) UpdateUser(ctx context.Context, id int64, input *Upda
 	if err := s.userRepo.Update(ctx, user, fields); err != nil {
 		return nil, err
 	}
-
 	// 角色变更属权限敏感操作，落审计日志（含操作者），便于事后追溯。
 	if user.Role != oldRole {
 		logger.LegacyPrintf("service.admin", "audit: user role changed actor_admin_id=%d target_user_id=%d old_role=%s new_role=%s",
@@ -325,7 +375,7 @@ func (s *adminServiceImpl) UpdateUser(ctx context.Context, id int64, input *Upda
 	if s.authCacheInvalidator != nil {
 		// RPMLimit 直接参与 billing_cache_service.checkRPM 的三级级联，
 		// allowed_groups 参与 API Key 专属分组授权判断；不失效缓存会让修改在一个 L2 TTL 内失去效果。
-		if input.RequireRegularUser || user.Concurrency != oldConcurrency || user.Status != oldStatus || user.Role != oldRole || user.RPMLimit != oldRPMLimit || user.RestrictPublicGroups != oldRestrictPublicGroups || !sameInt64Set(user.AllowedGroups, oldAllowedGroups) {
+		if fields.BusinessRoles || fields.GroupGrantExpiries || input.RequireRegularUser || user.Concurrency != oldConcurrency || user.Status != oldStatus || user.Role != oldRole || user.RPMLimit != oldRPMLimit || user.RestrictPublicGroups != oldRestrictPublicGroups || !sameInt64Set(user.AllowedGroups, oldAllowedGroups) {
 			s.authCacheInvalidator.InvalidateAuthCacheByUserID(ctx, user.ID)
 		}
 	}

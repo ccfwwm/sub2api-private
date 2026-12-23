@@ -16,9 +16,9 @@ beforeEach(() => {
   mocks.list.mockResolvedValue(response)
   mocks.update.mockResolvedValue(undefined)
 })
-async function openDialog() {
+async function openDialog(overrides: Partial<AdminUser> = {}) {
   const wrapper = mount(UserAllowedGroupsModal, {
-    props: { show: false, user: { id: 1, email: 'user@example.com', allowed_groups: [7], group_rates: { 7: 0.5 } } as AdminUser },
+    props: { show: false, user: { id: 1, email: 'user@example.com', allowed_groups: [7], group_rates: { 7: 0.5 }, ...overrides } as AdminUser },
     global: { stubs: { BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /><slot name="footer" /></div>' }, PlatformIcon: true } }
   })
   await wrapper.setProps({ show: true })
@@ -58,6 +58,20 @@ describe('UserAllowedGroupsModal load readiness', () => {
     await flushPromises()
     expect(wrapper.get('button.btn-primary').attributes('disabled')).toBeDefined()
     expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it('keeps hidden manual grants and never materializes a role as permanent access', async () => {
+    mocks.list.mockResolvedValue({ items: [{ ...response.items[0], business_roles: ['vip'], free_group: true }] })
+    const expiry = '2035-01-01T00:00:00Z'
+    const wrapper = await openDialog({ business_roles: ['vip'], allowed_groups: [8], group_grant_expiries: { 8: expiry } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('admin.users.form.roleGrant')
+    expect(wrapper.find('input[type="number"]').exists()).toBe(false)
+    await wrapper.get('button.btn-primary').trigger('click')
+    await flushPromises()
+    expect(mocks.update).toHaveBeenCalledWith(1, expect.objectContaining({
+      allowed_groups: [8], group_grant_expiries: { 8: expiry }, group_rates: undefined
+    }))
   })
 
   it('preserves existing grants and rates on a successful save', async () => {

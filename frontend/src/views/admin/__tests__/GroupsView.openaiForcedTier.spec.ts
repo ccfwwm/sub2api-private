@@ -247,6 +247,40 @@ describe("GroupsView OpenAI forced service tier", () => {
     updateGroup.mockResolvedValue({});
   });
 
+  it("defaults to zero and submits a group-specific limit and role", async () => {
+    listGroups.mockResolvedValue({ items: [], total: 0, page: 1, pages: 1 });
+    createGroup.mockResolvedValue({});
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get('[data-tour="groups-create-btn"]').trigger("click");
+    await flushPromises();
+    const form = wrapper.get("#create-group-form");
+    const input = form.get<HTMLInputElement>('[data-test="group-user-concurrency"]');
+    expect(input.element.value).toBe("0");
+    await input.setValue("1");
+    await form.get('input[placeholder="admin.groups.enterGroupName"]').setValue("Science");
+    await form.findAll("button").find(btn => btn.text().includes("zerowallscience"))!.trigger("click");
+    await form.trigger("submit");
+    await flushPromises();
+    expect(createGroup.mock.calls[0]?.[0]).toMatchObject({
+      user_concurrency_limit: 1, is_exclusive: true, business_roles: ["zerowallscience"],
+    });
+    wrapper.unmount();
+  });
+
+  it.each([2, 0])("edits the per-user group limit to %i and keeps the linked roles", async (value) => {
+    const wrapper = await openEditDialog({
+      ...sourceGroup, user_concurrency_limit: 1, business_roles: ["vip", "student"], is_exclusive: true,
+    });
+    const input = wrapper.get<HTMLInputElement>('[data-test="group-user-concurrency"]');
+    expect(input.element.value).toBe("1");
+    await input.setValue(String(value));
+    expect(await submit(wrapper)).toMatchObject({
+      user_concurrency_limit: value, business_roles: ["vip", "student"], is_exclusive: true,
+    });
+    wrapper.unmount();
+  });
+
   it("shows both switches off for a group that follows the client", async () => {
     const wrapper = await openEditDialog(sourceGroup);
 

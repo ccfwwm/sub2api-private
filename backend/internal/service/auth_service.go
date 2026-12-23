@@ -48,6 +48,7 @@ var (
 	ErrInvitationCodeInvalid   = infraerrors.BadRequest("INVITATION_CODE_INVALID", "invalid or used invitation code")
 	ErrOAuthInvitationRequired = infraerrors.Forbidden("OAUTH_INVITATION_REQUIRED", "invitation code required to complete oauth registration")
 	ErrCaptchaProviderConflict = infraerrors.ServiceUnavailable("CAPTCHA_PROVIDER_CONFLICT", "multiple captcha providers are enabled")
+	ErrInvalidProjectCode      = infraerrors.BadRequest("INVALID_PROJECT_CODE", "invalid registration project")
 )
 
 // maxTokenLength 限制 token 大小，避免超长 header 触发解析时的异常内存分配。
@@ -170,7 +171,18 @@ func (s *AuthService) Register(ctx context.Context, email, password string) (str
 }
 
 // RegisterWithVerification 用户注册（支持邮件验证、优惠码、邀请码和邀请返利码），返回token和用户。
-func (s *AuthService) RegisterWithVerification(ctx context.Context, email, password, verifyCode, promoCode, invitationCode, affiliateCode string) (string, *User, error) {
+func (s *AuthService) RegisterWithVerification(ctx context.Context, email, password, verifyCode, promoCode, invitationCode, affiliateCode string, projectCodes ...string) (string, *User, error) {
+	projectCode := ""
+	if len(projectCodes) > 0 {
+		projectCode = normalizeRegistrationProject(projectCodes[0])
+		if strings.TrimSpace(projectCodes[0]) != "" && projectCode == "" {
+			return "", nil, ErrInvalidProjectCode
+		}
+	}
+	projectRoles, validProject := registrationProjectRoles(projectCode)
+	if !validProject {
+		return "", nil, ErrInvalidProjectCode
+	}
 	// 检查是否开放注册（默认关闭：settingService 未配置时不允许注册）
 	if s.settingService == nil || !s.settingService.IsRegistrationEnabled(ctx) {
 		return "", nil, ErrRegDisabled
@@ -201,7 +213,8 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 	}
 
 	// 检查是否需要邮件验证
-	if s.settingService != nil && s.settingService.IsEmailVerifyEnabled(ctx) {
+	emailVerified := s.settingService.IsEmailVerifyEnabled(ctx)
+	if emailVerified {
 		// 如果邮件验证已开启但邮件服务未配置，拒绝注册
 		// 这是一个配置错误，不应该允许绕过验证
 		if s.emailService == nil {
@@ -246,15 +259,26 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 
 	// 创建用户
 	user := &User{
-		Email:        email,
-		PasswordHash: hashedPassword,
-		Role:         RoleUser,
-		Balance:      grantPlan.Balance,
-		Concurrency:  grantPlan.Concurrency,
-		RPMLimit:     defaultRPMLimit,
-		Status:       StatusActive,
+		Email:               email,
+		PasswordHash:        hashedPassword,
+		Role:                RoleUser,
+		Balance:             grantPlan.Balance,
+		Concurrency:         grantPlan.Concurrency,
+		RPMLimit:            defaultRPMLimit,
+		Status:              StatusActive,
+		RegistrationProject: projectCode,
+		BusinessRoles:       projectRoles,
 	}
 
+	if projectCode != "" {
+		rules, err := s.settingService.ProjectRoleRules(ctx)
+		if err != nil {
+			return "", nil, ErrServiceUnavailable
+		}
+		user.SignupSource = "email"
+		user.VerifiedProjectSignup = emailVerified
+		applyProjectRules(user, rules, nil, emailVerified, time.Now().UTC())
+	}
 	if err := s.createUserAndClaimInvitation(ctx, user, invitationRedeemCode); err != nil {
 		// 优先检查邮箱冲突错误（竞态条件下可能发生）
 		switch {

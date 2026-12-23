@@ -180,6 +180,11 @@ func RpmLimit(v int) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldRpmLimit, v))
 }
 
+// RegistrationProject applies equality check predicate on the "registration_project" field. It's identical to RegistrationProjectEQ.
+func RegistrationProject(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldRegistrationProject, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
@@ -1398,6 +1403,71 @@ func RpmLimitLT(v int) predicate.User {
 // RpmLimitLTE applies the LTE predicate on the "rpm_limit" field.
 func RpmLimitLTE(v int) predicate.User {
 	return predicate.User(sql.FieldLTE(FieldRpmLimit, v))
+}
+
+// RegistrationProjectEQ applies the EQ predicate on the "registration_project" field.
+func RegistrationProjectEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldRegistrationProject, v))
+}
+
+// RegistrationProjectNEQ applies the NEQ predicate on the "registration_project" field.
+func RegistrationProjectNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldRegistrationProject, v))
+}
+
+// RegistrationProjectIn applies the In predicate on the "registration_project" field.
+func RegistrationProjectIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldRegistrationProject, vs...))
+}
+
+// RegistrationProjectNotIn applies the NotIn predicate on the "registration_project" field.
+func RegistrationProjectNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldRegistrationProject, vs...))
+}
+
+// RegistrationProjectGT applies the GT predicate on the "registration_project" field.
+func RegistrationProjectGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldRegistrationProject, v))
+}
+
+// RegistrationProjectGTE applies the GTE predicate on the "registration_project" field.
+func RegistrationProjectGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldRegistrationProject, v))
+}
+
+// RegistrationProjectLT applies the LT predicate on the "registration_project" field.
+func RegistrationProjectLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldRegistrationProject, v))
+}
+
+// RegistrationProjectLTE applies the LTE predicate on the "registration_project" field.
+func RegistrationProjectLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldRegistrationProject, v))
+}
+
+// RegistrationProjectContains applies the Contains predicate on the "registration_project" field.
+func RegistrationProjectContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldRegistrationProject, v))
+}
+
+// RegistrationProjectHasPrefix applies the HasPrefix predicate on the "registration_project" field.
+func RegistrationProjectHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldRegistrationProject, v))
+}
+
+// RegistrationProjectHasSuffix applies the HasSuffix predicate on the "registration_project" field.
+func RegistrationProjectHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldRegistrationProject, v))
+}
+
+// RegistrationProjectEqualFold applies the EqualFold predicate on the "registration_project" field.
+func RegistrationProjectEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldRegistrationProject, v))
+}
+
+// RegistrationProjectContainsFold applies the ContainsFold predicate on the "registration_project" field.
+func RegistrationProjectContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldRegistrationProject, v))
 }
 
 // HasAPIKeys applies the HasEdge predicate on the "api_keys" edge.

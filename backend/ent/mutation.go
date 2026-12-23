@@ -23294,6 +23294,11 @@ type GroupMutation struct {
 	codex_models_manifest_config            *domain.GroupCodexModelsManifestConfig
 	rpm_limit                               *int
 	addrpm_limit                            *int
+	user_concurrency_limit                  *int
+	adduser_concurrency_limit               *int
+	free_group                              *bool
+	business_roles                          *[]string
+	appendbusiness_roles                    []string
 	max_reasoning_effort                    *string
 	max_reasoning_effort_over_limit         *string
 	reasoning_effort_mappings               *[]domain.ReasoningEffortMapping
@@ -26632,6 +26637,149 @@ func (m *GroupMutation) ResetRpmLimit() {
 	m.addrpm_limit = nil
 }
 
+// SetUserConcurrencyLimit sets the "user_concurrency_limit" field.
+func (m *GroupMutation) SetUserConcurrencyLimit(i int) {
+	m.user_concurrency_limit = &i
+	m.adduser_concurrency_limit = nil
+}
+
+// UserConcurrencyLimit returns the value of the "user_concurrency_limit" field in the mutation.
+func (m *GroupMutation) UserConcurrencyLimit() (r int, exists bool) {
+	v := m.user_concurrency_limit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserConcurrencyLimit returns the old "user_concurrency_limit" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldUserConcurrencyLimit(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserConcurrencyLimit is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserConcurrencyLimit requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserConcurrencyLimit: %w", err)
+	}
+	return oldValue.UserConcurrencyLimit, nil
+}
+
+// AddUserConcurrencyLimit adds i to the "user_concurrency_limit" field.
+func (m *GroupMutation) AddUserConcurrencyLimit(i int) {
+	if m.adduser_concurrency_limit != nil {
+		*m.adduser_concurrency_limit += i
+	} else {
+		m.adduser_concurrency_limit = &i
+	}
+}
+
+// AddedUserConcurrencyLimit returns the value that was added to the "user_concurrency_limit" field in this mutation.
+func (m *GroupMutation) AddedUserConcurrencyLimit() (r int, exists bool) {
+	v := m.adduser_concurrency_limit
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUserConcurrencyLimit resets all changes to the "user_concurrency_limit" field.
+func (m *GroupMutation) ResetUserConcurrencyLimit() {
+	m.user_concurrency_limit = nil
+	m.adduser_concurrency_limit = nil
+}
+
+// SetFreeGroup sets the "free_group" field.
+func (m *GroupMutation) SetFreeGroup(b bool) {
+	m.free_group = &b
+}
+
+// FreeGroup returns the value of the "free_group" field in the mutation.
+func (m *GroupMutation) FreeGroup() (r bool, exists bool) {
+	v := m.free_group
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFreeGroup returns the old "free_group" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldFreeGroup(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFreeGroup is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFreeGroup requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFreeGroup: %w", err)
+	}
+	return oldValue.FreeGroup, nil
+}
+
+// ResetFreeGroup resets all changes to the "free_group" field.
+func (m *GroupMutation) ResetFreeGroup() {
+	m.free_group = nil
+}
+
+// SetBusinessRoles sets the "business_roles" field.
+func (m *GroupMutation) SetBusinessRoles(s []string) {
+	m.business_roles = &s
+	m.appendbusiness_roles = nil
+}
+
+// BusinessRoles returns the value of the "business_roles" field in the mutation.
+func (m *GroupMutation) BusinessRoles() (r []string, exists bool) {
+	v := m.business_roles
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBusinessRoles returns the old "business_roles" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldBusinessRoles(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBusinessRoles is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBusinessRoles requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBusinessRoles: %w", err)
+	}
+	return oldValue.BusinessRoles, nil
+}
+
+// AppendBusinessRoles adds s to the "business_roles" field.
+func (m *GroupMutation) AppendBusinessRoles(s []string) {
+	m.appendbusiness_roles = append(m.appendbusiness_roles, s...)
+}
+
+// AppendedBusinessRoles returns the list of values that were appended to the "business_roles" field in this mutation.
+func (m *GroupMutation) AppendedBusinessRoles() ([]string, bool) {
+	if len(m.appendbusiness_roles) == 0 {
+		return nil, false
+	}
+	return m.appendbusiness_roles, true
+}
+
+// ResetBusinessRoles resets all changes to the "business_roles" field.
+func (m *GroupMutation) ResetBusinessRoles() {
+	m.business_roles = nil
+	m.appendbusiness_roles = nil
+}
+
 // SetMaxReasoningEffort sets the "max_reasoning_effort" field.
 func (m *GroupMutation) SetMaxReasoningEffort(s string) {
 	m.max_reasoning_effort = &s
@@ -27261,7 +27409,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 71)
+	fields := make([]string, 0, 74)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -27457,6 +27605,15 @@ func (m *GroupMutation) Fields() []string {
 	if m.rpm_limit != nil {
 		fields = append(fields, group.FieldRpmLimit)
 	}
+	if m.user_concurrency_limit != nil {
+		fields = append(fields, group.FieldUserConcurrencyLimit)
+	}
+	if m.free_group != nil {
+		fields = append(fields, group.FieldFreeGroup)
+	}
+	if m.business_roles != nil {
+		fields = append(fields, group.FieldBusinessRoles)
+	}
 	if m.max_reasoning_effort != nil {
 		fields = append(fields, group.FieldMaxReasoningEffort)
 	}
@@ -27613,6 +27770,12 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.CodexModelsManifestConfig()
 	case group.FieldRpmLimit:
 		return m.RpmLimit()
+	case group.FieldUserConcurrencyLimit:
+		return m.UserConcurrencyLimit()
+	case group.FieldFreeGroup:
+		return m.FreeGroup()
+	case group.FieldBusinessRoles:
+		return m.BusinessRoles()
 	case group.FieldMaxReasoningEffort:
 		return m.MaxReasoningEffort()
 	case group.FieldMaxReasoningEffortOverLimit:
@@ -27764,6 +27927,12 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldCodexModelsManifestConfig(ctx)
 	case group.FieldRpmLimit:
 		return m.OldRpmLimit(ctx)
+	case group.FieldUserConcurrencyLimit:
+		return m.OldUserConcurrencyLimit(ctx)
+	case group.FieldFreeGroup:
+		return m.OldFreeGroup(ctx)
+	case group.FieldBusinessRoles:
+		return m.OldBusinessRoles(ctx)
 	case group.FieldMaxReasoningEffort:
 		return m.OldMaxReasoningEffort(ctx)
 	case group.FieldMaxReasoningEffortOverLimit:
@@ -28240,6 +28409,27 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetRpmLimit(v)
 		return nil
+	case group.FieldUserConcurrencyLimit:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserConcurrencyLimit(v)
+		return nil
+	case group.FieldFreeGroup:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFreeGroup(v)
+		return nil
+	case group.FieldBusinessRoles:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBusinessRoles(v)
+		return nil
 	case group.FieldMaxReasoningEffort:
 		v, ok := value.(string)
 		if !ok {
@@ -28368,6 +28558,9 @@ func (m *GroupMutation) AddedFields() []string {
 	if m.addrpm_limit != nil {
 		fields = append(fields, group.FieldRpmLimit)
 	}
+	if m.adduser_concurrency_limit != nil {
+		fields = append(fields, group.FieldUserConcurrencyLimit)
+	}
 	if m.addprofit_min_margin != nil {
 		fields = append(fields, group.FieldProfitMinMargin)
 	}
@@ -28434,6 +28627,8 @@ func (m *GroupMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedSortOrder()
 	case group.FieldRpmLimit:
 		return m.AddedRpmLimit()
+	case group.FieldUserConcurrencyLimit:
+		return m.AddedUserConcurrencyLimit()
 	case group.FieldProfitMinMargin:
 		return m.AddedProfitMinMargin()
 	case group.FieldProfitSafetyBuffer:
@@ -28628,6 +28823,13 @@ func (m *GroupMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddRpmLimit(v)
+		return nil
+	case group.FieldUserConcurrencyLimit:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUserConcurrencyLimit(v)
 		return nil
 	case group.FieldProfitMinMargin:
 		v, ok := value.(float64)
@@ -29005,6 +29207,15 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldRpmLimit:
 		m.ResetRpmLimit()
+		return nil
+	case group.FieldUserConcurrencyLimit:
+		m.ResetUserConcurrencyLimit()
+		return nil
+	case group.FieldFreeGroup:
+		m.ResetFreeGroup()
+		return nil
+	case group.FieldBusinessRoles:
+		m.ResetBusinessRoles()
 		return nil
 	case group.FieldMaxReasoningEffort:
 		m.ResetMaxReasoningEffort()
@@ -50435,6 +50646,11 @@ type UserMutation struct {
 	addtotal_recharged            *float64
 	rpm_limit                     *int
 	addrpm_limit                  *int
+	business_roles                *[]string
+	appendbusiness_roles          []string
+	business_role_expiries        *map[string]time.Time
+	group_grant_expiries          *map[int64]time.Time
+	registration_project          *string
 	clearedFields                 map[string]struct{}
 	api_keys                      map[int64]struct{}
 	removedapi_keys               map[int64]struct{}
@@ -51677,6 +51893,165 @@ func (m *UserMutation) ResetRpmLimit() {
 	m.addrpm_limit = nil
 }
 
+// SetBusinessRoles sets the "business_roles" field.
+func (m *UserMutation) SetBusinessRoles(s []string) {
+	m.business_roles = &s
+	m.appendbusiness_roles = nil
+}
+
+// BusinessRoles returns the value of the "business_roles" field in the mutation.
+func (m *UserMutation) BusinessRoles() (r []string, exists bool) {
+	v := m.business_roles
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBusinessRoles returns the old "business_roles" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldBusinessRoles(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBusinessRoles is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBusinessRoles requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBusinessRoles: %w", err)
+	}
+	return oldValue.BusinessRoles, nil
+}
+
+// AppendBusinessRoles adds s to the "business_roles" field.
+func (m *UserMutation) AppendBusinessRoles(s []string) {
+	m.appendbusiness_roles = append(m.appendbusiness_roles, s...)
+}
+
+// AppendedBusinessRoles returns the list of values that were appended to the "business_roles" field in this mutation.
+func (m *UserMutation) AppendedBusinessRoles() ([]string, bool) {
+	if len(m.appendbusiness_roles) == 0 {
+		return nil, false
+	}
+	return m.appendbusiness_roles, true
+}
+
+// ResetBusinessRoles resets all changes to the "business_roles" field.
+func (m *UserMutation) ResetBusinessRoles() {
+	m.business_roles = nil
+	m.appendbusiness_roles = nil
+}
+
+// SetBusinessRoleExpiries sets the "business_role_expiries" field.
+func (m *UserMutation) SetBusinessRoleExpiries(value map[string]time.Time) {
+	m.business_role_expiries = &value
+}
+
+// BusinessRoleExpiries returns the value of the "business_role_expiries" field in the mutation.
+func (m *UserMutation) BusinessRoleExpiries() (r map[string]time.Time, exists bool) {
+	v := m.business_role_expiries
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBusinessRoleExpiries returns the old "business_role_expiries" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldBusinessRoleExpiries(ctx context.Context) (v map[string]time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBusinessRoleExpiries is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBusinessRoleExpiries requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBusinessRoleExpiries: %w", err)
+	}
+	return oldValue.BusinessRoleExpiries, nil
+}
+
+// ResetBusinessRoleExpiries resets all changes to the "business_role_expiries" field.
+func (m *UserMutation) ResetBusinessRoleExpiries() {
+	m.business_role_expiries = nil
+}
+
+// SetGroupGrantExpiries sets the "group_grant_expiries" field.
+func (m *UserMutation) SetGroupGrantExpiries(value map[int64]time.Time) {
+	m.group_grant_expiries = &value
+}
+
+// GroupGrantExpiries returns the value of the "group_grant_expiries" field in the mutation.
+func (m *UserMutation) GroupGrantExpiries() (r map[int64]time.Time, exists bool) {
+	v := m.group_grant_expiries
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGroupGrantExpiries returns the old "group_grant_expiries" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldGroupGrantExpiries(ctx context.Context) (v map[int64]time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGroupGrantExpiries is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGroupGrantExpiries requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGroupGrantExpiries: %w", err)
+	}
+	return oldValue.GroupGrantExpiries, nil
+}
+
+// ResetGroupGrantExpiries resets all changes to the "group_grant_expiries" field.
+func (m *UserMutation) ResetGroupGrantExpiries() {
+	m.group_grant_expiries = nil
+}
+
+// SetRegistrationProject sets the "registration_project" field.
+func (m *UserMutation) SetRegistrationProject(s string) {
+	m.registration_project = &s
+}
+
+// RegistrationProject returns the value of the "registration_project" field in the mutation.
+func (m *UserMutation) RegistrationProject() (r string, exists bool) {
+	v := m.registration_project
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRegistrationProject returns the old "registration_project" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldRegistrationProject(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRegistrationProject is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRegistrationProject requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRegistrationProject: %w", err)
+	}
+	return oldValue.RegistrationProject, nil
+}
+
+// ResetRegistrationProject resets all changes to the "registration_project" field.
+func (m *UserMutation) ResetRegistrationProject() {
+	m.registration_project = nil
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by ids.
 func (m *UserMutation) AddAPIKeyIDs(ids ...int64) {
 	if m.api_keys == nil {
@@ -52413,7 +52788,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 29)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -52489,6 +52864,18 @@ func (m *UserMutation) Fields() []string {
 	if m.rpm_limit != nil {
 		fields = append(fields, user.FieldRpmLimit)
 	}
+	if m.business_roles != nil {
+		fields = append(fields, user.FieldBusinessRoles)
+	}
+	if m.business_role_expiries != nil {
+		fields = append(fields, user.FieldBusinessRoleExpiries)
+	}
+	if m.group_grant_expiries != nil {
+		fields = append(fields, user.FieldGroupGrantExpiries)
+	}
+	if m.registration_project != nil {
+		fields = append(fields, user.FieldRegistrationProject)
+	}
 	return fields
 }
 
@@ -52547,6 +52934,14 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.TotalRecharged()
 	case user.FieldRpmLimit:
 		return m.RpmLimit()
+	case user.FieldBusinessRoles:
+		return m.BusinessRoles()
+	case user.FieldBusinessRoleExpiries:
+		return m.BusinessRoleExpiries()
+	case user.FieldGroupGrantExpiries:
+		return m.GroupGrantExpiries()
+	case user.FieldRegistrationProject:
+		return m.RegistrationProject()
 	}
 	return nil, false
 }
@@ -52606,6 +53001,14 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldTotalRecharged(ctx)
 	case user.FieldRpmLimit:
 		return m.OldRpmLimit(ctx)
+	case user.FieldBusinessRoles:
+		return m.OldBusinessRoles(ctx)
+	case user.FieldBusinessRoleExpiries:
+		return m.OldBusinessRoleExpiries(ctx)
+	case user.FieldGroupGrantExpiries:
+		return m.OldGroupGrantExpiries(ctx)
+	case user.FieldRegistrationProject:
+		return m.OldRegistrationProject(ctx)
 	}
 	return nil, fmt.Errorf("unknown User field %s", name)
 }
@@ -52789,6 +53192,34 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRpmLimit(v)
+		return nil
+	case user.FieldBusinessRoles:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBusinessRoles(v)
+		return nil
+	case user.FieldBusinessRoleExpiries:
+		v, ok := value.(map[string]time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBusinessRoleExpiries(v)
+		return nil
+	case user.FieldGroupGrantExpiries:
+		v, ok := value.(map[int64]time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGroupGrantExpiries(v)
+		return nil
+	case user.FieldRegistrationProject:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRegistrationProject(v)
 		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)
@@ -53027,6 +53458,18 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldRpmLimit:
 		m.ResetRpmLimit()
+		return nil
+	case user.FieldBusinessRoles:
+		m.ResetBusinessRoles()
+		return nil
+	case user.FieldBusinessRoleExpiries:
+		m.ResetBusinessRoleExpiries()
+		return nil
+	case user.FieldGroupGrantExpiries:
+		m.ResetGroupGrantExpiries()
+		return nil
+	case user.FieldRegistrationProject:
+		m.ResetRegistrationProject()
 		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)

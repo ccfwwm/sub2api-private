@@ -1295,32 +1295,44 @@ func init() {
 	groupDescRpmLimit := groupFields[61].Descriptor()
 	// group.DefaultRpmLimit holds the default value on creation for the rpm_limit field.
 	group.DefaultRpmLimit = groupDescRpmLimit.Default.(int)
+	// groupDescUserConcurrencyLimit is the schema descriptor for user_concurrency_limit field.
+	groupDescUserConcurrencyLimit := groupFields[62].Descriptor()
+	// group.DefaultUserConcurrencyLimit holds the default value on creation for the user_concurrency_limit field.
+	group.DefaultUserConcurrencyLimit = groupDescUserConcurrencyLimit.Default.(int)
+	// groupDescFreeGroup is the schema descriptor for free_group field.
+	groupDescFreeGroup := groupFields[63].Descriptor()
+	// group.DefaultFreeGroup holds the default value on creation for the free_group field.
+	group.DefaultFreeGroup = groupDescFreeGroup.Default.(bool)
+	// groupDescBusinessRoles is the schema descriptor for business_roles field.
+	groupDescBusinessRoles := groupFields[64].Descriptor()
+	// group.DefaultBusinessRoles holds the default value on creation for the business_roles field.
+	group.DefaultBusinessRoles = groupDescBusinessRoles.Default.([]string)
 	// groupDescMaxReasoningEffort is the schema descriptor for max_reasoning_effort field.
-	groupDescMaxReasoningEffort := groupFields[62].Descriptor()
+	groupDescMaxReasoningEffort := groupFields[65].Descriptor()
 	// group.DefaultMaxReasoningEffort holds the default value on creation for the max_reasoning_effort field.
 	group.DefaultMaxReasoningEffort = groupDescMaxReasoningEffort.Default.(string)
 	// group.MaxReasoningEffortValidator is a validator for the "max_reasoning_effort" field. It is called by the builders before save.
 	group.MaxReasoningEffortValidator = groupDescMaxReasoningEffort.Validators[0].(func(string) error)
 	// groupDescMaxReasoningEffortOverLimit is the schema descriptor for max_reasoning_effort_over_limit field.
-	groupDescMaxReasoningEffortOverLimit := groupFields[63].Descriptor()
+	groupDescMaxReasoningEffortOverLimit := groupFields[66].Descriptor()
 	// group.DefaultMaxReasoningEffortOverLimit holds the default value on creation for the max_reasoning_effort_over_limit field.
 	group.DefaultMaxReasoningEffortOverLimit = groupDescMaxReasoningEffortOverLimit.Default.(string)
 	// group.MaxReasoningEffortOverLimitValidator is a validator for the "max_reasoning_effort_over_limit" field. It is called by the builders before save.
 	group.MaxReasoningEffortOverLimitValidator = groupDescMaxReasoningEffortOverLimit.Validators[0].(func(string) error)
 	// groupDescReasoningEffortMappings is the schema descriptor for reasoning_effort_mappings field.
-	groupDescReasoningEffortMappings := groupFields[64].Descriptor()
+	groupDescReasoningEffortMappings := groupFields[67].Descriptor()
 	// group.DefaultReasoningEffortMappings holds the default value on creation for the reasoning_effort_mappings field.
 	group.DefaultReasoningEffortMappings = groupDescReasoningEffortMappings.Default.([]domain.ReasoningEffortMapping)
 	// groupDescProfitControlEnabled is the schema descriptor for profit_control_enabled field.
-	groupDescProfitControlEnabled := groupFields[65].Descriptor()
+	groupDescProfitControlEnabled := groupFields[68].Descriptor()
 	// group.DefaultProfitControlEnabled holds the default value on creation for the profit_control_enabled field.
 	group.DefaultProfitControlEnabled = groupDescProfitControlEnabled.Default.(bool)
 	// groupDescProfitMinMargin is the schema descriptor for profit_min_margin field.
-	groupDescProfitMinMargin := groupFields[66].Descriptor()
+	groupDescProfitMinMargin := groupFields[69].Descriptor()
 	// group.DefaultProfitMinMargin holds the default value on creation for the profit_min_margin field.
 	group.DefaultProfitMinMargin = groupDescProfitMinMargin.Default.(float64)
 	// groupDescProfitSafetyBuffer is the schema descriptor for profit_safety_buffer field.
-	groupDescProfitSafetyBuffer := groupFields[67].Descriptor()
+	groupDescProfitSafetyBuffer := groupFields[70].Descriptor()
 	// group.DefaultProfitSafetyBuffer holds the default value on creation for the profit_safety_buffer field.
 	group.DefaultProfitSafetyBuffer = groupDescProfitSafetyBuffer.Default.(float64)
 	idempotencyrecordMixin := schema.IdempotencyRecord{}.Mixin()
@@ -2371,6 +2383,24 @@ func init() {
 	userDescRpmLimit := userFields[21].Descriptor()
 	// user.DefaultRpmLimit holds the default value on creation for the rpm_limit field.
 	user.DefaultRpmLimit = userDescRpmLimit.Default.(int)
+	// userDescBusinessRoles is the schema descriptor for business_roles field.
+	userDescBusinessRoles := userFields[22].Descriptor()
+	// user.DefaultBusinessRoles holds the default value on creation for the business_roles field.
+	user.DefaultBusinessRoles = userDescBusinessRoles.Default.([]string)
+	// userDescBusinessRoleExpiries is the schema descriptor for business_role_expiries field.
+	userDescBusinessRoleExpiries := userFields[23].Descriptor()
+	// user.DefaultBusinessRoleExpiries holds the default value on creation for the business_role_expiries field.
+	user.DefaultBusinessRoleExpiries = userDescBusinessRoleExpiries.Default.(map[string]time.Time)
+	// userDescGroupGrantExpiries is the schema descriptor for group_grant_expiries field.
+	userDescGroupGrantExpiries := userFields[24].Descriptor()
+	// user.DefaultGroupGrantExpiries holds the default value on creation for the group_grant_expiries field.
+	user.DefaultGroupGrantExpiries = userDescGroupGrantExpiries.Default.(map[int64]time.Time)
+	// userDescRegistrationProject is the schema descriptor for registration_project field.
+	userDescRegistrationProject := userFields[25].Descriptor()
+	// user.DefaultRegistrationProject holds the default value on creation for the registration_project field.
+	user.DefaultRegistrationProject = userDescRegistrationProject.Default.(string)
+	// user.RegistrationProjectValidator is a validator for the "registration_project" field. It is called by the builders before save.
+	user.RegistrationProjectValidator = userDescRegistrationProject.Validators[0].(func(string) error)
 	userallowedgroupFields := schema.UserAllowedGroup{}.Fields()
 	_ = userallowedgroupFields
 	// userallowedgroupDescCreatedAt is the schema descriptor for created_at field.

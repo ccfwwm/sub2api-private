@@ -295,6 +295,17 @@ func (Group) Fields() []ent.Field {
 			Default(0).
 			Comment("分组 RPM 上限，0 表示不限制；设置后接管该分组用户的限流"),
 
+		// 分组级每用户并发上限（0 = 不限制）。该字段只约束 user_id + group_id
+		// 维度，不修改 users.concurrency，也不影响现有用户默认并发。
+		field.Int("user_concurrency_limit").
+			Default(0).
+			Comment("分组内每用户并发上限，0 表示不限制；与用户级并发同时生效时取较小值"),
+		field.Bool("free_group").Default(false).Comment("免除专属分组用户费用"),
+		field.JSON("business_roles", []string{}).
+			Default([]string{}).
+			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).
+			Comment("拥有任一业务角色的用户自动获得该分组"),
+
 		// OpenAI/Codex 请求的推理强度上限（空字符串表示不限制）。
 		field.String("max_reasoning_effort").
 			MaxLen(20).

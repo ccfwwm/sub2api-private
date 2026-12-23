@@ -121,6 +121,10 @@ type Group struct {
 	// RPMLimit 分组级每分钟请求数上限（0 = 不限制）。
 	// 一旦设置即接管该分组用户的限流（覆盖用户级 rpm_limit），可被 user-group rpm_override 进一步覆盖。
 	RPMLimit int
+	// UserConcurrencyLimit 分组内每用户并发上限（0 = 不限制）。
+	UserConcurrencyLimit int
+	FreeGroup            bool
+	BusinessRoles        []string
 
 	// MaxReasoningEffort limits the effective Anthropic/OpenAI reasoning effort.
 	// Empty means unlimited; supported values are minimal/low/medium/high/xhigh/max.
@@ -419,6 +423,9 @@ func NormalizePeakRateConfig(subscriptionType string, enabled bool, start, end s
 // gateway_service.recordUsageCore 与 openai_gateway_service.RecordUsage 共用此函数，
 // 未开启独立倍率的图片 token 沿用含高峰因子的 token 倍率。
 func computePeakAwareMultipliers(apiKey *APIKey, base float64, now time.Time) (text, image float64) {
+	if apiKey != nil && apiKey.Group.IsFreeGroup() {
+		return 0, 0
+	}
 	image = resolveImageRateMultiplier(apiKey, base)
 	peak := 1.0
 	if apiKey != nil && apiKey.Group != nil {

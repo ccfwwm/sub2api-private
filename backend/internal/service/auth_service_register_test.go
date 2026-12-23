@@ -622,6 +622,36 @@ func TestAuthService_Register_CreateEmailExistsRace(t *testing.T) {
 	require.ErrorIs(t, err, ErrEmailExists)
 }
 
+func TestProjectRegistrationPreservesDefaultConcurrency(t *testing.T) {
+	for _, project := range []string{"", "zerowallscience", "compainexus", "vip"} {
+		t.Run(project, func(t *testing.T) {
+			repo := &userRepoStub{nextID: 5}
+			svc := newAuthService(repo, map[string]string{
+				SettingKeyRegistrationEnabled:                 "true",
+				SettingKeyDefaultConcurrency:                  "7",
+				SettingKeyAuthSourceDefaultEmailGrantOnSignup: "false",
+				projectRoleRulesKey:                           `[{"project_code":"zerowallscience","email_domain":"test.com","roles":["project_edu"]}]`,
+			}, nil, nil)
+			_, u, err := svc.RegisterWithVerification(context.Background(), "user@test.com", "password", "", "", "", "", project)
+			if project == "vip" {
+				require.ErrorIs(t, err, ErrInvalidProjectCode)
+				require.Empty(t, repo.created)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, 7, u.Concurrency)
+			require.Equal(t, RoleUser, u.Role)
+			require.Equal(t, project, u.RegistrationProject)
+			require.False(t, u.VerifiedProjectSignup)
+			if project == "" {
+				require.Empty(t, u.BusinessRoles)
+			} else {
+				require.Equal(t, []string{project}, u.BusinessRoles)
+			}
+		})
+	}
+}
+
 func TestAuthService_Register_Success(t *testing.T) {
 	repo := &userRepoStub{nextID: 5}
 	service := newAuthService(repo, map[string]string{

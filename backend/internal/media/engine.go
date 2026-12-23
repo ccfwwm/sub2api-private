@@ -289,6 +289,9 @@ func snapshotForAccount(cards []PriceCard, cap Capability, req Request, identity
 
 // EffectiveMultiplier is shared by estimates, task snapshots and the simulator.
 func EffectiveMultiplier(cap Capability, identity Identity) string {
+	if identity.FreeGroup {
+		return "0"
+	}
 	multiplier := identity.Multiplier
 	if cap.MediaType == "image" && identity.ImageOverride != nil {
 		multiplier = *identity.ImageOverride

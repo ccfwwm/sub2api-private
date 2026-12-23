@@ -27,12 +27,13 @@ import (
 )
 
 type CreativeStudioConfig struct {
-	Origin          string
-	Origins         map[string]string
-	Callbacks       map[string]string
-	secret          string
-	keySecret       string
-	presentonSecret string
+	Origin            string
+	Origins           map[string]string
+	Callbacks         map[string]string
+	secret            string
+	keySecret         string
+	presentonSecret   string
+	compainexusSecret string
 }
 
 func LoadCreativeStudioConfig() CreativeStudioConfig {
@@ -49,7 +50,7 @@ func LoadCreativeStudioConfig() CreativeStudioConfig {
 		if len(parts) == 2 {
 			name := strings.TrimSpace(parts[0])
 			origin := strings.TrimRight(strings.TrimSpace(parts[1]), "/")
-			if name == "presenton" && origin != "" {
+			if (name == "presenton" || name == "compainexus") && origin != "" {
 				cfg.Origins[name] = origin
 			}
 		}
@@ -59,7 +60,7 @@ func LoadCreativeStudioConfig() CreativeStudioConfig {
 		if len(parts) == 2 {
 			name := strings.TrimSpace(parts[0])
 			path := strings.TrimSpace(parts[1])
-			if name == "presenton" && validCreativeStudioCallbackPath(path) {
+			if (name == "presenton" || name == "compainexus") && validCreativeStudioCallbackPath(path) {
 				cfg.Callbacks[name] = path
 			}
 		}
@@ -67,9 +68,14 @@ func LoadCreativeStudioConfig() CreativeStudioConfig {
 	cfg.secret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_SECRET"))
 	cfg.keySecret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_KEY_SECRET"))
 	cfg.presentonSecret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_PRESENTON_SECRET"))
+	cfg.compainexusSecret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_COMPAINEXUS_SECRET"))
 	if len(cfg.presentonSecret) < 32 || cfg.presentonSecret == cfg.secret || cfg.presentonSecret == cfg.keySecret || cfg.Callbacks["presenton"] != "/api/v1/auth/sub2api/callback" {
 		delete(cfg.Origins, "presenton")
 		cfg.presentonSecret = ""
+	}
+	if len(cfg.compainexusSecret) < 32 || cfg.compainexusSecret == cfg.secret || cfg.compainexusSecret == cfg.keySecret || cfg.compainexusSecret == cfg.presentonSecret || cfg.Callbacks["compainexus"] != "/api/compai/auth/sub2api/callback" {
+		delete(cfg.Origins, "compainexus")
+		cfg.compainexusSecret = ""
 	}
 	for _, origin := range cfg.Origins {
 		if !validImageStudioOrigin(origin, cfg.secret) {
@@ -87,6 +93,17 @@ func studioApplication(c *gin.Context) string {
 		return name
 	}
 	return "canvas"
+}
+
+func studioSecret(cfg CreativeStudioConfig, application string) string {
+	switch application {
+	case "presenton":
+		return cfg.presentonSecret
+	case "compainexus":
+		return cfg.compainexusSecret
+	default:
+		return cfg.secret
+	}
 }
 
 type creativeStudioGrant struct {
@@ -143,6 +160,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 				State        string `json:"state"`
 				Application  string `json:"application"`
 				CallbackPath string `json:"callback_path"`
+				TargetOrigin string `json:"target_origin"`
 			}
 			expires, ok := c.Get(servermiddleware.ContextKeyAuthExpiry)
 			deadline, valid := expires.(time.Time)
@@ -155,7 +173,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 				application = "canvas"
 			}
 			origin, configured := cfg.Origins[application]
-			if !configured || origin == "" {
+			if !configured || origin == "" || (input.TargetOrigin != "" && input.TargetOrigin != origin) {
 				response.BadRequest(c, "Invalid creative studio application")
 				return
 			}
@@ -183,11 +201,8 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 			response.Success(c, gin.H{"code": code, "callback_url": origin + callbackPath})
 		})
 	internal := studio.Group("", func(c *gin.Context) {
-		secret := cfg.secret
 		name := studioApplication(c)
-		if name == "presenton" {
-			secret = cfg.presentonSecret
-		}
+		secret := studioSecret(cfg, name)
 		if cfg.Origins[name] == "" || len(secret) < 32 || subtle.ConstantTimeCompare([]byte(c.GetHeader("Authorization")), []byte("Bearer "+secret)) != 1 {
 			c.AbortWithStatus(http.StatusUnauthorized)
 			return
@@ -270,6 +285,13 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 		c.Status(http.StatusNoContent)
 	})
 	authorized.GET("/account", h.User.GetCreativeStudioAccount)
+	authorized.GET("/identity", func(c *gin.Context) {
+		if studioApplication(c) != "compainexus" {
+			c.AbortWithStatus(http.StatusForbidden)
+			return
+		}
+		h.User.GetProjectIdentity(c)
+	})
 	authorized.GET("/groups", h.APIKey.GetAvailableGroups)
 	authorized.GET("/rates", h.APIKey.GetUserGroupRates)
 	authorized.GET("/pricing", h.ModelPlaza.Get)
@@ -311,6 +333,10 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 		ctx := c.Request.Context()
 		mac := hmac.New(sha256.New, []byte(cfg.keySecret))
 		name := "词元创意坊"
+		if studioApplication(c) == "compainexus" {
+			name = "CompaiNexus"
+			_, _ = mac.Write([]byte("compainexus:"))
+		}
 		if studioApplication(c) == "presenton" {
 			name = "词元PPT"
 			_, _ = mac.Write([]byte("presenton:"))

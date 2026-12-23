@@ -151,10 +151,14 @@ func (r *userRepository) create(ctx context.Context, userIn *service.User, guard
 		SetConcurrency(userIn.Concurrency).
 		SetStatus(userIn.Status).
 		SetSignupSource(userSignupSourceOrDefault(userIn.SignupSource)).
+		SetRegistrationProject(strings.TrimSpace(strings.ToLower(userIn.RegistrationProject))).
 		SetNillableLastLoginAt(userIn.LastLoginAt).
 		SetNillableLastActiveAt(userIn.LastActiveAt).
 		SetRpmLimit(userIn.RPMLimit).
 		SetRestrictPublicGroups(userIn.RestrictPublicGroups).
+		SetBusinessRoles(userIn.BusinessRoles).
+		SetBusinessRoleExpiries(userIn.BusinessRoleExpiries).
+		SetGroupGrantExpiries(userIn.GroupGrantExpiries).
 		Save(txCtx)
 	if err != nil {
 		return translatePersistenceError(err, nil, service.ErrEmailExists)
@@ -163,7 +167,11 @@ func (r *userRepository) create(ctx context.Context, userIn *service.User, guard
 	if err := r.syncUserAllowedGroupsWithClient(txCtx, txClient, created.ID, userIn.AllowedGroups); err != nil {
 		return err
 	}
-	if err := ensureEmailAuthIdentityWithClient(txCtx, txClient, created.ID, created.Email, "user_repo_create"); err != nil {
+	identitySource := "user_repo_create"
+	if userIn.VerifiedProjectSignup && userIn.RegistrationProject != "" {
+		identitySource = service.VerifiedProjectEmailSource
+	}
+	if err := ensureEmailAuthIdentityWithClient(txCtx, txClient, created.ID, created.Email, identitySource); err != nil {
 		return err
 	}
 
@@ -323,6 +331,15 @@ func (r *userRepository) Update(ctx context.Context, userIn *service.User, field
 	}
 	if fields.RestrictPublicGroups {
 		updateOp = updateOp.SetRestrictPublicGroups(userIn.RestrictPublicGroups)
+	}
+	if fields.BusinessRoles {
+		updateOp = updateOp.SetBusinessRoles(userIn.BusinessRoles)
+	}
+	if fields.BusinessRoleExpiries {
+		updateOp = updateOp.SetBusinessRoleExpiries(userIn.BusinessRoleExpiries)
+	}
+	if fields.GroupGrantExpiries {
+		updateOp = updateOp.SetGroupGrantExpiries(userIn.GroupGrantExpiries)
 	}
 	if fields.BalanceNotifySettings {
 		updateOp = updateOp.
@@ -1619,10 +1636,14 @@ func applyUserEntityToService(dst *service.User, src *dbent.User) {
 	}
 	dst.ID = src.ID
 	dst.SignupSource = src.SignupSource
+	dst.RegistrationProject = src.RegistrationProject
 	dst.LastLoginAt = src.LastLoginAt
 	dst.LastActiveAt = src.LastActiveAt
 	dst.CreatedAt = src.CreatedAt
 	dst.UpdatedAt = src.UpdatedAt
+	dst.BusinessRoles = append([]string(nil), src.BusinessRoles...)
+	dst.BusinessRoleExpiries = src.BusinessRoleExpiries
+	dst.GroupGrantExpiries = src.GroupGrantExpiries
 }
 
 func userSignupSourceOrDefault(signupSource string) string {

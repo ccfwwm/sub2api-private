@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/Wei-Shaw/sub2api/ent/announcementread"
 	"github.com/Wei-Shaw/sub2api/ent/apikey"
@@ -443,6 +444,44 @@ func (_u *UserUpdate) SetNillableRpmLimit(v *int) *UserUpdate {
 // AddRpmLimit adds value to the "rpm_limit" field.
 func (_u *UserUpdate) AddRpmLimit(v int) *UserUpdate {
 	_u.mutation.AddRpmLimit(v)
+	return _u
+}
+
+// SetBusinessRoles sets the "business_roles" field.
+func (_u *UserUpdate) SetBusinessRoles(v []string) *UserUpdate {
+	_u.mutation.SetBusinessRoles(v)
+	return _u
+}
+
+// AppendBusinessRoles appends value to the "business_roles" field.
+func (_u *UserUpdate) AppendBusinessRoles(v []string) *UserUpdate {
+	_u.mutation.AppendBusinessRoles(v)
+	return _u
+}
+
+// SetBusinessRoleExpiries sets the "business_role_expiries" field.
+func (_u *UserUpdate) SetBusinessRoleExpiries(v map[string]time.Time) *UserUpdate {
+	_u.mutation.SetBusinessRoleExpiries(v)
+	return _u
+}
+
+// SetGroupGrantExpiries sets the "group_grant_expiries" field.
+func (_u *UserUpdate) SetGroupGrantExpiries(v map[int64]time.Time) *UserUpdate {
+	_u.mutation.SetGroupGrantExpiries(v)
+	return _u
+}
+
+// SetRegistrationProject sets the "registration_project" field.
+func (_u *UserUpdate) SetRegistrationProject(v string) *UserUpdate {
+	_u.mutation.SetRegistrationProject(v)
+	return _u
+}
+
+// SetNillableRegistrationProject sets the "registration_project" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableRegistrationProject(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetRegistrationProject(*v)
+	}
 	return _u
 }
 
@@ -993,6 +1032,11 @@ func (_u *UserUpdate) check() error {
 			return &ValidationError{Name: "signup_source", err: fmt.Errorf(`ent: validator failed for field "User.signup_source": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.RegistrationProject(); ok {
+		if err := user.RegistrationProjectValidator(v); err != nil {
+			return &ValidationError{Name: "registration_project", err: fmt.Errorf(`ent: validator failed for field "User.registration_project": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -1115,6 +1159,23 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedRpmLimit(); ok {
 		_spec.AddField(user.FieldRpmLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.BusinessRoles(); ok {
+		_spec.SetField(user.FieldBusinessRoles, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedBusinessRoles(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, user.FieldBusinessRoles, value)
+		})
+	}
+	if value, ok := _u.mutation.BusinessRoleExpiries(); ok {
+		_spec.SetField(user.FieldBusinessRoleExpiries, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.GroupGrantExpiries(); ok {
+		_spec.SetField(user.FieldGroupGrantExpiries, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.RegistrationProject(); ok {
+		_spec.SetField(user.FieldRegistrationProject, field.TypeString, value)
 	}
 	if _u.mutation.APIKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -2139,6 +2200,44 @@ func (_u *UserUpdateOne) AddRpmLimit(v int) *UserUpdateOne {
 	return _u
 }
 
+// SetBusinessRoles sets the "business_roles" field.
+func (_u *UserUpdateOne) SetBusinessRoles(v []string) *UserUpdateOne {
+	_u.mutation.SetBusinessRoles(v)
+	return _u
+}
+
+// AppendBusinessRoles appends value to the "business_roles" field.
+func (_u *UserUpdateOne) AppendBusinessRoles(v []string) *UserUpdateOne {
+	_u.mutation.AppendBusinessRoles(v)
+	return _u
+}
+
+// SetBusinessRoleExpiries sets the "business_role_expiries" field.
+func (_u *UserUpdateOne) SetBusinessRoleExpiries(v map[string]time.Time) *UserUpdateOne {
+	_u.mutation.SetBusinessRoleExpiries(v)
+	return _u
+}
+
+// SetGroupGrantExpiries sets the "group_grant_expiries" field.
+func (_u *UserUpdateOne) SetGroupGrantExpiries(v map[int64]time.Time) *UserUpdateOne {
+	_u.mutation.SetGroupGrantExpiries(v)
+	return _u
+}
+
+// SetRegistrationProject sets the "registration_project" field.
+func (_u *UserUpdateOne) SetRegistrationProject(v string) *UserUpdateOne {
+	_u.mutation.SetRegistrationProject(v)
+	return _u
+}
+
+// SetNillableRegistrationProject sets the "registration_project" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableRegistrationProject(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetRegistrationProject(*v)
+	}
+	return _u
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_u *UserUpdateOne) AddAPIKeyIDs(ids ...int64) *UserUpdateOne {
 	_u.mutation.AddAPIKeyIDs(ids...)
@@ -2699,6 +2798,11 @@ func (_u *UserUpdateOne) check() error {
 			return &ValidationError{Name: "signup_source", err: fmt.Errorf(`ent: validator failed for field "User.signup_source": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.RegistrationProject(); ok {
+		if err := user.RegistrationProjectValidator(v); err != nil {
+			return &ValidationError{Name: "registration_project", err: fmt.Errorf(`ent: validator failed for field "User.registration_project": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -2838,6 +2942,23 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.AddedRpmLimit(); ok {
 		_spec.AddField(user.FieldRpmLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.BusinessRoles(); ok {
+		_spec.SetField(user.FieldBusinessRoles, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedBusinessRoles(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, user.FieldBusinessRoles, value)
+		})
+	}
+	if value, ok := _u.mutation.BusinessRoleExpiries(); ok {
+		_spec.SetField(user.FieldBusinessRoleExpiries, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.GroupGrantExpiries(); ok {
+		_spec.SetField(user.FieldGroupGrantExpiries, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.RegistrationProject(); ok {
+		_spec.SetField(user.FieldRegistrationProject, field.TypeString, value)
 	}
 	if _u.mutation.APIKeysCleared() {
 		edge := &sqlgraph.EdgeSpec{

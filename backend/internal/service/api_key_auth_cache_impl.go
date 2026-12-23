@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 29 // v29: group image_price_8k
+const apiKeyAuthSnapshotVersion = 31 // v31: group concurrency and expiring business roles
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -358,6 +358,9 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			Balance:                    apiKey.User.Balance,
 			Concurrency:                apiKey.User.Concurrency,
 			AllowedGroups:              apiKey.User.AllowedGroups,
+			BusinessRoles:              apiKey.User.BusinessRoles,
+			BusinessRoleExpiries:       apiKey.User.BusinessRoleExpiries,
+			GroupGrantExpiries:         apiKey.User.GroupGrantExpiries,
 			Email:                      apiKey.User.Email,
 			Username:                   apiKey.User.Username,
 			BalanceNotifyEnabled:       apiKey.User.BalanceNotifyEnabled,
@@ -430,6 +433,9 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			ModelAllowlist:                  apiKey.Group.ModelAllowlist,
 			CodexModelsManifestConfig:       apiKey.Group.CodexModelsManifestConfig,
 			RPMLimit:                        apiKey.Group.RPMLimit,
+			FreeGroup:                       apiKey.Group.FreeGroup,
+			UserConcurrencyLimit:            apiKey.Group.UserConcurrencyLimit,
+			BusinessRoles:                   apiKey.Group.BusinessRoles,
 			MaxReasoningEffort:              apiKey.Group.MaxReasoningEffort,
 			MaxReasoningEffortOverLimit:     apiKey.Group.MaxReasoningEffortOverLimit,
 			ReasoningEffortMappings:         apiKey.Group.ReasoningEffortMappings,
@@ -473,6 +479,9 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			Balance:                     snapshot.User.Balance,
 			Concurrency:                 snapshot.User.Concurrency,
 			AllowedGroups:               snapshot.User.AllowedGroups,
+			BusinessRoles:               snapshot.User.BusinessRoles,
+			BusinessRoleExpiries:        snapshot.User.BusinessRoleExpiries,
+			GroupGrantExpiries:          snapshot.User.GroupGrantExpiries,
 			Email:                       snapshot.User.Email,
 			Username:                    snapshot.User.Username,
 			BalanceNotifyEnabled:        snapshot.User.BalanceNotifyEnabled,
@@ -538,6 +547,9 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			ModelAllowlist:                  snapshot.Group.ModelAllowlist,
 			CodexModelsManifestConfig:       snapshot.Group.CodexModelsManifestConfig,
 			RPMLimit:                        snapshot.Group.RPMLimit,
+			FreeGroup:                       snapshot.Group.FreeGroup,
+			UserConcurrencyLimit:            snapshot.Group.UserConcurrencyLimit,
+			BusinessRoles:                   snapshot.Group.BusinessRoles,
 			MaxReasoningEffort:              snapshot.Group.MaxReasoningEffort,
 			MaxReasoningEffortOverLimit:     snapshot.Group.MaxReasoningEffortOverLimit,
 			ReasoningEffortMappings:         snapshot.Group.ReasoningEffortMappings,

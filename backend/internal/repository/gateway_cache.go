@@ -648,22 +648,24 @@ func (c *gatewayCache) SaveLiveCall(ctx context.Context, record *service.LiveCal
 		return fmt.Errorf("invalid live call record")
 	}
 	values := map[string]any{
-		"call_id":          record.CallID,
-		"account_id":       record.AccountID,
-		"api_key_id":       record.APIKeyID,
-		"user_id":          record.UserID,
-		"group_id":         record.GroupID,
-		"subscription_id":  record.SubscriptionID,
-		"lease_id":         record.LeaseID,
-		"model":            record.Model,
-		"created_at":       record.CreatedAt.UnixMilli(),
-		"expires_at":       record.ExpiresAt.UnixMilli(),
-		"controller":       record.Controller,
-		"controller_owner": record.ControllerOwner,
-		"user_agent":       record.UserAgent,
-		"ip_address":       record.IPAddress,
-		"inbound_endpoint": record.InboundEndpoint,
-		"attestation":      record.AttestationCiphertext,
+		"call_id":           record.CallID,
+		"account_id":        record.AccountID,
+		"api_key_id":        record.APIKeyID,
+		"user_id":           record.UserID,
+		"group_scope_id":    record.GroupScope.ID,
+		"group_scope_limit": record.GroupScope.Limit,
+		"group_id":          record.GroupID,
+		"subscription_id":   record.SubscriptionID,
+		"lease_id":          record.LeaseID,
+		"model":             record.Model,
+		"created_at":        record.CreatedAt.UnixMilli(),
+		"expires_at":        record.ExpiresAt.UnixMilli(),
+		"controller":        record.Controller,
+		"controller_owner":  record.ControllerOwner,
+		"user_agent":        record.UserAgent,
+		"ip_address":        record.IPAddress,
+		"inbound_endpoint":  record.InboundEndpoint,
+		"attestation":       record.AttestationCiphertext,
 	}
 	key := liveCallKey(record.CallHash)
 	pipe := c.rdb.TxPipeline()
@@ -688,6 +690,7 @@ func (c *gatewayCache) GetLiveCall(ctx context.Context, callHash string) (*servi
 	createdAt := time.UnixMilli(parseInt("created_at"))
 	expiresAt := time.UnixMilli(parseInt("expires_at"))
 	return &service.LiveCallRecord{
+		GroupScope:            service.ConcurrencyGroup{ID: parseInt("group_scope_id"), Limit: int(parseInt("group_scope_limit"))},
 		CallID:                values["call_id"],
 		CallHash:              callHash,
 		AccountID:             parseInt("account_id"),

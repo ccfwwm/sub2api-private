@@ -86,6 +86,40 @@ func (s *APIKeyRepoSuite) TestGetByKey_NotFound() {
 	s.Require().Error(err, "expected error for non-existent key")
 }
 
+func (s *APIKeyRepoSuite) TestGetByKeyForAuth_GroupRolesAndConcurrency() {
+	user := s.mustCreateUser("role-grants@test.com")
+	group := s.mustCreateGroup("role-grants")
+	key := &service.APIKey{UserID: user.ID, GroupID: &group.ID, Key: "sk-role-grants", Name: "role-test", Status: service.StatusActive}
+	s.Require().NoError(s.repo.Create(s.ctx, key))
+	read := func() *service.APIKey {
+		k, err := s.repo.GetByKeyForAuth(s.ctx, key.Key)
+		s.Require().NoError(err)
+		s.Require().Equal(7, k.User.Concurrency)
+		return k
+	}
+	expires := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
+	err := s.client.User.UpdateOneID(user.ID).SetConcurrency(7).
+		SetBusinessRoles([]string{"vip", "student"}).
+		SetBusinessRoleExpiries(map[string]time.Time{"vip": expires}).
+		SetGroupGrantExpiries(map[int64]time.Time{group.ID: expires}).Exec(s.ctx)
+	s.Require().NoError(err)
+	s.Require().Zero(read().Group.UserConcurrencyLimit)
+	err = s.client.Group.UpdateOneID(group.ID).SetIsExclusive(true).SetFreeGroup(true).
+		SetBusinessRoles([]string{"vip"}).SetUserConcurrencyLimit(1).Exec(s.ctx)
+	s.Require().NoError(err)
+	k := read()
+	s.Require().Equal(1, k.Group.UserConcurrencyLimit)
+	s.Require().True(k.Group.IsFreeGroup())
+	s.Require().True(k.User.CanUseStandardGroup(k.Group))
+	s.Require().True(k.User.BusinessRoleExpiries["vip"].Equal(expires))
+	s.Require().True(k.User.GroupGrantExpiries[group.ID].Equal(expires))
+	s.Require().Empty(k.User.AllowedGroups)
+	s.Require().NoError(s.client.Group.UpdateOneID(group.ID).SetUserConcurrencyLimit(0).SetBusinessRoles([]string{"other"}).Exec(s.ctx))
+	k = read()
+	s.Require().Zero(k.Group.UserConcurrencyLimit)
+	s.Require().False(k.User.CanUseStandardGroup(k.Group))
+}
+
 func (s *APIKeyRepoSuite) TestGetByKeyForAuth_PreservesMessagesDispatchModelConfig() {
 	user := s.mustCreateUser("getbykey-auth-dispatch@test.com")
 	group, err := s.client.Group.Create().

@@ -368,6 +368,38 @@ func (_c *UserCreate) SetNillableRpmLimit(v *int) *UserCreate {
 	return _c
 }
 
+// SetBusinessRoles sets the "business_roles" field.
+func (_c *UserCreate) SetBusinessRoles(v []string) *UserCreate {
+	_c.mutation.SetBusinessRoles(v)
+	return _c
+}
+
+// SetBusinessRoleExpiries sets the "business_role_expiries" field.
+func (_c *UserCreate) SetBusinessRoleExpiries(v map[string]time.Time) *UserCreate {
+	_c.mutation.SetBusinessRoleExpiries(v)
+	return _c
+}
+
+// SetGroupGrantExpiries sets the "group_grant_expiries" field.
+func (_c *UserCreate) SetGroupGrantExpiries(v map[int64]time.Time) *UserCreate {
+	_c.mutation.SetGroupGrantExpiries(v)
+	return _c
+}
+
+// SetRegistrationProject sets the "registration_project" field.
+func (_c *UserCreate) SetRegistrationProject(v string) *UserCreate {
+	_c.mutation.SetRegistrationProject(v)
+	return _c
+}
+
+// SetNillableRegistrationProject sets the "registration_project" field if the given value is not nil.
+func (_c *UserCreate) SetNillableRegistrationProject(v *string) *UserCreate {
+	if v != nil {
+		_c.SetRegistrationProject(*v)
+	}
+	return _c
+}
+
 // AddAPIKeyIDs adds the "api_keys" edge to the APIKey entity by IDs.
 func (_c *UserCreate) AddAPIKeyIDs(ids ...int64) *UserCreate {
 	_c.mutation.AddAPIKeyIDs(ids...)
@@ -674,6 +706,22 @@ func (_c *UserCreate) defaults() error {
 		v := user.DefaultRpmLimit
 		_c.mutation.SetRpmLimit(v)
 	}
+	if _, ok := _c.mutation.BusinessRoles(); !ok {
+		v := user.DefaultBusinessRoles
+		_c.mutation.SetBusinessRoles(v)
+	}
+	if _, ok := _c.mutation.BusinessRoleExpiries(); !ok {
+		v := user.DefaultBusinessRoleExpiries
+		_c.mutation.SetBusinessRoleExpiries(v)
+	}
+	if _, ok := _c.mutation.GroupGrantExpiries(); !ok {
+		v := user.DefaultGroupGrantExpiries
+		_c.mutation.SetGroupGrantExpiries(v)
+	}
+	if _, ok := _c.mutation.RegistrationProject(); !ok {
+		v := user.DefaultRegistrationProject
+		_c.mutation.SetRegistrationProject(v)
+	}
 	return nil
 }
 
@@ -765,6 +813,23 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.RpmLimit(); !ok {
 		return &ValidationError{Name: "rpm_limit", err: errors.New(`ent: missing required field "User.rpm_limit"`)}
+	}
+	if _, ok := _c.mutation.BusinessRoles(); !ok {
+		return &ValidationError{Name: "business_roles", err: errors.New(`ent: missing required field "User.business_roles"`)}
+	}
+	if _, ok := _c.mutation.BusinessRoleExpiries(); !ok {
+		return &ValidationError{Name: "business_role_expiries", err: errors.New(`ent: missing required field "User.business_role_expiries"`)}
+	}
+	if _, ok := _c.mutation.GroupGrantExpiries(); !ok {
+		return &ValidationError{Name: "group_grant_expiries", err: errors.New(`ent: missing required field "User.group_grant_expiries"`)}
+	}
+	if _, ok := _c.mutation.RegistrationProject(); !ok {
+		return &ValidationError{Name: "registration_project", err: errors.New(`ent: missing required field "User.registration_project"`)}
+	}
+	if v, ok := _c.mutation.RegistrationProject(); ok {
+		if err := user.RegistrationProjectValidator(v); err != nil {
+			return &ValidationError{Name: "registration_project", err: fmt.Errorf(`ent: validator failed for field "User.registration_project": %w`, err)}
+		}
 	}
 	return nil
 }
@@ -892,6 +957,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.RpmLimit(); ok {
 		_spec.SetField(user.FieldRpmLimit, field.TypeInt, value)
 		_node.RpmLimit = value
+	}
+	if value, ok := _c.mutation.BusinessRoles(); ok {
+		_spec.SetField(user.FieldBusinessRoles, field.TypeJSON, value)
+		_node.BusinessRoles = value
+	}
+	if value, ok := _c.mutation.BusinessRoleExpiries(); ok {
+		_spec.SetField(user.FieldBusinessRoleExpiries, field.TypeJSON, value)
+		_node.BusinessRoleExpiries = value
+	}
+	if value, ok := _c.mutation.GroupGrantExpiries(); ok {
+		_spec.SetField(user.FieldGroupGrantExpiries, field.TypeJSON, value)
+		_node.GroupGrantExpiries = value
+	}
+	if value, ok := _c.mutation.RegistrationProject(); ok {
+		_spec.SetField(user.FieldRegistrationProject, field.TypeString, value)
+		_node.RegistrationProject = value
 	}
 	if nodes := _c.mutation.APIKeysIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -1517,6 +1598,54 @@ func (u *UserUpsert) AddRpmLimit(v int) *UserUpsert {
 	return u
 }
 
+// SetBusinessRoles sets the "business_roles" field.
+func (u *UserUpsert) SetBusinessRoles(v []string) *UserUpsert {
+	u.Set(user.FieldBusinessRoles, v)
+	return u
+}
+
+// UpdateBusinessRoles sets the "business_roles" field to the value that was provided on create.
+func (u *UserUpsert) UpdateBusinessRoles() *UserUpsert {
+	u.SetExcluded(user.FieldBusinessRoles)
+	return u
+}
+
+// SetBusinessRoleExpiries sets the "business_role_expiries" field.
+func (u *UserUpsert) SetBusinessRoleExpiries(v map[string]time.Time) *UserUpsert {
+	u.Set(user.FieldBusinessRoleExpiries, v)
+	return u
+}
+
+// UpdateBusinessRoleExpiries sets the "business_role_expiries" field to the value that was provided on create.
+func (u *UserUpsert) UpdateBusinessRoleExpiries() *UserUpsert {
+	u.SetExcluded(user.FieldBusinessRoleExpiries)
+	return u
+}
+
+// SetGroupGrantExpiries sets the "group_grant_expiries" field.
+func (u *UserUpsert) SetGroupGrantExpiries(v map[int64]time.Time) *UserUpsert {
+	u.Set(user.FieldGroupGrantExpiries, v)
+	return u
+}
+
+// UpdateGroupGrantExpiries sets the "group_grant_expiries" field to the value that was provided on create.
+func (u *UserUpsert) UpdateGroupGrantExpiries() *UserUpsert {
+	u.SetExcluded(user.FieldGroupGrantExpiries)
+	return u
+}
+
+// SetRegistrationProject sets the "registration_project" field.
+func (u *UserUpsert) SetRegistrationProject(v string) *UserUpsert {
+	u.Set(user.FieldRegistrationProject, v)
+	return u
+}
+
+// UpdateRegistrationProject sets the "registration_project" field to the value that was provided on create.
+func (u *UserUpsert) UpdateRegistrationProject() *UserUpsert {
+	u.SetExcluded(user.FieldRegistrationProject)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -1979,6 +2108,62 @@ func (u *UserUpsertOne) AddRpmLimit(v int) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateRpmLimit() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateRpmLimit()
+	})
+}
+
+// SetBusinessRoles sets the "business_roles" field.
+func (u *UserUpsertOne) SetBusinessRoles(v []string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBusinessRoles(v)
+	})
+}
+
+// UpdateBusinessRoles sets the "business_roles" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateBusinessRoles() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBusinessRoles()
+	})
+}
+
+// SetBusinessRoleExpiries sets the "business_role_expiries" field.
+func (u *UserUpsertOne) SetBusinessRoleExpiries(v map[string]time.Time) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBusinessRoleExpiries(v)
+	})
+}
+
+// UpdateBusinessRoleExpiries sets the "business_role_expiries" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateBusinessRoleExpiries() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBusinessRoleExpiries()
+	})
+}
+
+// SetGroupGrantExpiries sets the "group_grant_expiries" field.
+func (u *UserUpsertOne) SetGroupGrantExpiries(v map[int64]time.Time) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetGroupGrantExpiries(v)
+	})
+}
+
+// UpdateGroupGrantExpiries sets the "group_grant_expiries" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateGroupGrantExpiries() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateGroupGrantExpiries()
+	})
+}
+
+// SetRegistrationProject sets the "registration_project" field.
+func (u *UserUpsertOne) SetRegistrationProject(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetRegistrationProject(v)
+	})
+}
+
+// UpdateRegistrationProject sets the "registration_project" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateRegistrationProject() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateRegistrationProject()
 	})
 }
 
@@ -2610,6 +2795,62 @@ func (u *UserUpsertBulk) AddRpmLimit(v int) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateRpmLimit() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateRpmLimit()
+	})
+}
+
+// SetBusinessRoles sets the "business_roles" field.
+func (u *UserUpsertBulk) SetBusinessRoles(v []string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBusinessRoles(v)
+	})
+}
+
+// UpdateBusinessRoles sets the "business_roles" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateBusinessRoles() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBusinessRoles()
+	})
+}
+
+// SetBusinessRoleExpiries sets the "business_role_expiries" field.
+func (u *UserUpsertBulk) SetBusinessRoleExpiries(v map[string]time.Time) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBusinessRoleExpiries(v)
+	})
+}
+
+// UpdateBusinessRoleExpiries sets the "business_role_expiries" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateBusinessRoleExpiries() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBusinessRoleExpiries()
+	})
+}
+
+// SetGroupGrantExpiries sets the "group_grant_expiries" field.
+func (u *UserUpsertBulk) SetGroupGrantExpiries(v map[int64]time.Time) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetGroupGrantExpiries(v)
+	})
+}
+
+// UpdateGroupGrantExpiries sets the "group_grant_expiries" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateGroupGrantExpiries() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateGroupGrantExpiries()
+	})
+}
+
+// SetRegistrationProject sets the "registration_project" field.
+func (u *UserUpsertBulk) SetRegistrationProject(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetRegistrationProject(v)
+	})
+}
+
+// UpdateRegistrationProject sets the "registration_project" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateRegistrationProject() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateRegistrationProject()
 	})
 }
 

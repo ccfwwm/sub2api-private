@@ -161,3 +161,17 @@ func TestDraftRejectsInvalidTierPricesAndFiniteReserve(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, decimal.Zero, decimal.Zero)
 }
+
+func TestFreeGroupBypassesMediaOverridesAndFixedReservation(t *testing.T) {
+	identity := Identity{FreeGroup: true, Multiplier: "2", ImageOverride: pointer("3"), VideoOverride: pointer("4"), TimeMultiplier: "5"}
+	for _, kind := range []string{"image", "video", "audio"} {
+		require.Equal(t, "0", EffectiveMultiplier(Capability{MediaType: kind, MusicRateOverride: pointer("6")}, identity))
+	}
+	card := testCard(baseCharge("second", "artifact_duration", "0.01"))
+	card.Reservation.MaximumCharge = pointer("15")
+	req := Request{Quantities: map[string][]string{"artifact_duration": {"10"}}}
+	sale, hold, err := Quote(card, card.Rules[0], req, identity)
+	require.NoError(t, err)
+	require.Equal(t, "0.00000000", sale.Total)
+	require.Equal(t, "0.00000000", hold)
+}

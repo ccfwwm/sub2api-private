@@ -144,6 +144,21 @@ func (h *UserHandler) GetCreativeStudioAccount(c *gin.Context) {
 	response.Success(c, gin.H{"username": user.Username, "balance": user.Balance})
 }
 
+// GetProjectIdentity supplies the minimal platform identity for local site admission.
+func (h *UserHandler) GetProjectIdentity(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	u, err := h.userService.GetByID(c.Request.Context(), subject.UserID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"id": u.ID, "email": u.Email, "role": u.Role, "status": u.Status, "balance": u.Balance, "username": u.Username, "business_roles": u.ActiveBusinessRoles(time.Now()), "registration_project": u.RegistrationProject})
+}
+
 // ChangePassword handles changing user password
 // POST /api/v1/users/me/password
 func (h *UserHandler) ChangePassword(c *gin.Context) {

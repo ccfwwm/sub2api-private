@@ -22,6 +22,7 @@ type Store struct {
 	templateSeed      sync.Once
 	templateSeedError error
 	DB                *sql.DB
+	ReserveGroupSlot  func(context.Context, *sql.Tx, Identity) (func(), error)
 	LegacyBalanceHeld func(context.Context, int64) (string, error)
 	// RuntimeCapabilities projects account-mode media capabilities for binding
 	// validation. Persisted capability profiles remain validated as well.

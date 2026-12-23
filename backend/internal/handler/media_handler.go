@@ -94,6 +94,19 @@ func NewMediaHandler(db *sql.DB, cfg *config.Config, accounts service.AccountRep
 		return nil
 	}
 	engine := media.NewEngine(&media.Store{DB: db}, blobs, lookup, invalidate)
+	slots := openAI.concurrencyHelper.concurrencyService
+	slots.SetGroupTaskCounter(mediaGroupTaskCounter(db))
+	engine.Store.ReserveGroupSlot = func(ctx context.Context, tx *sql.Tx, identity media.Identity) (func(), error) {
+		scope := service.WithConcurrencyGroup(ctx, &service.Group{ID: identity.GroupID, UserConcurrencyLimit: identity.UserConcurrencyLimit})
+		result, err := slots.AcquireUserSlotWithGroupTasks(scope, identity.UserID, 0, mediaGroupTaskCounter(tx))
+		if err != nil {
+			return nil, err
+		}
+		if !result.Acquired {
+			return nil, &media.Error{Status: 429, Code: "group_user_concurrency_exhausted", Message: "User concurrency limit reached for this group", RetryAfter: 1}
+		}
+		return result.ReleaseFunc, nil
+	}
 	if imageStorage != nil {
 		engine.MaterialExternalizer = imageStorage
 	}
@@ -231,6 +244,18 @@ func NewMediaHandler(db *sql.DB, cfg *config.Config, accounts service.AccountRep
 	})
 	return &MediaHandler{db: db, keys: keys, Engine: engine, gateway: gateway, openAI: openAI, cache: cache, groups: keys}, nil
 }
+
+func mediaGroupTaskCounter(db interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}) service.GroupTaskCounter {
+	return func(ctx context.Context, userID, groupID int64) (int, error) {
+		var count int
+		err := db.QueryRowContext(ctx, `SELECT count(*) FROM media_tasks
+            WHERE user_id=$1 AND group_id=$2 AND settlement_state IN ('held','pending_usage')`, userID, groupID).Scan(&count)
+		return count, err
+	}
+}
+
 func (h *MediaHandler) Stop() {
 	if h != nil && h.Engine != nil {
 		h.Engine.Stop()
@@ -265,6 +290,8 @@ func (h *MediaHandler) identity(c *gin.Context) (media.Identity, error) {
 	}
 	base := h.gateway.ResolveUserGroupRateMultiplier(c.Request.Context(), key.UserID, key.Group.ID, key.Group.RateMultiplier)
 	identity := media.Identity{UserID: key.UserID, KeyID: key.ID, GroupID: key.Group.ID, Platform: key.Group.Platform, Multiplier: strconv.FormatFloat(base, 'f', -1, 64), TimeMultiplier: strconv.FormatFloat(key.Group.PeakMultiplierAt(time.Now()), 'f', -1, 64)}
+	identity.FreeGroup = key.Group.IsFreeGroup()
+	identity.UserConcurrencyLimit = key.Group.UserConcurrencyLimit
 	if key.Group.ImageRateIndependent {
 		s := strconv.FormatFloat(key.Group.ImageRateMultiplier, 'f', -1, 64)
 		identity.ImageOverride = &s

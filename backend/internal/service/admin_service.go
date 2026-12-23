@@ -174,11 +174,15 @@ type CreateUserInput struct {
 	RPMLimit             int
 	AllowedGroups        []int64
 	RestrictPublicGroups bool
+	BusinessRoles        []string
+	BusinessRoleExpiries map[string]time.Time
+	GroupGrantExpiries   map[int64]time.Time
 	// ActorAdminID 执行本次操作的管理员ID(来自JWT)，仅用于权限敏感操作的审计日志。
 	ActorAdminID int64
 }
 
 type UpdateUserInput struct {
+	ApplyProjectRules  bool
 	RequireRegularUser bool
 	Email              string
 	Password           string
@@ -192,6 +196,9 @@ type UpdateUserInput struct {
 	AllowedGroups      *[]int64 // 使用指针区分"未提供"和"设置为空数组"
 	// RestrictPublicGroups 指针区分"未提供"和"显式开关"。
 	RestrictPublicGroups *bool
+	BusinessRoles        *[]string
+	BusinessRoleExpiries *map[string]time.Time
+	GroupGrantExpiries   *map[int64]time.Time
 	// GroupRates 用户专属分组倍率配置
 	// map[groupID]*rate，nil 表示删除该分组的专属倍率
 	GroupRates map[int64]*float64
@@ -307,6 +314,10 @@ type CreateGroupInput struct {
 	CodexModelsManifestConfig GroupCodexModelsManifestConfig
 	// RPMLimit 分组 RPM 上限（0 = 不限制）
 	RPMLimit int
+	// UserConcurrencyLimit 分组内每用户并发上限（0 = 不限制）
+	UserConcurrencyLimit int
+	FreeGroup            bool
+	BusinessRoles        []string
 	// MaxReasoningEffort Anthropic/OpenAI 请求的推理强度上限，空字符串表示不限制。
 	MaxReasoningEffort string
 	// MaxReasoningEffortOverLimit 超过上限时的访问控制：downgrade（默认）或 deny。
@@ -393,6 +404,10 @@ type UpdateGroupInput struct {
 	CodexModelsManifestConfig *GroupCodexModelsManifestConfig
 	// RPMLimit 分组 RPM 上限（0 = 不限制），nil 表示未提供不改动。
 	RPMLimit *int
+	// UserConcurrencyLimit 分组内每用户并发上限（0 = 不限制），nil 表示未提供不改动。
+	UserConcurrencyLimit *int
+	FreeGroup            *bool
+	BusinessRoles        *[]string
 	// MaxReasoningEffort 空字符串表示清除上限；nil 表示未提供不改动。
 	MaxReasoningEffort *string
 	// MaxReasoningEffortOverLimit 空字符串视为 downgrade；nil 表示未提供不改动。

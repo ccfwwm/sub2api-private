@@ -330,7 +330,7 @@ func (s *BillingCacheService) reserveInflight(ctx context.Context, user *User, g
 	if capped && cfg.MaxReservationUSD > 0 && estimate > cfg.MaxReservationUSD {
 		estimate = cfg.MaxReservationUSD
 	}
-	if estimate <= 0 || math.IsNaN(estimate) || math.IsInf(estimate, 0) {
+	if group.IsFreeGroup() || estimate <= 0 || math.IsNaN(estimate) || math.IsInf(estimate, 0) {
 		return nil, nil
 	}
 	rc, ok := s.cache.(InflightBalanceReservationCache)

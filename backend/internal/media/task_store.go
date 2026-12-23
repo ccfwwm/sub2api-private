@@ -270,6 +270,16 @@ func (s *Store) createTask(ctx context.Context, snapshot Snapshot, accountID int
 			return StoredTask{}, e
 		}
 	}
+	if identity.UserConcurrencyLimit > 0 {
+		if s.ReserveGroupSlot == nil {
+			return StoredTask{}, fail(503, "group_admission_unavailable", "Group admission unavailable")
+		}
+		release, err := s.ReserveGroupSlot(ctx, tx, identity)
+		if err != nil {
+			return StoredTask{}, err
+		}
+		defer release()
+	}
 	var subscriptionStatus string
 	var expires time.Time
 	if identity.SubscriptionID > 0 {
@@ -337,7 +347,7 @@ func (s *Store) createTask(ctx context.Context, snapshot Snapshot, accountID int
 	if e != nil {
 		return StoredTask{}, e
 	}
-	if identity.SubscriptionID == 0 {
+	if identity.SubscriptionID == 0 && !identity.FreeGroup {
 		if s.LegacyBalanceHeld != nil {
 			held, err := s.LegacyBalanceHeld(ctx, identity.UserID)
 			if err != nil {

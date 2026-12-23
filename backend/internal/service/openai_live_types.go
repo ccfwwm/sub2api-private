@@ -50,6 +50,7 @@ type LiveCallIdentity struct {
 }
 
 type LiveCallRecord struct {
+	GroupScope      ConcurrencyGroup
 	CallID          string
 	CallHash        string
 	AccountID       int64

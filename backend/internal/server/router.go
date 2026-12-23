@@ -67,12 +67,12 @@ func SetupRouter(
 	r.Use(middleware2.Logger())
 	r.Use(middleware2.CORS(cfg.CORS))
 	r.Use(middleware2.SecurityHeaders(cfg.Security.CSP, func() []string {
-		origins := []string{imageStudio.Origin, creativeStudio.Origin, creativeStudio.Origins["presenton"]}
+		origins := []string{imageStudio.Origin, creativeStudio.Origin, creativeStudio.Origins["presenton"], creativeStudio.Origins["compainexus"]}
 		if p := cachedFrameOrigins.Load(); p != nil {
 			origins = append(origins, *p...)
 		}
 		return origins
-	}, imageStudio.Origin, creativeStudio.Origin, creativeStudio.Origins["presenton"]))
+	}, imageStudio.Origin, creativeStudio.Origin, creativeStudio.Origins["presenton"], creativeStudio.Origins["compainexus"]))
 	r.Use(middleware2.ServerTiming(cfg.Server.EnableServerTiming))
 
 	// Serve embedded frontend with settings injection if available

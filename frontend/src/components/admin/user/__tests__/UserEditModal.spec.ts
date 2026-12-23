@@ -66,8 +66,22 @@ describe('UserEditModal concurrency', () => {
   // unlimited (AcquireUserSlot) and both the batch limits endpoint and the bulk
   // edit modal accept 0, so this dialog must not be the only place that rejects
   // it — doing so blocked every other edit on such a user.
-  it('saves an unlimited (0) concurrency instead of blocking the whole form', async () => {
-    const wrapper = mountModal(0)
+  it('omits unchanged concurrency on profile edits, including unlimited accounts', async () => {
+    for (const limit of [0, 7]) {
+      const wrapper = mountModal(limit)
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(showError).not.toHaveBeenCalled()
+      expect(update).toHaveBeenCalledWith(7, expect.any(Object))
+      expect(update.mock.lastCall?.[1]).not.toHaveProperty('concurrency')
+      expect(wrapper.emitted('success')).toBeTruthy()
+      wrapper.unmount()
+    }
+  })
+
+  it('saves an explicit change to unlimited (0) concurrency', async () => {
+    const wrapper = mountModal(3)
+    await wrapper.get('[data-test="concurrency-input"]').setValue('0')
 
     await wrapper.get('form').trigger('submit')
     await flushPromises()

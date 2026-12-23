@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -67,6 +68,14 @@ type User struct {
 	TotalRecharged float64 `json:"total_recharged,omitempty"`
 	// RpmLimit holds the value of the "rpm_limit" field.
 	RpmLimit int `json:"rpm_limit,omitempty"`
+	// 业务角色标签，与 admin/user 系统角色分离，可多选
+	BusinessRoles []string `json:"business_roles,omitempty"`
+	// 业务角色截止时间，缺省为长期有效
+	BusinessRoleExpiries map[string]time.Time `json:"business_role_expiries,omitempty"`
+	// 手工分组授权截止时间，缺省为长期有效
+	GroupGrantExpiries map[int64]time.Time `json:"group_grant_expiries,omitempty"`
+	// 首次注册来源项目代码
+	RegistrationProject string `json:"registration_project,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the UserQuery when eager-loading is set.
 	Edges        UserEdges `json:"edges"`
@@ -239,13 +248,15 @@ func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case user.FieldBusinessRoles, user.FieldBusinessRoleExpiries, user.FieldGroupGrantExpiries:
+			values[i] = new([]byte)
 		case user.FieldTotpEnabled, user.FieldRestrictPublicGroups, user.FieldBalanceNotifyEnabled:
 			values[i] = new(sql.NullBool)
 		case user.FieldBalance, user.FieldFrozenBalance, user.FieldBalanceNotifyThreshold, user.FieldTotalRecharged:
 			values[i] = new(sql.NullFloat64)
 		case user.FieldID, user.FieldConcurrency, user.FieldRpmLimit:
 			values[i] = new(sql.NullInt64)
-		case user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldStatus, user.FieldUsername, user.FieldNotes, user.FieldTotpSecretEncrypted, user.FieldSignupSource, user.FieldBalanceNotifyThresholdType, user.FieldBalanceNotifyExtraEmails:
+		case user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldStatus, user.FieldUsername, user.FieldNotes, user.FieldTotpSecretEncrypted, user.FieldSignupSource, user.FieldBalanceNotifyThresholdType, user.FieldBalanceNotifyExtraEmails, user.FieldRegistrationProject:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldDeletedAt, user.FieldTotpEnabledAt, user.FieldLastLoginAt, user.FieldLastActiveAt:
 			values[i] = new(sql.NullTime)
@@ -425,6 +436,36 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field rpm_limit", values[i])
 			} else if value.Valid {
 				_m.RpmLimit = int(value.Int64)
+			}
+		case user.FieldBusinessRoles:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field business_roles", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.BusinessRoles); err != nil {
+					return fmt.Errorf("unmarshal field business_roles: %w", err)
+				}
+			}
+		case user.FieldBusinessRoleExpiries:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field business_role_expiries", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.BusinessRoleExpiries); err != nil {
+					return fmt.Errorf("unmarshal field business_role_expiries: %w", err)
+				}
+			}
+		case user.FieldGroupGrantExpiries:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field group_grant_expiries", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.GroupGrantExpiries); err != nil {
+					return fmt.Errorf("unmarshal field group_grant_expiries: %w", err)
+				}
+			}
+		case user.FieldRegistrationProject:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field registration_project", values[i])
+			} else if value.Valid {
+				_m.RegistrationProject = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -618,6 +659,18 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("rpm_limit=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RpmLimit))
+	builder.WriteString(", ")
+	builder.WriteString("business_roles=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BusinessRoles))
+	builder.WriteString(", ")
+	builder.WriteString("business_role_expiries=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BusinessRoleExpiries))
+	builder.WriteString(", ")
+	builder.WriteString("group_grant_expiries=")
+	builder.WriteString(fmt.Sprintf("%v", _m.GroupGrantExpiries))
+	builder.WriteString(", ")
+	builder.WriteString("registration_project=")
+	builder.WriteString(_m.RegistrationProject)
 	builder.WriteByte(')')
 	return builder.String()
 }

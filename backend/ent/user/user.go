@@ -65,6 +65,14 @@ const (
 	FieldTotalRecharged = "total_recharged"
 	// FieldRpmLimit holds the string denoting the rpm_limit field in the database.
 	FieldRpmLimit = "rpm_limit"
+	// FieldBusinessRoles holds the string denoting the business_roles field in the database.
+	FieldBusinessRoles = "business_roles"
+	// FieldBusinessRoleExpiries holds the string denoting the business_role_expiries field in the database.
+	FieldBusinessRoleExpiries = "business_role_expiries"
+	// FieldGroupGrantExpiries holds the string denoting the group_grant_expiries field in the database.
+	FieldGroupGrantExpiries = "group_grant_expiries"
+	// FieldRegistrationProject holds the string denoting the registration_project field in the database.
+	FieldRegistrationProject = "registration_project"
 	// EdgeAPIKeys holds the string denoting the api_keys edge name in mutations.
 	EdgeAPIKeys = "api_keys"
 	// EdgeRedeemCodes holds the string denoting the redeem_codes edge name in mutations.
@@ -221,6 +229,10 @@ var Columns = []string{
 	FieldBalanceNotifyExtraEmails,
 	FieldTotalRecharged,
 	FieldRpmLimit,
+	FieldBusinessRoles,
+	FieldBusinessRoleExpiries,
+	FieldGroupGrantExpiries,
+	FieldRegistrationProject,
 }
 
 var (
@@ -295,6 +307,16 @@ var (
 	DefaultTotalRecharged float64
 	// DefaultRpmLimit holds the default value on creation for the "rpm_limit" field.
 	DefaultRpmLimit int
+	// DefaultBusinessRoles holds the default value on creation for the "business_roles" field.
+	DefaultBusinessRoles []string
+	// DefaultBusinessRoleExpiries holds the default value on creation for the "business_role_expiries" field.
+	DefaultBusinessRoleExpiries map[string]time.Time
+	// DefaultGroupGrantExpiries holds the default value on creation for the "group_grant_expiries" field.
+	DefaultGroupGrantExpiries map[int64]time.Time
+	// DefaultRegistrationProject holds the default value on creation for the "registration_project" field.
+	DefaultRegistrationProject string
+	// RegistrationProjectValidator is a validator for the "registration_project" field. It is called by the builders before save.
+	RegistrationProjectValidator func(string) error
 )
 
 // OrderOption defines the ordering options for the User queries.
@@ -428,6 +450,11 @@ func ByTotalRecharged(opts ...sql.OrderTermOption) OrderOption {
 // ByRpmLimit orders the results by the rpm_limit field.
 func ByRpmLimit(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRpmLimit, opts...).ToFunc()
+}
+
+// ByRegistrationProject orders the results by the registration_project field.
+func ByRegistrationProject(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRegistrationProject, opts...).ToFunc()
 }
 
 // ByAPIKeysCount orders the results by api_keys count.

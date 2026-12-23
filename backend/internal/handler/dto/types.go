@@ -32,7 +32,9 @@ type User struct {
 	TotalRecharged             float64            `json:"total_recharged"`
 
 	// RPMLimit 用户级每分钟请求数上限（0 = 不限制），仅在所用分组未设置 rpm_limit 时作为兜底生效。
-	RPMLimit int `json:"rpm_limit"`
+	RPMLimit            int      `json:"rpm_limit"`
+	BusinessRoles       []string `json:"business_roles,omitempty"`
+	RegistrationProject string   `json:"registration_project,omitempty"`
 
 	APIKeys       []APIKey           `json:"api_keys,omitempty"`
 	Subscriptions []UserSubscription `json:"subscriptions,omitempty"`
@@ -50,7 +52,10 @@ type AdminUser struct {
 	GroupRates map[int64]float64 `json:"group_rates,omitempty"`
 	// RestrictPublicGroups 为 true 时，该用户仅可使用 allowed_groups 中列出的
 	// 公开分组。这是管理侧的权限开关，不下发给用户自身的接口。
-	RestrictPublicGroups bool `json:"restrict_public_groups"`
+	RestrictPublicGroups bool                 `json:"restrict_public_groups"`
+	BusinessRoles        []string             `json:"business_roles,omitempty"`
+	BusinessRoleExpiries map[string]time.Time `json:"business_role_expiries,omitempty"`
+	GroupGrantExpiries   map[int64]time.Time  `json:"group_grant_expiries,omitempty"`
 }
 
 type APIKey struct {
@@ -158,7 +163,11 @@ type Group struct {
 	RequirePrivacySet bool `json:"require_privacy_set"`
 
 	// RPMLimit 分组级每分钟请求数上限（0 = 不限制），设置后覆盖用户级 rpm_limit。
-	RPMLimit int `json:"rpm_limit"`
+	RPMLimit                int      `json:"rpm_limit"`
+	UserConcurrencyLimit    int      `json:"user_concurrency_limit"`
+	FreeGroup               bool     `json:"free_group"`
+	BusinessRoles           []string `json:"business_roles,omitempty"`
+	EffectiveRateMultiplier *float64 `json:"effective_rate_multiplier,omitempty"`
 	// MaxReasoningEffort Anthropic/OpenAI 请求的推理强度上限，空字符串表示不限制。
 	MaxReasoningEffort string `json:"max_reasoning_effort"`
 	// MaxReasoningEffortOverLimit 超过上限时的访问控制：downgrade（默认）或 deny。

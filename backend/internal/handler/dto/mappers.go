@@ -32,6 +32,8 @@ func UserFromServiceShallow(u *service.User) *User {
 		BalanceNotifyExtraEmails:   NotifyEmailEntriesFromService(u.BalanceNotifyExtraEmails),
 		TotalRecharged:             u.TotalRecharged,
 		RPMLimit:                   u.RPMLimit,
+		BusinessRoles:              u.ActiveBusinessRoles(time.Now()),
+		RegistrationProject:        u.RegistrationProject,
 		DeletedAt:                  u.DeletedAt,
 	}
 }
@@ -74,6 +76,9 @@ func UserFromServiceAdmin(u *service.User) *AdminUser {
 		LastUsedAt:           u.LastUsedAt,
 		GroupRates:           u.GroupRates,
 		RestrictPublicGroups: u.RestrictPublicGroups,
+		BusinessRoles:        u.BusinessRoles,
+		BusinessRoleExpiries: u.BusinessRoleExpiries,
+		GroupGrantExpiries:   u.GroupGrantExpiries,
 	}
 }
 
@@ -131,6 +136,12 @@ func GroupFromServiceShallow(g *service.Group) *Group {
 		return nil
 	}
 	out := groupFromServiceBase(g)
+	out.BusinessRoles = nil // Membership criteria are an admin setting.
+	if g.IsFreeGroup() {
+		out.RateMultiplier = 0
+		out.ImageRateMultiplier = 0
+		out.VideoRateMultiplier = 0
+	}
 	return &out
 }
 
@@ -229,6 +240,9 @@ func groupFromServiceBase(g *service.Group) Group {
 		RequireOAuthOnly:                g.RequireOAuthOnly,
 		RequirePrivacySet:               g.RequirePrivacySet,
 		RPMLimit:                        g.RPMLimit,
+		FreeGroup:                       g.FreeGroup,
+		UserConcurrencyLimit:            g.UserConcurrencyLimit,
+		BusinessRoles:                   append([]string(nil), g.BusinessRoles...),
 		MaxReasoningEffort:              g.MaxReasoningEffort,
 		MaxReasoningEffortOverLimit:     g.MaxReasoningEffortOverLimit,
 		ReasoningEffortMappings:         g.ReasoningEffortMappings,

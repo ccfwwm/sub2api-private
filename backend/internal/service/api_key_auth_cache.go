@@ -31,12 +31,15 @@ type APIKeyAuthSnapshot struct {
 
 // APIKeyAuthUserSnapshot 用户快照
 type APIKeyAuthUserSnapshot struct {
-	ID            int64   `json:"id"`
-	Status        string  `json:"status"`
-	Role          string  `json:"role"`
-	Balance       float64 `json:"balance"`
-	Concurrency   int     `json:"concurrency"`
-	AllowedGroups []int64 `json:"allowed_groups,omitempty"`
+	ID                   int64                `json:"id"`
+	Status               string               `json:"status"`
+	Role                 string               `json:"role"`
+	Balance              float64              `json:"balance"`
+	Concurrency          int                  `json:"concurrency"`
+	BusinessRoles        []string             `json:"business_roles,omitempty"`
+	BusinessRoleExpiries map[string]time.Time `json:"business_role_expiries,omitempty"`
+	GroupGrantExpiries   map[int64]time.Time  `json:"group_grant_expiries,omitempty"`
+	AllowedGroups        []int64              `json:"allowed_groups,omitempty"`
 
 	// Balance notification fields (required for CheckBalanceAfterDeduction)
 	Email                      string             `json:"email"`
@@ -121,6 +124,10 @@ type APIKeyAuthGroupSnapshot struct {
 
 	// RPMLimit 分组级每分钟请求数上限（0 = 不限制）；用于 billing_cache_service.checkRPM 级联判断。
 	RPMLimit int `json:"rpm_limit"`
+	// UserConcurrencyLimit 分组内每用户并发上限（0 = 不限制）。
+	BusinessRoles        []string `json:"business_roles,omitempty"`
+	UserConcurrencyLimit int      `json:"user_concurrency_limit"`
+	FreeGroup            bool     `json:"free_group"`
 
 	// MaxReasoningEffort Anthropic/OpenAI 请求的推理强度上限，空字符串表示不限制。
 	MaxReasoningEffort string `json:"max_reasoning_effort,omitempty"`

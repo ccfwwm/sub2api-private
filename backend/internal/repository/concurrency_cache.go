@@ -87,23 +87,34 @@ var (
 		redis.call('ZREMRANGEBYSCORE', key, '-inf', expireBefore)
 		redis.call('ZREMRANGEBYSCORE', liveKey, '-inf', now - 60)
 
-		-- 检查是否已存在（支持重试场景刷新时间戳）
-		local exists = redis.call('ZSCORE', key, requestID)
-		if exists ~= false then
-			redis.call('ZADD', key, now, requestID)
-			redis.call('EXPIRE', key, ttl)
-			return {1, now}
+		local userExists = redis.call('ZSCORE', key, requestID) ~= false
+		local groupKey = nil
+		local groupLimit = tonumber(ARGV[4]) or 0
+		local groupExists = false
+		if KEYS[3] and groupLimit > 0 then
+			groupKey = KEYS[3]
+			local groupLive = KEYS[4]
+			redis.call('ZREMRANGEBYSCORE', groupKey, '-inf', expireBefore)
+			redis.call('ZREMRANGEBYSCORE', groupLive, '-inf', now - 60)
+			groupExists = redis.call('ZSCORE', groupKey, requestID) ~= false
+			if not groupExists and redis.call('ZCARD', groupKey) + redis.call('ZCARD', groupLive) >= groupLimit then
+				return {0, now}
+			end
 		end
 
-		-- 检查是否达到并发上限
-		local count = redis.call('ZCARD', key) + redis.call('ZCARD', liveKey)
-		if count < maxConcurrency then
-			redis.call('ZADD', key, now, requestID)
-			redis.call('EXPIRE', key, ttl)
-			return {1, now}
+		if not userExists and maxConcurrency > 0 and redis.call('ZCARD', key) + redis.call('ZCARD', liveKey) >= maxConcurrency then
+			return {0, now}
 		end
 
-		return {0, now}
+		if maxConcurrency > 0 then
+			redis.call('ZADD', key, now, requestID)
+			redis.call('EXPIRE', key, ttl)
+		end
+		if groupKey then
+			redis.call('ZADD', groupKey, now, requestID)
+			redis.call('EXPIRE', groupKey, ttl)
+		end
+		return {1, now}
 	`)
 
 	// getCountScript 统计有序集合中的槽位数量并清理过期条目
@@ -154,6 +165,13 @@ var (
 		if replacing == 1 then allowance = 1 end
 		if accountMax > 0 and accountCount >= accountMax + allowance then return 0 end
 		if userMax > 0 and userCount >= userMax + allowance then return 0 end
+		if KEYS[6] then
+			redis.call('ZREMRANGEBYSCORE', KEYS[6], '-inf', now - tonumber(ARGV[7]))
+			redis.call('ZREMRANGEBYSCORE', KEYS[7], '-inf', liveExpireBefore)
+			if redis.call('ZCARD', KEYS[6]) + redis.call('ZCARD', KEYS[7]) >= tonumber(ARGV[6]) + allowance then return 0 end
+			redis.call('ZADD', KEYS[7], now, leaseID)
+			redis.call('EXPIRE', KEYS[7], ttl)
+		end
 		redis.call('ZADD', accountLive, now, leaseID)
 		redis.call('ZADD', userLive, now, leaseID)
 		redis.call('ZADD', apiLive, now, leaseID)
@@ -384,6 +402,13 @@ func accountSlotKey(accountID int64) string {
 
 func userSlotKey(userID int64) string {
 	return fmt.Sprintf("%s%d", userSlotKeyPrefix, userID)
+}
+
+func userGroupSlotKey(uid, gid int64) string {
+	return fmt.Sprintf("concurrency:user_group:%d:%d", uid, gid)
+}
+func liveUserGroupSlotKey(uid, gid int64) string {
+	return fmt.Sprintf("concurrency:live:user_group:%d:%d", uid, gid)
 }
 
 func apiKeySlotKey(apiKeyID int64) string {
@@ -708,7 +733,12 @@ func (c *concurrencyCache) GetAccountConcurrencyBatch(ctx context.Context, accou
 func (c *concurrencyCache) AcquireUserSlot(ctx context.Context, userID int64, maxConcurrency int, requestID string) (bool, error) {
 	key := userSlotKey(userID)
 	// 时间戳在 Lua 脚本内使用 Redis TIME 命令获取，确保多实例时钟一致
-	result, now, err := runScriptInt64Pair(ctx, c.rdb, acquireScript, []string{key, liveUserSlotKey(userID)}, maxConcurrency, c.slotTTLSeconds, requestID)
+	scope := service.ConcurrencyGroupFromContext(ctx)
+	keys := []string{key, liveUserSlotKey(userID)}
+	if scope.Limit > 0 {
+		keys = append(keys, userGroupSlotKey(userID, scope.ID), liveUserGroupSlotKey(userID, scope.ID))
+	}
+	result, now, err := runScriptInt64Pair(ctx, c.rdb, acquireScript, keys, maxConcurrency, c.slotTTLSeconds, requestID, scope.Limit)
 	if err != nil {
 		return false, err
 	}
@@ -721,6 +751,16 @@ func (c *concurrencyCache) AcquireUserSlot(ctx context.Context, userID int64, ma
 
 func (c *concurrencyCache) ReleaseUserSlot(ctx context.Context, userID int64, requestID string) error {
 	key := userSlotKey(userID)
+	if scope := service.ConcurrencyGroupFromContext(ctx); scope.Limit > 0 {
+		pipe := c.rdb.TxPipeline()
+		pipe.ZRem(ctx, key, requestID)
+		pipe.ZRem(ctx, userGroupSlotKey(userID, scope.ID), requestID)
+		if _, err := pipe.Exec(ctx); err != nil {
+			return err
+		}
+		c.refreshUserActiveIndex(ctx, userID)
+		return nil
+	}
 	if err := c.rdb.ZRem(ctx, key, requestID).Err(); err != nil {
 		return err
 	}
@@ -737,6 +777,13 @@ func (c *concurrencyCache) GetUserConcurrency(ctx context.Context, userID int64)
 		return 0, err
 	}
 	return result, nil
+}
+
+func (c *concurrencyCache) GetUserGroupConcurrency(ctx context.Context, userID, groupID int64) (int, error) {
+	return getCountScript.Run(ctx, c.rdb, []string{
+		userGroupSlotKey(userID, groupID),
+		liveUserGroupSlotKey(userID, groupID),
+	}, c.slotTTLSeconds).Int()
 }
 
 func (c *concurrencyCache) TrackAPIKeySlot(ctx context.Context, apiKeyID int64, requestID string) error {
@@ -809,13 +856,18 @@ func (c *concurrencyCache) AcquireLiveLease(
 	if replacingRegularSlots {
 		replacing = 1
 	}
-	result, err := acquireLiveLeaseScript.Run(ctx, c.rdb, []string{
+	scope := service.ConcurrencyGroupFromContext(ctx)
+	keys := []string{
 		accountSlotKey(accountID),
 		liveAccountSlotKey(accountID),
 		userSlotKey(userID),
 		liveUserSlotKey(userID),
 		liveAPIKeySlotKey(apiKeyID),
-	}, accountMax, userMax, liveLeaseTTLSeconds, leaseID, replacing).Int()
+	}
+	if scope.Limit > 0 {
+		keys = append(keys, userGroupSlotKey(userID, scope.ID), liveUserGroupSlotKey(userID, scope.ID))
+	}
+	result, err := acquireLiveLeaseScript.Run(ctx, c.rdb, keys, accountMax, userMax, liveLeaseTTLSeconds, leaseID, replacing, scope.Limit, c.slotTTLSeconds).Int()
 	return result == 1, err
 }
 
@@ -823,11 +875,15 @@ func (c *concurrencyCache) RefreshLiveLease(ctx context.Context, accountID, user
 	if c == nil || c.rdb == nil || leaseID == "" {
 		return false, nil
 	}
-	result, err := refreshLiveLeaseScript.Run(ctx, c.rdb, []string{
+	keys := []string{
 		liveAccountSlotKey(accountID),
 		liveUserSlotKey(userID),
 		liveAPIKeySlotKey(apiKeyID),
-	}, liveLeaseTTLSeconds, leaseID).Int()
+	}
+	if scope := service.ConcurrencyGroupFromContext(ctx); scope.Limit > 0 {
+		keys = append(keys, liveUserGroupSlotKey(userID, scope.ID))
+	}
+	result, err := refreshLiveLeaseScript.Run(ctx, c.rdb, keys, liveLeaseTTLSeconds, leaseID).Int()
 	return result == 1, err
 }
 
@@ -839,6 +895,9 @@ func (c *concurrencyCache) ReleaseLiveLease(ctx context.Context, accountID, user
 	pipe.ZRem(ctx, liveAccountSlotKey(accountID), leaseID)
 	pipe.ZRem(ctx, liveUserSlotKey(userID), leaseID)
 	pipe.ZRem(ctx, liveAPIKeySlotKey(apiKeyID), leaseID)
+	if scope := service.ConcurrencyGroupFromContext(ctx); scope.Limit > 0 {
+		pipe.ZRem(ctx, liveUserGroupSlotKey(userID, scope.ID), leaseID)
+	}
 	_, err := pipe.Exec(ctx)
 	return err
 }

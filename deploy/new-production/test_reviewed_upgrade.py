@@ -43,6 +43,20 @@ class ReviewedUpgradeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             upgrade.validate(upgrade.IMAGE_8K_DUPLICATE_RELEASE, before, {**target, '999_unreviewed.sql': 'f' * 64}, self.sql)
 
+    def test_business_access_migrations_bound_to_v1514(self):
+        target = {**self.before, **upgrade.BUSINESS_ACCESS_SQL}
+        files = upgrade.validate(upgrade.BUSINESS_ACCESS_RELEASE, self.before, target, self.sql)
+        self.assertEqual([item[0] for item in files], list(upgrade.BUSINESS_ACCESS_SQL))
+        with self.assertRaises(ValueError):
+            upgrade.validate('v1.5.13', self.before, target, self.sql)
+        executed = []
+        upgrade.apply(files, lambda _, sql: executed.append(sql), lambda _: '', 'sub2api_app')
+        self.assertEqual(len(executed), 2)
+        self.assertIn('user_concurrency_limit', executed[0])
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('269_add_group_user_concurrency_limit.sql'", executed[0])
+        self.assertIn('business_roles', executed[1])
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('270_add_business_roles.sql'", executed[1])
+
     def test_billing_migration_bound_to_reviewed_candidate(self):
         target = {**self.before, **upgrade.BILLING_SQL}
         files = upgrade.validate(upgrade.BILLING_RELEASE, self.before, target, self.sql)

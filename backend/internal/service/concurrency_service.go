@@ -229,7 +229,8 @@ const (
 
 // ConcurrencyService 管理账号和用户的并发限制。
 type ConcurrencyService struct {
-	cache ConcurrencyCache
+	cache      ConcurrencyCache
+	groupTasks GroupTaskCounter
 
 	accountLoadCacheTTL atomic.Int64
 	accountLoadCacheMu  sync.RWMutex
@@ -375,12 +376,47 @@ func (s *ConcurrencyService) AcquireAccountSlot(ctx context.Context, accountID i
 	}, nil
 }
 
+// Bind the authenticated group once, before any model or fallback routing.
+// Waiting, streaming and WebSocket turns inherit the same immutable scope.
+type concurrencyGroupKey struct{}
+type ConcurrencyGroup struct {
+	ID    int64
+	Limit int
+}
+
+func WithConcurrencyGroup(ctx context.Context, g *Group) context.Context {
+	if g == nil || g.UserConcurrencyLimit <= 0 || g.ID <= 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, concurrencyGroupKey{}, ConcurrencyGroup{ID: g.ID, Limit: g.UserConcurrencyLimit})
+}
+
+func ConcurrencyGroupFromContext(ctx context.Context) ConcurrencyGroup {
+	group, _ := ctx.Value(concurrencyGroupKey{}).(ConcurrencyGroup)
+	return group
+}
+
+// GroupTaskCounter counts durable jobs which outlive their original HTTP request.
+// A submitting transaction reserves a Redis slot until its job is visible to readers.
+type GroupTaskCounter func(context.Context, int64, int64) (int, error)
+
+// SetGroupTaskCounter is called during gateway initialization before serving requests.
+func (s *ConcurrencyService) SetGroupTaskCounter(count GroupTaskCounter) {
+	s.groupTasks = count
+}
+
 // AcquireUserSlot attempts to acquire a concurrency slot for a user.
 // If the user is at max concurrency, it waits until a slot is available or timeout.
 // Returns a release function that MUST be called when the request completes.
 func (s *ConcurrencyService) AcquireUserSlot(ctx context.Context, userID int64, maxConcurrency int) (*AcquireResult, error) {
-	// If maxConcurrency is 0 or negative, no limit
-	if maxConcurrency <= 0 {
+	return s.AcquireUserSlotWithGroupTasks(ctx, userID, maxConcurrency, s.groupTasks)
+}
+
+// AcquireUserSlotWithGroupTasks permits media admission to read its own transaction,
+// without borrowing another database connection while holding the user lock.
+func (s *ConcurrencyService) AcquireUserSlotWithGroupTasks(ctx context.Context, userID int64, maxConcurrency int, count GroupTaskCounter) (*AcquireResult, error) {
+	group := ConcurrencyGroupFromContext(ctx)
+	if maxConcurrency <= 0 && group.Limit <= 0 {
 		return &AcquireResult{
 			Acquired:    true,
 			ReleaseFunc: func() {}, // no-op
@@ -395,23 +431,38 @@ func (s *ConcurrencyService) AcquireUserSlot(ctx context.Context, userID int64, 
 		return nil, err
 	}
 
-	if acquired {
-		return &AcquireResult{
-			Acquired: true,
-			ReleaseFunc: func() {
-				bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-				defer cancel()
-				if err := s.cache.ReleaseUserSlot(bgCtx, userID, requestID); err != nil {
-					logger.LegacyPrintf("service.concurrency", "Warning: failed to release user slot for %d (req=%s): %v", userID, requestID, err)
-				}
-			},
-		}, nil
+	if !acquired {
+		return &AcquireResult{}, nil
 	}
-
-	return &AcquireResult{
-		Acquired:    false,
-		ReleaseFunc: nil,
-	}, nil
+	release := sync.OnceFunc(func() {
+		bgCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := s.cache.ReleaseUserSlot(context.WithValue(bgCtx, concurrencyGroupKey{}, group), userID, requestID); err != nil {
+			logger.LegacyPrintf("service.concurrency", "Warning: failed to release user slot for %d (req=%s): %v", userID, requestID, err)
+		}
+	})
+	if group.Limit > 0 && count != nil {
+		// Read Redis first. A job moving from its provisional slot to the durable
+		// queue can briefly count twice, but cannot slip between both reads.
+		slots, ok := s.cache.(interface {
+			GetUserGroupConcurrency(context.Context, int64, int64) (int, error)
+		})
+		if !ok {
+			release()
+			return nil, errors.New("group concurrency counting unavailable")
+		}
+		active, err := slots.GetUserGroupConcurrency(ctx, userID, group.ID)
+		if err != nil {
+			release()
+			return nil, err
+		}
+		jobs, err := count(ctx, userID, group.ID)
+		if err != nil || active+jobs > group.Limit {
+			release()
+			return &AcquireResult{}, err
+		}
+	}
+	return &AcquireResult{Acquired: true, ReleaseFunc: release}, nil
 }
 
 // TrackAPIKeySlot records one active request slot for an API key without

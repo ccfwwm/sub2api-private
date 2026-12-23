@@ -32,6 +32,11 @@
           <option value="admin">{{ t('admin.users.roles.admin') }}</option>
         </select>
       </div>
+      <div>
+        <label class="input-label">{{ t('admin.users.form.businessRoles') }}</label>
+        <BusinessRoles v-model="form.business_roles" v-model:expiries="form.business_role_expiries" :placeholder="t('admin.users.form.businessRolesPlaceholder')" />
+        <p class="input-hint">{{ t('admin.users.form.businessRolesHint') }}</p>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label class="input-label">{{ t('admin.users.columns.balance') }}</label>
@@ -71,6 +76,8 @@
 
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
+import BusinessRoles from '@/components/admin/BusinessRoles.vue'
+import { parseBusinessRoles } from '@/components/admin/businessRoles'
 import { useI18n } from 'vue-i18n'; import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -82,7 +89,7 @@ const props = defineProps<{ show: boolean }>()
 const emit = defineEmits(['close', 'success']); const { t } = useI18n()
 const appStore = useAppStore()
 
-const form = reactive({ email: '', password: '', username: '', notes: '', role: 'user' as 'user' | 'admin', balance: '', concurrency: 1, rpm_limit: 0 })
+const form = reactive({ email: '', password: '', username: '', notes: '', role: 'user' as 'user' | 'admin', business_roles: '', business_role_expiries: {} as Record<string,string>, balance: '', concurrency: 1, rpm_limit: 0 })
 
 const stepUp = useStepUp()
 const loading = ref(false)
@@ -91,9 +98,9 @@ const submit = async () => {
   if (loading.value) return
   loading.value = true
   try {
-    const { balance: rawBalance, ...rest } = { ...form }
+    const { balance: rawBalance, business_roles: rawBusinessRoles, ...rest } = { ...form }
     const balance = String(rawBalance).trim()
-    const payload: typeof rest & { balance?: number } = { ...rest }
+    const payload: typeof rest & { balance?: number; business_roles: string[] } = { ...rest, business_roles: parseBusinessRoles(rawBusinessRoles) }
     if (balance !== '') {
       payload.balance = Number(balance)
     }
@@ -116,7 +123,7 @@ const submit = async () => {
   } finally { loading.value = false }
 }
 
-watch(() => props.show, (v) => { if(v) Object.assign(form, { email: '', password: '', username: '', notes: '', role: 'user', balance: '', concurrency: 1, rpm_limit: 0 }) })
+watch(() => props.show, (v) => { if(v) Object.assign(form, { email: '', password: '', username: '', notes: '', role: 'user', business_roles: '', business_role_expiries: {} as Record<string,string>, balance: '', concurrency: 1, rpm_limit: 0 }) })
 
 const generateRandomPassword = () => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%^&*'

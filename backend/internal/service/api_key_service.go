@@ -497,7 +497,7 @@ func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group 
 		return err == nil // 有有效订阅则允许
 	}
 	// 标准类型分组：使用原有逻辑
-	return user.CanBindGroup(group.ID, group.IsExclusive)
+	return user.CanUseStandardGroup(group)
 }
 
 // Create 创建API Key
@@ -1130,7 +1130,7 @@ func (s *APIKeyService) canUserBindGroupInternal(user *User, group *Group, subsc
 		return subscribedGroupIDs[group.ID]
 	}
 	// 标准类型分组：使用原有逻辑
-	return user.CanBindGroup(group.ID, group.IsExclusive)
+	return user.CanUseStandardGroup(group)
 }
 
 func (s *APIKeyService) SearchAPIKeys(ctx context.Context, userID int64, keyword string, limit int) ([]APIKey, error) {
@@ -1153,7 +1153,21 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 	}
 	allowed := make(map[int64]struct{}, len(user.AllowedGroups))
 	for _, id := range user.AllowedGroups {
-		allowed[id] = struct{}{}
+		if user.CanBindGroup(id, true) {
+			allowed[id] = struct{}{}
+		}
+	}
+	if len(user.BusinessRoles) > 0 {
+		groups, err := s.groupRepo.ListActive(ctx)
+		if err != nil {
+			return nil, false, err
+		}
+		now := time.Now()
+		for i := range groups {
+			if user.HasGroupRole(&groups[i], now) {
+				allowed[groups[i].ID] = struct{}{}
+			}
+		}
 	}
 	subscriptions, err := s.userSubRepo.ListActiveByUserID(ctx, userID)
 	if err != nil {

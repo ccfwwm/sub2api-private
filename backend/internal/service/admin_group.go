@@ -663,9 +663,18 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		// 成员关系无从校验（前端创建对话框也不展示）。
 		CodexModelsManifestConfig:   normalizeCodexModelsManifestConfig(platform, input.CodexModelsManifestConfig),
 		RPMLimit:                    input.RPMLimit,
+		FreeGroup:                   input.FreeGroup,
+		UserConcurrencyLimit:        input.UserConcurrencyLimit,
+		BusinessRoles:               normalizeBusinessRoles(input.BusinessRoles),
 		MaxReasoningEffort:          maxReasoningEffort,
 		MaxReasoningEffortOverLimit: maxReasoningEffortOverLimit,
 		ReasoningEffortMappings:     reasoningEffortMappings,
+	}
+	if err := validateGroupGrants(group); err != nil {
+		return nil, err
+	}
+	if group.UserConcurrencyLimit < 0 {
+		return nil, errors.New("user_concurrency_limit must be >= 0")
 	}
 	sanitizeGroupMessagesDispatchFields(group)
 	sanitizeGroupOpenAIFast(group)
@@ -676,7 +685,6 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 	if err := s.groupRepo.Create(ctx, group); err != nil {
 		return nil, err
 	}
-
 	// require_oauth_only: 过滤掉 apikey 类型账号
 	if group.RequireOAuthOnly && groupSupportsOAuthOnlyFilter(group.Platform) && len(accountIDsToCopy) > 0 {
 		accounts, err := s.accountRepo.GetByIDs(ctx, accountIDsToCopy)
@@ -1089,6 +1097,21 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if input.RPMLimit != nil {
 		group.RPMLimit = *input.RPMLimit
 	}
+	if input.FreeGroup != nil {
+		group.FreeGroup = *input.FreeGroup
+	}
+	if input.UserConcurrencyLimit != nil {
+		if *input.UserConcurrencyLimit < 0 {
+			return nil, errors.New("user_concurrency_limit must be >= 0")
+		}
+		group.UserConcurrencyLimit = *input.UserConcurrencyLimit
+	}
+	if input.BusinessRoles != nil {
+		group.BusinessRoles = normalizeBusinessRoles(*input.BusinessRoles)
+	}
+	if err := validateGroupGrants(group); err != nil {
+		return nil, err
+	}
 	if input.MaxReasoningEffort != nil {
 		maxReasoningEffort, err := normalizeMaxReasoningEffortForPlatform(group.Platform, *input.MaxReasoningEffort)
 		if err != nil {
@@ -1129,7 +1152,6 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	if err := s.groupRepo.Update(ctx, group); err != nil {
 		return nil, err
 	}
-
 	if s.authCacheInvalidator != nil {
 		s.authCacheInvalidator.InvalidateAuthCacheByGroupID(ctx, id)
 	}

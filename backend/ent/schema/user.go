@@ -2,6 +2,7 @@ package schema
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/ent/schema/mixins"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
@@ -120,6 +121,22 @@ func (User) Fields() []ent.Field {
 		// 用户级每分钟请求数上限（0 = 不限制）。仅当所在分组未设置 rpm_limit 时作为兜底生效。
 		field.Int("rpm_limit").
 			Default(0),
+		field.JSON("business_roles", []string{}).
+			Default([]string{}).
+			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).
+			Comment("业务角色标签，与 admin/user 系统角色分离，可多选"),
+		field.JSON("business_role_expiries", map[string]time.Time{}).
+			Default(map[string]time.Time{}).
+			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).
+			Comment("业务角色截止时间，缺省为长期有效"),
+		field.JSON("group_grant_expiries", map[int64]time.Time{}).
+			Default(map[int64]time.Time{}).
+			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).
+			Comment("手工分组授权截止时间，缺省为长期有效"),
+		field.String("registration_project").
+			MaxLen(64).
+			Default("").
+			Comment("首次注册来源项目代码"),
 	}
 }
 

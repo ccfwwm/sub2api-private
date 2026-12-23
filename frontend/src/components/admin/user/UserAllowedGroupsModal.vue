@@ -75,8 +75,16 @@
                   </div>
                 </div>
 
+                <div class="flex flex-col gap-1 text-xs">
+                  <span v-if="config.autoGranted" class="text-emerald-600">{{ t('admin.users.form.roleGrant') }}</span>
+                  <label v-if="config.isSelected && config.isExclusive">{{ t('admin.users.form.grantEnd') }}
+                    <input type="datetime-local" class="input" :value="localTime(config.expiry)"
+                      @change="config.expiry = toExpiry(($event.target as HTMLInputElement).value)" />
+                  </label>
+                </div>
+                <span v-if="config.free" class="text-xs text-emerald-600">{{ t('admin.groups.form.freeGroup') }}</span>
                 <!-- 专属倍率输入 -->
-                <div class="flex flex-shrink-0 items-center gap-3">
+                <div v-else class="flex flex-shrink-0 items-center gap-3">
                   <label class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
                   <input
                     type="number"
@@ -202,6 +210,7 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
+import { localTime, toExpiry } from '@/components/admin/businessRoles'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -214,8 +223,11 @@ interface GroupRateConfig {
   groupName: string
   platform: GroupPlatform
   isExclusive: boolean
+  free: boolean
   defaultRate: number
   customRate: number | null
+  autoGranted: boolean
+  expiry: string
   isSelected: boolean
 }
 
@@ -267,9 +279,15 @@ const load = async () => {
     groupConfigs.value = groups.value.map((g) => ({
       groupId: g.id,
       groupName: g.name,
+      expiry: props.user?.group_grant_expiries?.[g.id] ?? '',
+      autoGranted: g.business_roles?.some(role => {
+        const end = props.user?.business_role_expiries?.[role]
+        return props.user?.business_roles?.includes(role) && (!end || Date.parse(end) > Date.now())
+      }) ?? false,
       platform: g.platform,
       isExclusive: g.is_exclusive,
-      defaultRate: g.rate_multiplier,
+      free: !!g.free_group,
+      defaultRate: g.free_group ? 0 : g.rate_multiplier,
       customRate: userGroupRates[g.id] ?? null,
       // 专属分组：检查是否在 allowed_groups 中
       // 公开分组：未开启限制时恒可用；开启后同样以 allowed_groups 为准
@@ -331,11 +349,25 @@ const handleSave = async () => {
       .filter((c) => c.isSelected && (c.isExclusive || restrictPublicGroups.value))
       .map((c) => c.groupId)
 
+    // 保留弹窗未列出的手工授权（如停用分组）及其有效期。
+    const displayed = new Set(groupConfigs.value.map(c => c.groupId))
+    const expiries: Record<number, string> = {}
+    for (const id of props.user.allowed_groups ?? []) {
+      if (displayed.has(id)) continue
+      allowedGroups.push(id)
+      const expiry = props.user.group_grant_expiries?.[id]
+      if (expiry) expiries[id] = expiry
+    }
+    for (const config of groupConfigs.value) {
+      if (config.isSelected && config.expiry) expiries[config.groupId] = config.expiry
+    }
+
     // 构建 group_rates
     // - 有新专属倍率: 设置为该值
     // - 原本有专属倍率但现在被清空: 设置为 null（表示删除）
     const groupRates: Record<number, number | null> = {}
     for (const c of groupConfigs.value) {
+      if (c.free) continue
       const hadOriginalRate = originalGroupRates.value[c.groupId] !== undefined
 
       if (c.customRate !== null) {
@@ -349,6 +381,9 @@ const handleSave = async () => {
 
     await adminAPI.users.update(props.user.id, {
       allowed_groups: allowedGroups,
+      ...(props.user.group_grant_expiries || groupConfigs.value.some(c => c.expiry) ? {
+        group_grant_expiries: expiries,
+      } : {}),
       restrict_public_groups: restrictPublicGroups.value,
       group_rates: Object.keys(groupRates).length > 0 ? groupRates : undefined,
     })

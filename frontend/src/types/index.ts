@@ -89,6 +89,10 @@ export interface User {
   frozen_balance?: number // Balance currently held by async batch jobs
   concurrency: number // Allowed concurrent requests
   rpm_limit?: number // User-level RPM cap (0 = unlimited); effective as fallback when group has no rpm_limit
+  business_roles?: string[]
+  registration_project?: string
+  business_role_expiries?: Record<string, string>
+  group_grant_expiries?: Record<number, string>
   status: 'active' | 'disabled' // Account status
   allowed_groups: number[] | null // Allowed group IDs (null = all non-exclusive groups)
   balance_notify_enabled: boolean
@@ -586,6 +590,9 @@ export interface Group {
   media_availability?: 'available' | 'unavailable'
   rate_multiplier: number
   rpm_limit?: number // Group-level RPM cap (0 = unlimited); overrides user-level rpm_limit when set
+  free_group?: boolean
+  user_concurrency_limit?: number // Per-user concurrency cap within this group (0 = unlimited)
+  business_roles?: string[] // Business roles that auto-grant this group
   max_reasoning_effort?: string // Anthropic/OpenAI reasoning ceiling; empty means unlimited
   max_reasoning_effort_over_limit?: string // downgrade (default) or deny when over the ceiling
   reasoning_effort_mappings?: ReasoningEffortMapping[]
@@ -874,6 +881,9 @@ export interface CreateGroupRequest {
   model_routing?: Record<string, number[]> | null
   model_routing_enabled?: boolean
   rpm_limit?: number
+  free_group?: boolean
+  user_concurrency_limit?: number
+  business_roles?: string[]
   max_reasoning_effort?: string
   max_reasoning_effort_over_limit?: string
   reasoning_effort_mappings?: ReasoningEffortMapping[]
@@ -945,6 +955,9 @@ export interface UpdateGroupRequest {
   model_routing?: Record<string, number[]> | null
   model_routing_enabled?: boolean
   rpm_limit?: number
+  free_group?: boolean
+  user_concurrency_limit?: number
+  business_roles?: string[]
   max_reasoning_effort?: string
   max_reasoning_effort_over_limit?: string
   reasoning_effort_mappings?: ReasoningEffortMapping[]
@@ -2189,6 +2202,10 @@ export interface ApiKeyUsageTrendPoint {
 // ==================== Admin User Management ====================
 
 export interface UpdateUserRequest {
+  business_roles?: string[]
+  business_role_expiries?: Record<string, string>
+  group_grant_expiries?: Record<number, string>
+  apply_project_rules?: boolean
   email?: string
   password?: string
   username?: string

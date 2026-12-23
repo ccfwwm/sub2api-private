@@ -331,6 +331,9 @@ jobs:
           sha256sum 267_service_billing.sql >> checksums.txt
           cp backend/migrations/268_group_image_price_8k.sql .
           sha256sum 268_group_image_price_8k.sql >> checksums.txt
+          cp backend/migrations/269_add_group_user_concurrency_limit.sql .
+          cp backend/migrations/270_add_business_roles.sql .
+          sha256sum 269_add_group_user_concurrency_limit.sql 270_add_business_roles.sql >> checksums.txt
           sha256sum 265_ollama_cloud_channel_monitor_provider.sql >> checksums.txt
           sha256sum 263_media_artifact_delivery.sql >> checksums.txt
           sha256sum 257_add_usage_logs_api_key_cost_index_notx.sql 258_mcp_oauth.sql 259_openai_cache_write_ttl.sql 260_group_force_openai_ultrafast.sql 261_group_usage_rollup_nonblocking_build.sql 262_channel_pricing_ultrafast_multiplier.sql >> checksums.txt
@@ -376,6 +379,8 @@ jobs:
             266_gptimageweb_compatibility.sql
             267_service_billing.sql
             268_group_image_price_8k.sql
+            269_add_group_user_concurrency_limit.sql
+            270_add_business_roles.sql
             docs-image-inspect.json
   deploy:
     needs: [validate, image]

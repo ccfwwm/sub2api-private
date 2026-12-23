@@ -437,6 +437,14 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 		return false, nil
 	}
 
+	// Also cover independently priced media and search add-ons. Preserve upstream cost.
+	if p.APIKey != nil && p.APIKey.Group.IsFreeGroup() && p.Cost != nil {
+		p.Cost.ActualCost = 0
+		if usageLog != nil {
+			usageLog.ActualCost = 0
+			usageLog.RateMultiplier = 0
+		}
+	}
 	cmd := buildUsageBillingCommand(requestID, usageLog, p)
 	if cmd != nil {
 		p.DeductionKey = balanceNotifyDeductionKey(cmd.APIKeyID, cmd.RequestID)

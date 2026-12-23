@@ -1,6 +1,7 @@
 <template>
   <AppLayout>
     <a class="mb-3 block text-sm text-primary-600" href="/admin/media?tab=bindings">管理媒体协议模板与分组模型绑定</a>
+    <ProjectRoleRules v-if="!authStore.isSimpleMode" />
     <TablePageLayout>
       <template #filters>
         <div
@@ -270,12 +271,15 @@
             >
           </template>
 
-          <template #cell-is_exclusive="{ value }">
+          <template #cell-is_exclusive="{ value, row }">
             <span :class="['badge', value ? 'badge-primary' : 'badge-gray']">
               {{
                 value ? t("admin.groups.exclusive") : t("admin.groups.public")
               }}
             </span>
+            <div v-if="row.free_group" class="text-xs text-emerald-600">{{ t("admin.groups.form.freeGroup") }}</div>
+            <div v-if="row.user_concurrency_limit" class="text-xs">{{ t("admin.groups.form.perUser") }} {{ row.user_concurrency_limit }}</div>
+            <div v-if="row.business_roles?.length" class="max-w-44 break-words text-xs">{{ row.business_roles.join(", ") }}</div>
           </template>
 
           <template #cell-account_count="{ row }">
@@ -629,6 +633,29 @@
           />
           <p class="input-hint">{{ t("admin.groups.form.rpmLimitHint") }}</p>
         </div>
+        <div>
+          <label class="input-label">{{ t("admin.groups.form.userConcurrencyLimit") }}</label>
+          <input
+            v-model.number="createForm.user_concurrency_limit"
+            data-test="group-user-concurrency"
+            max="2147483647"
+            type="number"
+            min="0"
+            step="1"
+            class="input"
+            :placeholder="t('admin.groups.form.userConcurrencyLimitPlaceholder')"
+          />
+          <p class="input-hint">{{ t("admin.groups.form.userConcurrencyLimitHint") }}</p>
+        </div>
+        <div>
+          <label class="input-label">{{ t("admin.groups.form.businessRoles") }}</label>
+          <label class="mb-2 flex items-center gap-2 text-sm">
+            <input v-model="createForm.free_group" type="checkbox" />
+            {{ t("admin.groups.form.freeGroup") }}
+          </label>
+          <BusinessRoles v-model="createBusinessRolesText" :options="groups.flatMap(g => g.business_roles ?? [])" :placeholder="t('admin.groups.form.businessRolesPlaceholder')" />
+          <p class="input-hint">{{ t("admin.groups.form.businessRolesHint") }}</p>
+        </div>
         <ReasoningEffortPolicyFields
           v-if="supportsReasoningEffortPolicyPlatform(createForm.platform)"
           ref="createReasoningEffortPolicyRef"
@@ -675,7 +702,7 @@
             </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
-            <Toggle v-model="createForm.is_exclusive" />
+            <Toggle v-model="createForm.is_exclusive" :disabled="createForm.free_group || !!createBusinessRolesText.trim()" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 createForm.is_exclusive
@@ -2234,6 +2261,29 @@
           />
           <p class="input-hint">{{ t("admin.groups.form.rpmLimitHint") }}</p>
         </div>
+        <div>
+          <label class="input-label">{{ t("admin.groups.form.userConcurrencyLimit") }}</label>
+          <input
+            v-model.number="editForm.user_concurrency_limit"
+            data-test="group-user-concurrency"
+            max="2147483647"
+            type="number"
+            min="0"
+            step="1"
+            class="input"
+            :placeholder="t('admin.groups.form.userConcurrencyLimitPlaceholder')"
+          />
+          <p class="input-hint">{{ t("admin.groups.form.userConcurrencyLimitHint") }}</p>
+        </div>
+        <div>
+          <label class="input-label">{{ t("admin.groups.form.businessRoles") }}</label>
+          <label class="mb-2 flex items-center gap-2 text-sm">
+            <input v-model="editForm.free_group" type="checkbox" />
+            {{ t("admin.groups.form.freeGroup") }}
+          </label>
+          <BusinessRoles v-model="editBusinessRolesText" :options="groups.flatMap(g => g.business_roles ?? [])" :placeholder="t('admin.groups.form.businessRolesPlaceholder')" />
+          <p class="input-hint">{{ t("admin.groups.form.businessRolesHint") }}</p>
+        </div>
         <ReasoningEffortPolicyFields
           v-if="supportsReasoningEffortPolicyPlatform(editForm.platform)"
           ref="editReasoningEffortPolicyRef"
@@ -2277,7 +2327,7 @@
             </HelpTooltip>
           </div>
           <div class="flex items-center gap-3">
-            <Toggle v-model="editForm.is_exclusive" />
+            <Toggle v-model="editForm.is_exclusive" :disabled="editForm.free_group || !!editBusinessRolesText.trim()" />
             <span class="text-sm text-gray-500 dark:text-gray-400">
               {{
                 editForm.is_exclusive
@@ -4244,6 +4294,9 @@ import AppLayout from "@/components/layout/AppLayout.vue";
 import TablePageLayout from "@/components/layout/TablePageLayout.vue";
 import DataTable from "@/components/common/DataTable.vue";
 import Pagination from "@/components/common/Pagination.vue";
+import BusinessRoles from "@/components/admin/BusinessRoles.vue";
+import ProjectRoleRules from "@/components/admin/ProjectRoleRules.vue";
+import { parseBusinessRoles } from "@/components/admin/businessRoles";
 import Toggle from "@/components/common/Toggle.vue";
 import HelpTooltip from "@/components/common/HelpTooltip.vue";
 import BaseDialog from "@/components/common/BaseDialog.vue";
@@ -4898,6 +4951,9 @@ const submitEditAllowlistCustomEntry = () => {
   }
 };
 
+const createBusinessRolesText = ref("");
+const editBusinessRolesText = ref("");
+
 const createForm = reactive({
   name: "",
   description: "",
@@ -4972,6 +5028,8 @@ const createForm = reactive({
   copy_accounts_from_group_ids: [] as number[],
   // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
   rpm_limit: 0 as number,
+  user_concurrency_limit: 0 as number,
+  free_group: false,
   max_reasoning_effort: "",
   max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
   reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
@@ -5342,6 +5400,8 @@ const editForm = reactive({
   copy_accounts_from_group_ids: [] as number[],
   // 分组级 RPM 限制（每用户每分钟最大请求数；0 = 不限制）
   rpm_limit: 0 as number,
+  user_concurrency_limit: 0 as number,
+  free_group: false,
   max_reasoning_effort: "",
   max_reasoning_effort_over_limit: reasoningEffortOverLimitDowngrade,
   reasoning_effort_mappings: [] as ReasoningEffortMappingRow[],
@@ -5747,6 +5807,14 @@ const openCreateModal = () => {
   loadModelAllowlistCandidates("create", 0, createForm.platform);
 };
 
+watch([() => createForm.free_group, createBusinessRolesText], ([free, roles]) => {
+  if (free || roles.trim()) createForm.is_exclusive = true;
+});
+
+watch([() => editForm.free_group, editBusinessRolesText], ([free, roles]) => {
+  if (free || roles.trim()) editForm.is_exclusive = true;
+});
+
 const closeCreateModal = () => {
   showCreateModal.value = false;
   createModelRoutingRules.value.forEach((rule) => {
@@ -5755,6 +5823,7 @@ const closeCreateModal = () => {
   clearAllAccountSearchState();
   createForm.name = "";
   createForm.description = "";
+  createBusinessRolesText.value = "";
   createForm.i18n = {};
   createForm.platform = "anthropic";
   createForm.rate_multiplier = 1.0;
@@ -5808,6 +5877,8 @@ const closeCreateModal = () => {
   createForm.mcp_xml_inject = true;
   createForm.copy_accounts_from_group_ids = [];
   createForm.rpm_limit = 0;
+  createForm.user_concurrency_limit = 0;
+  createForm.free_group = false;
   createForm.max_reasoning_effort = "";
   createForm.max_reasoning_effort_over_limit = reasoningEffortOverLimitDowngrade;
   createForm.reasoning_effort_mappings = [];
@@ -5870,6 +5941,11 @@ const validateGroupReasoningMultipliers = (pricing: PricingFormEntry[]): boolean
 };
 
 const handleCreateGroup = async () => {
+  const limit = Number(createForm.user_concurrency_limit);
+  if (!Number.isInteger(limit) || limit < 0 || limit > 2147483647) {
+    appStore.showError(t("admin.groups.form.invalidConcurrency"));
+    return;
+  }
   if (!createForm.name.trim()) {
     appStore.showError(t("admin.groups.nameRequired"));
     return;
@@ -5905,6 +5981,8 @@ const handleCreateGroup = async () => {
     // 构建请求数据，包含模型路由配置
     const requestData = {
       ...createGroupForm,
+      user_concurrency_limit: Number(createGroupForm.user_concurrency_limit),
+      business_roles: parseBusinessRoles(createBusinessRolesText.value),
       force_openai_fast: normalizeGroupOpenAIFast(
         createForm.platform,
         createForm.force_openai_fast,
@@ -6046,6 +6124,7 @@ const handleEdit = async (group: AdminGroup) => {
   editingGroup.value = group;
   editForm.name = group.name;
   editForm.description = group.description || "";
+  editBusinessRolesText.value = (group.business_roles ?? []).join(", ");
   editForm.i18n = Object.fromEntries(
     Object.entries(group.i18n ?? {}).map(([locale, text]) => [
       locale,
@@ -6130,6 +6209,8 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.mcp_xml_inject = group.mcp_xml_inject ?? true;
   editForm.copy_accounts_from_group_ids = []; // 复制账号字段每次编辑时重置为空
   editForm.rpm_limit = group.rpm_limit ?? 0;
+  editForm.free_group = group.free_group ?? false;
+  editForm.user_concurrency_limit = group.user_concurrency_limit ?? 0;
   editForm.max_reasoning_effort = normalizeReasoningEffortForPlatform(
     group.platform,
     group.max_reasoning_effort,
@@ -6186,6 +6267,9 @@ const closeEditModal = () => {
   editReasoningEffortPolicyRef.value?.resetValidation();
   editModelRoutingRules.value = [];
   editForm.copy_accounts_from_group_ids = [];
+  editForm.user_concurrency_limit = 0;
+  editForm.free_group = false;
+  editBusinessRolesText.value = "";
   editForm.peak_rate_enabled = false;
   editForm.peak_start = "";
   editForm.peak_end = "";
@@ -6219,6 +6303,11 @@ const closeEditModal = () => {
 
 const handleUpdateGroup = async () => {
   if (!editingGroup.value) return;
+  const limit = Number(editForm.user_concurrency_limit);
+  if (!Number.isInteger(limit) || limit < 0 || limit > 2147483647) {
+    appStore.showError(t("admin.groups.form.invalidConcurrency"));
+    return;
+  }
   if (!editForm.name.trim()) {
     appStore.showError(t("admin.groups.nameRequired"));
     return;
@@ -6259,6 +6348,8 @@ const handleUpdateGroup = async () => {
     const baseEditForm = { ...editForm };
     const payload = {
       ...baseEditForm,
+      user_concurrency_limit: Number(baseEditForm.user_concurrency_limit),
+      business_roles: parseBusinessRoles(editBusinessRolesText.value),
       force_openai_fast: normalizeGroupOpenAIFast(
         editForm.platform,
         editForm.force_openai_fast,

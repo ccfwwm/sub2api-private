@@ -1197,6 +1197,53 @@ func (_u *GroupUpdate) AddRpmLimit(v int) *GroupUpdate {
 	return _u
 }
 
+// SetUserConcurrencyLimit sets the "user_concurrency_limit" field.
+func (_u *GroupUpdate) SetUserConcurrencyLimit(v int) *GroupUpdate {
+	_u.mutation.ResetUserConcurrencyLimit()
+	_u.mutation.SetUserConcurrencyLimit(v)
+	return _u
+}
+
+// SetNillableUserConcurrencyLimit sets the "user_concurrency_limit" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableUserConcurrencyLimit(v *int) *GroupUpdate {
+	if v != nil {
+		_u.SetUserConcurrencyLimit(*v)
+	}
+	return _u
+}
+
+// AddUserConcurrencyLimit adds value to the "user_concurrency_limit" field.
+func (_u *GroupUpdate) AddUserConcurrencyLimit(v int) *GroupUpdate {
+	_u.mutation.AddUserConcurrencyLimit(v)
+	return _u
+}
+
+// SetFreeGroup sets the "free_group" field.
+func (_u *GroupUpdate) SetFreeGroup(v bool) *GroupUpdate {
+	_u.mutation.SetFreeGroup(v)
+	return _u
+}
+
+// SetNillableFreeGroup sets the "free_group" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableFreeGroup(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetFreeGroup(*v)
+	}
+	return _u
+}
+
+// SetBusinessRoles sets the "business_roles" field.
+func (_u *GroupUpdate) SetBusinessRoles(v []string) *GroupUpdate {
+	_u.mutation.SetBusinessRoles(v)
+	return _u
+}
+
+// AppendBusinessRoles appends value to the "business_roles" field.
+func (_u *GroupUpdate) AppendBusinessRoles(v []string) *GroupUpdate {
+	_u.mutation.AppendBusinessRoles(v)
+	return _u
+}
+
 // SetMaxReasoningEffort sets the "max_reasoning_effort" field.
 func (_u *GroupUpdate) SetMaxReasoningEffort(v string) *GroupUpdate {
 	_u.mutation.SetMaxReasoningEffort(v)
@@ -1988,6 +2035,23 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedRpmLimit(); ok {
 		_spec.AddField(group.FieldRpmLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.UserConcurrencyLimit(); ok {
+		_spec.SetField(group.FieldUserConcurrencyLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedUserConcurrencyLimit(); ok {
+		_spec.AddField(group.FieldUserConcurrencyLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.FreeGroup(); ok {
+		_spec.SetField(group.FieldFreeGroup, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.BusinessRoles(); ok {
+		_spec.SetField(group.FieldBusinessRoles, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedBusinessRoles(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, group.FieldBusinessRoles, value)
+		})
 	}
 	if value, ok := _u.mutation.MaxReasoningEffort(); ok {
 		_spec.SetField(group.FieldMaxReasoningEffort, field.TypeString, value)
@@ -3492,6 +3556,53 @@ func (_u *GroupUpdateOne) AddRpmLimit(v int) *GroupUpdateOne {
 	return _u
 }
 
+// SetUserConcurrencyLimit sets the "user_concurrency_limit" field.
+func (_u *GroupUpdateOne) SetUserConcurrencyLimit(v int) *GroupUpdateOne {
+	_u.mutation.ResetUserConcurrencyLimit()
+	_u.mutation.SetUserConcurrencyLimit(v)
+	return _u
+}
+
+// SetNillableUserConcurrencyLimit sets the "user_concurrency_limit" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableUserConcurrencyLimit(v *int) *GroupUpdateOne {
+	if v != nil {
+		_u.SetUserConcurrencyLimit(*v)
+	}
+	return _u
+}
+
+// AddUserConcurrencyLimit adds value to the "user_concurrency_limit" field.
+func (_u *GroupUpdateOne) AddUserConcurrencyLimit(v int) *GroupUpdateOne {
+	_u.mutation.AddUserConcurrencyLimit(v)
+	return _u
+}
+
+// SetFreeGroup sets the "free_group" field.
+func (_u *GroupUpdateOne) SetFreeGroup(v bool) *GroupUpdateOne {
+	_u.mutation.SetFreeGroup(v)
+	return _u
+}
+
+// SetNillableFreeGroup sets the "free_group" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableFreeGroup(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetFreeGroup(*v)
+	}
+	return _u
+}
+
+// SetBusinessRoles sets the "business_roles" field.
+func (_u *GroupUpdateOne) SetBusinessRoles(v []string) *GroupUpdateOne {
+	_u.mutation.SetBusinessRoles(v)
+	return _u
+}
+
+// AppendBusinessRoles appends value to the "business_roles" field.
+func (_u *GroupUpdateOne) AppendBusinessRoles(v []string) *GroupUpdateOne {
+	_u.mutation.AppendBusinessRoles(v)
+	return _u
+}
+
 // SetMaxReasoningEffort sets the "max_reasoning_effort" field.
 func (_u *GroupUpdateOne) SetMaxReasoningEffort(v string) *GroupUpdateOne {
 	_u.mutation.SetMaxReasoningEffort(v)
@@ -4313,6 +4424,23 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.AddedRpmLimit(); ok {
 		_spec.AddField(group.FieldRpmLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.UserConcurrencyLimit(); ok {
+		_spec.SetField(group.FieldUserConcurrencyLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedUserConcurrencyLimit(); ok {
+		_spec.AddField(group.FieldUserConcurrencyLimit, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.FreeGroup(); ok {
+		_spec.SetField(group.FieldFreeGroup, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.BusinessRoles(); ok {
+		_spec.SetField(group.FieldBusinessRoles, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedBusinessRoles(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, group.FieldBusinessRoles, value)
+		})
 	}
 	if value, ok := _u.mutation.MaxReasoningEffort(); ok {
 		_spec.SetField(group.FieldMaxReasoningEffort, field.TypeString, value)

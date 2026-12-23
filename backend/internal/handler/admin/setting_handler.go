@@ -542,3 +542,26 @@ func systemSettingsResponseData(settings dto.SystemSettings, authSourceDefaults 
 
 	return data
 }
+
+func (h *SettingHandler) ProjectRoleRules(c *gin.Context) {
+	ctx := c.Request.Context()
+	if c.Request.Method == "PUT" {
+		var req struct {
+			Rules []service.ProjectRoleRule `json:"rules" binding:"required,max=100"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			response.BadRequest(c, "Invalid registration rules")
+			return
+		}
+		if err := h.settingService.SaveProjectRoleRules(ctx, req.Rules); err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+	}
+	rules, err := h.settingService.ProjectRoleRules(ctx)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"rules": rules})
+}
