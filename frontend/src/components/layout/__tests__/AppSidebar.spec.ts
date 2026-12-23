@@ -11,8 +11,9 @@ const styleSource = readFileSync(stylePath, 'utf8')
 
 describe('AppSidebar studio links', () => {
   it('keeps Creative Studio and drops the retired image studio across sidebar modes', () => {
-    expect(componentSource).toContain("path: '/creative-studio'")
-    expect(componentSource).toContain("label: '词元创意坊'")
+    expect(componentSource).toContain("path: '/creative-studio?application=canvas'")
+    expect(componentSource).toContain("label: '无限画布'")
+    expect(componentSource).toContain("label: 'PPT 创作'")
     expect(componentSource).not.toContain('/image-studio')
     expect(componentSource).not.toContain('getImageStudioConfig')
   })
