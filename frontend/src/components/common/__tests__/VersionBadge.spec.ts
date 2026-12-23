@@ -1,122 +1,51 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import VersionBadge from '../VersionBadge.vue'
 
-const mocks = vi.hoisted(() => ({
-  auth: { isAdmin: true },
-  app: {
-    versionLoading: false,
-    currentVersion: '1.5.0',
-    latestVersion: '1.5.1',
-    hasUpdate: true,
-    releaseInfo: { html_url: '#' },
-    buildType: 'release'
-  },
-  fetchVersion: vi.fn(),
-  clearVersionCache: vi.fn(),
-  performUpdate: vi.fn(),
-  restartService: vi.fn(),
-  getRollbackVersions: vi.fn(),
-  rollback: vi.fn()
-}))
+const auth = vi.hoisted(() => ({ isAdmin: true }))
 
 vi.mock('@/stores', () => ({
-  useAuthStore: () => mocks.auth,
-  useAppStore: () => ({
-    ...mocks.app,
-    fetchVersion: mocks.fetchVersion,
-    clearVersionCache: mocks.clearVersionCache
-  })
+  useAuthStore: () => auth
 }))
 
-vi.mock('@/api/admin/system', () => ({
-  performUpdate: mocks.performUpdate,
-  restartService: mocks.restartService,
-  getRollbackVersions: mocks.getRollbackVersions,
-  rollback: mocks.rollback
+vi.mock('../ImageDeploymentPanel.vue', () => ({
+  default: {
+    props: ['version'],
+    template: '<button data-testid="image-deployment-panel">镜像部署 {{ version }}</button>'
+  }
 }))
-
-vi.mock('@/composables/useClipboard', () => ({
-  useClipboard: () => ({ copied: false, copyToClipboard: vi.fn() })
-}))
-
-vi.mock('vue-i18n', () => ({
-  useI18n: () => ({ t: (key: string) => key })
-}))
-
-function mountBadge() {
-  return mount(VersionBadge, {
-    props: { version: '1.5.0' }
-  })
-}
 
 describe('VersionBadge', () => {
   beforeEach(() => {
-    mocks.auth.isAdmin = true
-    mocks.app.versionLoading = false
-    mocks.app.currentVersion = '1.5.0'
-    mocks.app.latestVersion = '1.5.1'
-    mocks.app.hasUpdate = true
-    mocks.app.releaseInfo = { html_url: '#' }
-    mocks.app.buildType = 'release'
-    mocks.performUpdate.mockResolvedValue({ need_restart: true })
-    mocks.restartService.mockResolvedValue({ boot_id: 'new-worker' })
+    auth.isAdmin = true
   })
 
   afterEach(() => {
     vi.clearAllMocks()
   })
 
+  it('uses the image deployment panel for administrators', () => {
+    const wrapper = mount(VersionBadge, { props: { version: '1.5.12' } })
+
+    expect(wrapper.get('[data-testid="image-deployment-panel"]').text()).toContain('1.5.12')
+    expect(wrapper.text()).not.toContain('更新失败')
+    wrapper.unmount()
+  })
+
   it('shows only the static version to non-admins', () => {
-    mocks.auth.isAdmin = false
+    auth.isAdmin = false
 
-    const wrapper = mountBadge()
+    const wrapper = mount(VersionBadge, { props: { version: 'v1.5.12' } })
 
-    expect(wrapper.text()).toBe('v1.5.0')
-    expect(mocks.fetchVersion).not.toHaveBeenCalled()
+    expect(wrapper.text()).toBe('v1.5.12')
+    expect(wrapper.find('[data-testid="image-deployment-panel"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('opens the current version panel and renders update information', async () => {
-    const wrapper = mountBadge()
+  it('still exposes the image deployment panel when no version is available', () => {
+    const wrapper = mount(VersionBadge)
 
-    expect(mocks.fetchVersion).toHaveBeenCalledWith(false)
-    expect(wrapper.text()).toBe('v1.5.0')
-
-    await wrapper.get('button').trigger('click')
-
-    expect(wrapper.text()).toContain('version.currentVersion')
-    expect(wrapper.text()).toContain('version.latestVersion: v1.5.1')
-    expect(wrapper.text()).toContain('version.updateNow')
-    wrapper.unmount()
-  })
-
-  it('runs the update and exposes the restart action after success', async () => {
-    const wrapper = mountBadge()
-
-    await wrapper.get('button').trigger('click')
-    const updateButton = wrapper.findAll('button').find((button) =>
-      button.text().includes('version.updateNow')
-    )
-    expect(updateButton).toBeDefined()
-
-    await updateButton!.trigger('click')
-    await flushPromises()
-
-    expect(mocks.performUpdate).toHaveBeenCalledOnce()
-    expect(mocks.clearVersionCache).toHaveBeenCalledOnce()
-    expect(wrapper.text()).toContain('version.restartNow')
-    wrapper.unmount()
-  })
-
-  it('does not show an update action when the instance is current', async () => {
-    mocks.app.hasUpdate = false
-
-    const wrapper = mountBadge()
-    await wrapper.get('button').trigger('click')
-
-    expect(wrapper.text()).toContain('version.upToDate')
-    expect(wrapper.text()).not.toContain('version.updateNow')
+    expect(wrapper.get('[data-testid="image-deployment-panel"]').exists()).toBe(true)
     wrapper.unmount()
   })
 })
