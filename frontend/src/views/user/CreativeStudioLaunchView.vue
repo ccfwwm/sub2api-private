@@ -54,7 +54,7 @@ let currentState = ''
 
 function onFrameLoad() {
   frameLoadCount.value += 1
-  if (frameLoadCount.value >= 3) frameReady.value = true
+  if (frameLoadCount.value >= 2) frameReady.value = true
 }
 
 async function submitHandoff(state: string, origin: string, target = '') {
@@ -181,3 +181,4 @@ onUnmounted(() => {
 <style scoped>
 .creative-studio-loader{position:absolute;inset:0;z-index:2;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 35%,#303a8c,#11172d 42%,#080b16);color:#eef2ff}.creative-studio-loader-orbit{position:absolute;width:34vmax;height:34vmax;border:1px solid #9ca8ff55;border-radius:42% 58% 63% 37%;animation:creative-spin 14s linear infinite}.orbit-two{width:24vmax;height:24vmax;border-color:#e879f955;animation-direction:reverse;animation-duration:10s}.creative-studio-loader-card{text-align:center;animation:creative-float 2.2s ease-in-out infinite}.creative-studio-loader-mark{display:flex;align-items:end;justify-content:center;gap:5px;width:74px;height:54px;margin:auto;padding:0 15px;border-radius:14px;background:linear-gradient(135deg,#8b5cf6,#22d3ee);box-shadow:0 16px 50px #8b5cf655}.creative-studio-loader-mark span{width:7px;height:24px;border-radius:4px;background:#fff;animation:creative-bars 1s ease-in-out infinite}.creative-studio-loader-mark span:nth-child(2){height:34px;animation-delay:.12s}.creative-studio-loader-mark span:nth-child(3){height:18px;animation-delay:.24s}.creative-studio-loader-card p{margin-top:24px;font-size:15px;font-weight:600}.creative-studio-loader-dots{display:flex;justify-content:center;gap:7px;margin-top:12px}.creative-studio-loader-dots i{width:7px;height:7px;border-radius:50%;background:#c4b5fd;animation:creative-bounce 1s infinite}.creative-studio-loader-dots i:nth-child(2){animation-delay:.15s}.creative-studio-loader-dots i:nth-child(3){animation-delay:.3s}@keyframes creative-spin{to{transform:rotate(360deg)}}@keyframes creative-float{50%{transform:translateY(-8px)}}@keyframes creative-bars{50%{transform:scaleY(.55)}}@keyframes creative-bounce{0%,80%,100%{transform:scale(.6);opacity:.5}40%{transform:scale(1);opacity:1}}@media(prefers-reduced-motion:reduce){.creative-studio-loader *{animation:none!important}}
 </style>
+
