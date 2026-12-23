@@ -41,6 +41,9 @@ func TestEveryGatewayPOSTRouteIsClassifiedForPromptAuditCoverage(t *testing.T) {
 		"/images/edits":             {"openai_images.go", "grok_media.go"},
 		"/images/generations/async": {"image_task_handler.go"},
 		"/images/edits/async":       {"image_task_handler.go"},
+		"/audio/generations":        {"media_handler.go"},
+		"/audio/speech":             {"media_handler.go"},
+		"/music/generations":        {"media_handler.go"},
 		"/images/batches":           {"batch_image_handler.go"},
 		"/videos":                   {"grok_media.go"},
 		"/videos/generations":       {"grok_media.go"},
@@ -59,6 +62,7 @@ func TestEveryGatewayPOSTRouteIsClassifiedForPromptAuditCoverage(t *testing.T) {
 		"/stt":                       "speech transcription is not a text-generation prompt",
 		"/custom-voices":             "voice profile management has no model prompt",
 		"/files":                     "temporary MP4 staging upload only; prompt inspection occurs on the referencing model request",
+		"/sub2api/estimates":         "billing estimate only; it does not execute a model request",
 	}
 
 	unclassified := make([]string, 0)
