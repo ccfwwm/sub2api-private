@@ -64,6 +64,8 @@ func TestCreativeStudioGrant(t *testing.T) {
 		require.Equal(t, "https://canvas.example.test/api/studio/callback", result["callback_url"])
 		return result["code"]
 	}
+	require.Equal(t, http.StatusBadRequest, request(http.MethodPost, "/handoff", "browser-token", "", "", `{"state":"`+state+`","application":"unknown"}`).Code)
+	require.Equal(t, http.StatusBadRequest, request(http.MethodPost, "/handoff", "browser-token", "", "", `{"state":"`+state+`","callback_path":"/redirect"}`).Code)
 	payload := func(code, state string) string {
 		return `{"code":"` + code + `","state":"` + state + `"}`
 	}

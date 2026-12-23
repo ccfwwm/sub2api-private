@@ -44,8 +44,10 @@ let frameOrigin = ''
 let currentState = ''
 
 async function submitHandoff(state: string, origin: string, target = '') {
-  const handoff = await requestCreativeStudioHandoff(state)
-  const callback = new URL('/api/studio/callback', origin)
+  const application = typeof route.query.application === 'string' ? route.query.application : undefined
+  const callbackPath = typeof route.query.callback_path === 'string' ? route.query.callback_path : '/api/studio/callback'
+  const handoff = await requestCreativeStudioHandoff(state, application, callbackPath)
+  const callback = new URL(callbackPath, origin)
   if (handoff.callback_url !== callback.href) throw new Error('Invalid creative studio callback')
   if (target && (!frame.value || currentState !== state)) return
   const form = document.createElement('form')
@@ -91,8 +93,11 @@ async function launch() {
     }
     const config = await getCreativeStudioConfig()
     if (!config.enabled) throw new Error('Creative studio disabled')
+    const requestedOrigin = typeof route.query.target_origin === 'string' ? route.query.target_origin : config.origin
+    const configuredOrigins = new Set(Object.values(config.origins || {}).map((origin) => new URL(origin).origin))
+    if (!configuredOrigins.has(new URL(requestedOrigin).origin)) throw new Error('Creative studio origin is not configured')
     if (embedded.value) {
-      frameOrigin = new URL(config.origin).origin
+      frameOrigin = new URL(requestedOrigin).origin
       currentState = ''
       frameRevision.value++
       frameUrl.value = new URL('/api/studio/embed', frameOrigin).href
@@ -111,7 +116,7 @@ async function launch() {
       return
     }
     try {
-      await submitHandoff(state, config.origin)
+      await submitHandoff(state, new URL(requestedOrigin).origin)
     } catch (cause) {
       if ((cause as { status?: number }).status !== 401) throw cause
       await login()

@@ -28,6 +28,8 @@ import (
 
 type CreativeStudioConfig struct {
 	Origin    string
+	Origins   map[string]string
+	Callbacks map[string]string
 	secret    string
 	keySecret string
 }
@@ -35,9 +37,40 @@ type CreativeStudioConfig struct {
 func LoadCreativeStudioConfig() CreativeStudioConfig {
 	var cfg CreativeStudioConfig
 	cfg.Origin = strings.TrimRight(strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_ORIGIN")), "/")
+	cfg.Origins = map[string]string{}
+	cfg.Callbacks = map[string]string{}
+	if cfg.Origin != "" {
+		cfg.Origins["canvas"] = cfg.Origin
+		cfg.Callbacks["canvas"] = "/api/studio/callback"
+	}
+	for _, raw := range strings.Split(os.Getenv("CREATIVE_STUDIO_EXTRA_ORIGINS"), ",") {
+		parts := strings.SplitN(strings.TrimSpace(raw), "=", 2)
+		if len(parts) == 2 {
+			name := strings.TrimSpace(parts[0])
+			origin := strings.TrimRight(strings.TrimSpace(parts[1]), "/")
+			if name != "" && origin != "" {
+				cfg.Origins[name] = origin
+			}
+		}
+	}
+	for _, raw := range strings.Split(os.Getenv("CREATIVE_STUDIO_CALLBACK_PATHS"), ",") {
+		parts := strings.SplitN(strings.TrimSpace(raw), "=", 2)
+		if len(parts) == 2 {
+			name := strings.TrimSpace(parts[0])
+			path := strings.TrimSpace(parts[1])
+			if name != "" && validCreativeStudioCallbackPath(path) {
+				cfg.Callbacks[name] = path
+			}
+		}
+	}
 	cfg.secret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_SECRET"))
 	cfg.keySecret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_KEY_SECRET"))
-	if !validImageStudioOrigin(cfg.Origin, cfg.secret) || len(cfg.keySecret) < 32 || cfg.secret == cfg.keySecret {
+	for _, origin := range cfg.Origins {
+		if !validImageStudioOrigin(origin, cfg.secret) {
+			return CreativeStudioConfig{}
+		}
+	}
+	if cfg.Origin == "" || len(cfg.keySecret) < 32 || cfg.secret == cfg.keySecret {
 		return CreativeStudioConfig{}
 	}
 	return cfg
@@ -48,6 +81,14 @@ type creativeStudioGrant struct {
 	Binding       *service.SessionBinding
 	State         string
 	ExpiresAt     time.Time
+}
+
+func validCreativeStudioCallbackPath(path string) bool {
+	return strings.HasPrefix(path, "/") &&
+		!strings.HasPrefix(path, "//") &&
+		!strings.Contains(path, "\\") &&
+		!strings.ContainsAny(path, "?#") &&
+		!strings.Contains(path, "..")
 }
 
 func studioToken() (string, error) {
@@ -66,12 +107,18 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 	if cfg.Origin == "" || client == nil {
 		return
 	}
+	if len(cfg.Origins) == 0 {
+		cfg.Origins = map[string]string{"canvas": cfg.Origin}
+	}
+	if len(cfg.Callbacks) == 0 {
+		cfg.Callbacks = map[string]string{"canvas": "/api/studio/callback"}
+	}
 	studio := v1.Group("/creative-studio", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		c.Next()
 	})
 	studio.GET("/config", func(c *gin.Context) {
-		response.Success(c, gin.H{"enabled": true, "origin": cfg.Origin})
+		response.Success(c, gin.H{"enabled": true, "origin": cfg.Origin, "origins": cfg.Origins})
 	})
 	limiter := middleware.NewRateLimiter(client)
 	studio.POST("/handoff", gin.HandlerFunc(jwtAuth), servermiddleware.BackendModeUserGuard(settings),
@@ -79,12 +126,31 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 		func(c *gin.Context) {
 			c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4096)
 			var input struct {
-				State string `json:"state"`
+				State        string `json:"state"`
+				Application  string `json:"application"`
+				CallbackPath string `json:"callback_path"`
 			}
 			expires, ok := c.Get(servermiddleware.ContextKeyAuthExpiry)
 			deadline, valid := expires.(time.Time)
 			if !ok || !valid || !deadline.After(time.Now()) || c.ShouldBindJSON(&input) != nil || !validImageStudioCode(input.State) {
 				response.BadRequest(c, "Invalid creative studio request")
+				return
+			}
+			application := strings.TrimSpace(input.Application)
+			if application == "" {
+				application = "canvas"
+			}
+			origin, configured := cfg.Origins[application]
+			if !configured || origin == "" {
+				response.BadRequest(c, "Invalid creative studio application")
+				return
+			}
+			callbackPath := input.CallbackPath
+			if callbackPath == "" {
+				callbackPath = cfg.Callbacks[application]
+			}
+			if callbackPath == "" || callbackPath != cfg.Callbacks[application] || !validCreativeStudioCallbackPath(callbackPath) {
+				response.BadRequest(c, "Invalid creative studio callback")
 				return
 			}
 			code, err := studioToken()
@@ -99,7 +165,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 				response.Error(c, http.StatusServiceUnavailable, "Creative studio is temporarily unavailable")
 				return
 			}
-			response.Success(c, gin.H{"code": code, "callback_url": cfg.Origin + "/api/studio/callback"})
+			response.Success(c, gin.H{"code": code, "callback_url": origin + callbackPath})
 		})
 	internal := studio.Group("", func(c *gin.Context) {
 		if subtle.ConstantTimeCompare([]byte(c.GetHeader("Authorization")), []byte("Bearer "+cfg.secret)) != 1 {
