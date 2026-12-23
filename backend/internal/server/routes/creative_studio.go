@@ -240,7 +240,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 			c.AbortWithStatus(http.StatusUnauthorized)
 		case err != nil || json.Unmarshal(payload, &grant) != nil:
 			c.AbortWithStatus(http.StatusServiceUnavailable)
-		case (grant.Application != studioApplication(c) && !(grant.Application == "" && studioApplication(c) == "canvas")) || !grant.ExpiresAt.After(time.Now()):
+		case (grant.Application != studioApplication(c) && (grant.Application != "" || studioApplication(c) != "canvas")) || !grant.ExpiresAt.After(time.Now()):
 			c.AbortWithStatus(http.StatusUnauthorized)
 		default:
 			c.Request.Header.Set("Authorization", grant.Authorization)
@@ -313,7 +313,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 		name := "词元创意坊"
 		if studioApplication(c) == "presenton" {
 			name = "Presenton"
-			mac.Write([]byte("presenton:"))
+			_, _ = mac.Write([]byte("presenton:"))
 		}
 		fmt.Fprintf(mac, "creative-studio:user:%d:group:%d", subject.UserID, id)
 		raw := app.Default.APIKeyPrefix + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
