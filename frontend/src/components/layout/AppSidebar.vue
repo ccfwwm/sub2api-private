@@ -35,7 +35,7 @@
       <template v-if="isAdmin">
         <!-- Admin Section -->
         <div class="sidebar-section">
-          <template v-for="item in adminNavItems" :key="item.path">
+          <template v-for="(item, index) in adminNavItems" :key="item.path">
             <!-- Collapsible group (has children) -->
             <template v-if="item.children?.length">
               <button
@@ -48,7 +48,7 @@
                 :title="sidebarCollapsed ? item.label : undefined"
                 @click="handleGroupClick(item)"
               >
-                <component :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+                <component :is="item.icon" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0']" />
                 <span
                   class="sidebar-label sidebar-label-flex"
                   :class="{ 'sidebar-label-collapsed': sidebarCollapsed }"
@@ -64,14 +64,14 @@
               <!-- Children -->
               <div v-if="!sidebarCollapsed && isGroupExpanded(item)" class="mb-1 ml-4 border-l border-gray-200 pl-2 dark:border-dark-600">
                 <router-link
-                  v-for="child in item.children"
+                  v-for="(child, childIndex) in item.children"
                   :key="child.path"
                   :to="child.path"
                   class="sidebar-link mb-0.5 py-1.5 text-sm"
                   :class="{ 'sidebar-link-active': isActive(child.path) }"
                   @click="handleMenuItemClick(child.path)"
                 >
-                  <component :is="child.icon" class="h-4 w-4 flex-shrink-0" />
+                  <component :is="child.icon" :class="['sidebar-icon', `sidebar-icon-${(index + childIndex + 1) % 8}`, 'h-4', 'w-4', 'flex-shrink-0']" />
                   <span>{{ child.label }}</span>
                 </router-link>
               </div>
@@ -94,8 +94,8 @@
               "
               @click="handleMenuItemClick(item.path)"
             >
-              <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-              <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+              <span v-if="item.iconSvg" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0', 'sidebar-svg-icon']" v-html="sanitizeSvg(item.iconSvg)"></span>
+              <component v-else :is="item.icon" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0']" />
               <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
             </router-link>
           </template>
@@ -110,7 +110,7 @@
           </div>
 
           <router-link
-            v-for="item in personalNavItems"
+            v-for="(item, index) in personalNavItems"
             :key="item.path"
             :to="item.path"
             class="sidebar-link mb-1"
@@ -119,8 +119,8 @@
             :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined"
             @click="handleMenuItemClick(item.path)"
           >
-            <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-            <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+            <span v-if="item.iconSvg" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0', 'sidebar-svg-icon']" v-html="sanitizeSvg(item.iconSvg)"></span>
+            <component v-else :is="item.icon" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0']" />
             <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
           </router-link>
         </div>
@@ -130,7 +130,7 @@
       <template v-else-if="!appStore.backendModeEnabled">
         <div class="sidebar-section">
           <router-link
-            v-for="item in userNavItems"
+            v-for="(item, index) in userNavItems"
             :key="item.path"
             :to="item.path"
             class="sidebar-link mb-1"
@@ -139,8 +139,8 @@
             :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined"
             @click="handleMenuItemClick(item.path)"
           >
-            <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-            <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+            <span v-if="item.iconSvg" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0', 'sidebar-svg-icon']" v-html="sanitizeSvg(item.iconSvg)"></span>
+            <component v-else :is="item.icon" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0']" />
             <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
           </router-link>
         </div>
@@ -717,10 +717,15 @@ const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
 const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
+const PresentationIcon = {
+  render: () => h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [
+    h('path', { d: 'M2 4h20M4 4v12h16V4M12 16v3m-4 3 4-3 4 3M8 12l3-3 2 2 3-3' })
+  ])
+}
 const presentonNavItem: NavItem = {
   path: '/presentations',
   label: 'PPT 创作',
-  icon: BatchImageIcon,
+  icon: PresentationIcon,
 }
 const creativeStudioNavItem: NavItem = {
   path: '/creative-studio',
@@ -945,6 +950,9 @@ function handleMenuItemClick(itemPath: string) {
 }
 
 function isActive(path: string): boolean {
+  if (route.path === '/creative-studio' && route.query.application === 'presenton') {
+    return path === '/presentations'
+  }
   const [pathname, queryString] = path.split('?', 2)
   if (!(route.path === pathname || route.path.startsWith(pathname + '/'))) return false
   if (!queryString) return true
@@ -1161,9 +1169,38 @@ onBeforeUnmount(() => {
   color: currentColor;
 }
 
+.sidebar-icon { transition: color .2s ease, transform .2s ease, filter .2s ease; }
+.sidebar-icon-0 { color: #2563eb; }
+:global(.dark .sidebar-icon-0) { color: #60a5fa; }
+.sidebar-icon-1 { color: #7c3aed; }
+:global(.dark .sidebar-icon-1) { color: #a78bfa; }
+.sidebar-icon-2 { color: #059669; }
+:global(.dark .sidebar-icon-2) { color: #34d399; }
+.sidebar-icon-3 { color: #c96b06; }
+:global(.dark .sidebar-icon-3) { color: #f59e0b; }
+.sidebar-icon-4 { color: #db2777; }
+:global(.dark .sidebar-icon-4) { color: #f472b6; }
+.sidebar-icon-5 { color: #0891b2; }
+:global(.dark .sidebar-icon-5) { color: #22d3ee; }
+.sidebar-icon-6 { color: #e11d48; }
+:global(.dark .sidebar-icon-6) { color: #fb7185; }
+.sidebar-icon-7 { color: #9333ea; }
+:global(.dark .sidebar-icon-7) { color: #c084fc; }
+.sidebar-link:is(:hover, :focus-visible) .sidebar-icon { transform: translateY(-2px) scale(1.08); filter: drop-shadow(0 3px 8px currentColor); }
+.sidebar-link-active .sidebar-icon { animation: sidebar-icon-pulse 2.8s ease-in-out infinite; }
+
+@keyframes sidebar-icon-pulse {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  50% { filter: drop-shadow(0 0 7px currentColor); }
+}
+
 .sidebar-svg-icon :deep(svg) {
   display: block;
   width: 1.25rem;
   height: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-icon, .sidebar-link-active .sidebar-icon { animation: none; transition: none; }
 }
 </style>

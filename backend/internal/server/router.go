@@ -67,7 +67,7 @@ func SetupRouter(
 	r.Use(middleware2.Logger())
 	r.Use(middleware2.CORS(cfg.CORS))
 	r.Use(middleware2.SecurityHeaders(cfg.Security.CSP, func() []string {
-		origins := []string{imageStudio.Origin, creativeStudio.Origin}
+		origins := []string{imageStudio.Origin, creativeStudio.Origin, creativeStudio.Origins["presenton"]}
 		if p := cachedFrameOrigins.Load(); p != nil {
 			origins = append(origins, *p...)
 		}
