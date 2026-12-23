@@ -724,12 +724,12 @@ const PresentationIcon = {
 }
 const presentonNavItem: NavItem = {
   path: '/presentations',
-  label: 'PPT 创作',
+  label: '词元PPT',
   icon: PresentationIcon,
 }
 const creativeStudioNavItem: NavItem = {
   path: '/creative-studio?application=canvas',
-  label: '无限画布',
+  label: '词元创意坊',
   icon: BatchImageIcon,
 }
 

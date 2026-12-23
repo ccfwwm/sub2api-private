@@ -4,7 +4,7 @@
       <p role="alert">{{ error }}</p>
       <button type="button" class="btn btn-secondary btn-sm" @click="launch">重试</button>
     </div>
-    <div v-if="frameUrl && !frameReady" class="creative-studio-loader" role="status" aria-label="正在加载创作工作区">
+    <div v-if="frameUrl && !frameReady" class="creative-studio-loader" role="status" :aria-label="studioName + '正在加载'">
       <div class="creative-studio-loader-orbit orbit-one"></div><div class="creative-studio-loader-orbit orbit-two"></div>
       <div class="creative-studio-loader-card"><div class="creative-studio-loader-mark"><span></span><span></span><span></span></div><p>{{ studioName }}正在启动</p><div class="creative-studio-loader-dots"><i></i><i></i><i></i></div></div>
     </div>
@@ -46,7 +46,7 @@ const router = useRouter()
 const error = ref('')
 const embedded = computed(() => route.query.state === undefined)
 const isPpt = computed(() => route.query.application === 'presenton')
-const studioName = computed(() => isPpt.value ? 'PPT 创作' : '无限画布')
+const studioName = computed(() => isPpt.value ? '词元PPT' : '词元创意坊')
 watch(studioName, title => { route.meta.title = title }, { immediate: true })
 const frame = ref<HTMLIFrameElement>()
 const frameUrl = ref('')
@@ -98,6 +98,10 @@ async function onFrameMessage(event: MessageEvent) {
   if (event.origin !== frameOrigin || event.source !== frame.value?.contentWindow) return
   if (isPpt.value && event.data?.type === 'creative-studio:purchase') {
     await router.push('/purchase')
+    return
+  }
+  if (isPpt.value && event.data?.type === 'creative-studio:workbench') {
+    await router.push('/creative-studio')
     return
   }
   if (isPpt.value && event.data?.type === 'creative-studio:logout') {

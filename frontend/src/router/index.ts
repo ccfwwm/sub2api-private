@@ -437,7 +437,7 @@ const routes: RouteRecordRaw[] = [
     path: '/creative-studio',
     name: 'CreativeStudio',
     component: () => import('@/views/user/CreativeStudioLaunchView.vue'),
-    meta: { requiresAuth: false, title: 'PPT 创作' }
+    meta: { requiresAuth: false, title: '词元PPT' }
   },
   {
     path: '/custom/:id',

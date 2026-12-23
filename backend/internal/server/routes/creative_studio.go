@@ -312,7 +312,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 		mac := hmac.New(sha256.New, []byte(cfg.keySecret))
 		name := "词元创意坊"
 		if studioApplication(c) == "presenton" {
-			name = "Presenton"
+			name = "词元PPT"
 			_, _ = mac.Write([]byte("presenton:"))
 		}
 		fmt.Fprintf(mac, "creative-studio:user:%d:group:%d", subject.UserID, id)
