@@ -800,11 +800,12 @@ describe('EmailVerifyView', () => {
     expect(showSuccessMock).not.toHaveBeenCalled()
   })
 
-  it('keeps the normal email registration flow unchanged', async () => {
+  it.each([undefined, '/creative-studio?application=presenton&state=abc'])('returns to the expected page after email verification for %s', async (redirect) => {
     sessionStorage.setItem(
       'register_data',
       JSON.stringify({
         email: 'normal@example.com',
+        pending_redirect: redirect,
         password: 'secret-456',
         promo_code: 'PROMO',
         invitation_code: 'INVITE',
@@ -839,7 +840,7 @@ describe('EmailVerifyView', () => {
       invitation_code: 'INVITE',
     })
     expect(apiClientPostMock).not.toHaveBeenCalled()
-    expect(pushMock).toHaveBeenCalledWith('/dashboard')
+    expect(pushMock).toHaveBeenCalledWith(redirect || '/dashboard')
   })
 
   it('does not require another Tencent proof for final email registration', async () => {

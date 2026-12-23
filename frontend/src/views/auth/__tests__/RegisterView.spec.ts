@@ -40,9 +40,10 @@ const publicSettings = {
   google_oauth_enabled: false
 }
 
+const query = vi.hoisted(() => ({ redirect: undefined as string | undefined }))
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: pushMock }),
-  useRoute: () => ({ query: {} })
+  useRoute: () => ({ query })
 }))
 
 vi.mock('vue-i18n', () => ({
@@ -97,6 +98,7 @@ function mountRegister() {
 
 describe('RegisterView', () => {
   beforeEach(() => {
+    query.redirect = undefined
     getPublicSettingsMock.mockReset()
     registerMock.mockReset()
     showErrorMock.mockReset()
@@ -206,6 +208,30 @@ describe('RegisterView', () => {
     })
     expect(pushMock).toHaveBeenCalledWith('/email-verify')
     expect(registerMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [true, '/creative-studio?application=presenton&state=abc'],
+    [false, '/creative-studio?application=canvas&state=xyz'],
+    [false, '//example.com/creative-studio?application=canvas']
+  ] as const)('handles studio registration with verification=%s and destination %s', async (verify, redirect) => {
+    query.redirect = redirect
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings, turnstile_enabled: false, email_verify_enabled: verify
+    })
+    const wrapper = mountRegister()
+    await flushPromises()
+    await wrapper.get('#email').setValue('user@example.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    if (verify) {
+      expect(pushMock).toHaveBeenCalledWith('/email-verify')
+      expect(JSON.parse(sessionStorage.getItem('register_data')!).pending_redirect).toBe(redirect)
+    } else {
+      expect(pushMock).toHaveBeenCalledWith(redirect.startsWith('//') ? '/dashboard' : redirect)
+    }
   })
 
   it('keeps the optional affiliate invitation field before Turnstile', async () => {

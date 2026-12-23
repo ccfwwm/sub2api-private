@@ -30,10 +30,11 @@ const publicSettings = {
   login_agreement_documents: []
 }
 
+const redirect = '/creative-studio?application=presenton&state=abc'
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     push: pushMock,
-    currentRoute: { value: { query: {} } }
+    currentRoute: { value: { query: { redirect } } }
   })
 }))
 
@@ -80,7 +81,7 @@ function mountLogin() {
         LinuxDoOAuthSection: true,
         LoginAgreementPrompt: true,
         OidcOAuthSection: true,
-        RouterLink: { template: '<a><slot /></a>' },
+        RouterLink: { name: 'RouterLink', props: ['to'], template: '<a><slot /></a>' },
         TotpLoginModal: true,
         TurnstileWidget: true,
         WechatOAuthSection: true,
@@ -102,6 +103,9 @@ describe('LoginView registration entry', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('auth.signUp')
+    expect(wrapper.getComponent({ name: 'RouterLink' }).props('to')).toEqual({
+      path: '/register', query: { redirect }
+    })
   })
 
   it('hides the registration entry when registration is disabled', async () => {

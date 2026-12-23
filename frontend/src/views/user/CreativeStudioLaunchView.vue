@@ -67,7 +67,10 @@ async function submitHandoff(state: string, origin: string, target = '') {
 }
 
 function login() {
-  return router.replace({ path: '/login', query: { redirect: route.fullPath } })
+  const redirect = route.query.switch_account === '1'
+    ? router.resolve({ path: route.path, query: { ...route.query, switch_account: undefined } }).fullPath
+    : route.fullPath
+  return router.replace({ path: '/login', query: { redirect } })
 }
 
 async function onFrameMessage(event: MessageEvent) {
@@ -115,9 +118,8 @@ async function launch() {
       throw new Error('Invalid authorization state')
     }
     if (route.query.switch_account === '1') {
-      const resume = router.resolve({ path: route.path, query: { ...route.query, switch_account: undefined } }).fullPath
       await useAuthStore().logout()
-      await router.replace({ path: '/login', query: { redirect: resume } })
+      await login()
       return
     }
     try {

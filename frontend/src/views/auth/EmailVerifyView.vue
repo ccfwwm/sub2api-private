@@ -180,6 +180,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { studioAuthLink } from './studioRedirect'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
 import Icon from '@/components/icons/Icon.vue'
@@ -763,7 +764,7 @@ function handleBack(): void {
   sessionStorage.removeItem('register_data')
 
   // Go back to registration
-  router.push('/register')
+  router.push(studioAuthLink('/register', pendingRedirect.value))
 }
 
 function buildEmailSuffixNotAllowedMessage(): string {
