@@ -717,6 +717,11 @@ const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
 const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
+const presentonNavItem: NavItem = {
+  path: '/presentations',
+  label: 'PPT 创作',
+  icon: BatchImageIcon,
+}
 const creativeStudioNavItem: NavItem = {
   path: '/creative-studio',
   label: '词元创意坊',
@@ -744,6 +749,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
     creativeStudioNavItem,
+    presentonNavItem,
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess },
     { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ChannelIcon, featureFlag: flagModelPlaza },
     { path: '/media-capabilities', label: t('nav.mediaCapabilities'), icon: BatchImageIcon },
@@ -887,7 +893,7 @@ const adminNavItems = computed((): NavItem[] => {
     const filtered = visible.filter(item => !item.hideInSimpleMode)
     if (flagChannelMonitor()) filtered.push(monitor)
     filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon })
-    filtered.push(creativeStudioNavItem)
+    filtered.push(creativeStudioNavItem, presentonNavItem)
     filtered.push(...applyFeatureFlags(channelNavItems()))
     if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon })
     filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon })

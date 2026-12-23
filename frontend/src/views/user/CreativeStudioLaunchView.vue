@@ -93,9 +93,16 @@ async function launch() {
     }
     const config = await getCreativeStudioConfig()
     if (!config.enabled) throw new Error('Creative studio disabled')
-    const requestedOrigin = typeof route.query.target_origin === 'string' ? route.query.target_origin : config.origin
-    const configuredOrigins = new Set(Object.values(config.origins || {}).map((origin) => new URL(origin).origin))
-    if (!configuredOrigins.has(new URL(requestedOrigin).origin)) throw new Error('Creative studio origin is not configured')
+    const application = typeof route.query.application === 'string' ? route.query.application : 'canvas'
+    const requestedOrigin = application === 'canvas' ? config.origin : config.origins?.[application]
+    if (!requestedOrigin || (route.query.target_origin && route.query.target_origin !== requestedOrigin)) {
+      throw new Error('Creative studio origin is not configured')
+    }
+    if (application === 'presenton' && embedded.value) {
+      window.location.replace(new URL('/api/v1/auth/sub2api/start', requestedOrigin).href)
+      return
+    }
+    if (application !== 'canvas' && embedded.value) throw new Error('Invalid application')
     if (embedded.value) {
       frameOrigin = new URL(requestedOrigin).origin
       currentState = ''
@@ -105,12 +112,10 @@ async function launch() {
     }
     const state = route.query.state
     if (typeof state !== 'string' || !/^[\w-]{43}$/.test(state)) {
-      await router.replace({ path: route.path })
-      await launch()
-      return
+      throw new Error('Invalid authorization state')
     }
     if (route.query.switch_account === '1') {
-      const resume = router.resolve({ path: route.path, query: { state } }).fullPath
+      const resume = router.resolve({ path: route.path, query: { ...route.query, switch_account: undefined } }).fullPath
       await useAuthStore().logout()
       await router.replace({ path: '/login', query: { redirect: resume } })
       return

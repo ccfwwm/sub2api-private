@@ -72,7 +72,7 @@ func SetupRouter(
 			origins = append(origins, *p...)
 		}
 		return origins
-	}, imageStudio.Origin, creativeStudio.Origin))
+	}, imageStudio.Origin, creativeStudio.Origin, creativeStudio.Origins["presenton"]))
 	r.Use(middleware2.ServerTiming(cfg.Server.EnableServerTiming))
 
 	// Serve embedded frontend with settings injection if available

@@ -23,6 +23,7 @@ func TestCreativeStudioGrant(t *testing.T) {
 	t.Cleanup(func() { _ = client.Close() })
 	router := gin.New()
 	secret := strings.Repeat("S", 32)
+	pptSecret := strings.Repeat("P", 32)
 	state := strings.Repeat("A", 43)
 	expires := time.Now().Add(time.Hour)
 	revoked := false
@@ -37,7 +38,10 @@ func TestCreativeStudioGrant(t *testing.T) {
 		c.Next()
 	}
 	RegisterCreativeStudioRoutes(router.Group("/api/v1"), CreativeStudioConfig{
-		Origin: "https://canvas.example.test", secret: secret, keySecret: strings.Repeat("K", 32),
+		Origins:         map[string]string{"canvas": "https://canvas.example.test", "presenton": "https://ppt.example.test"},
+		Callbacks:       map[string]string{"canvas": "/api/studio/callback", "presenton": "/api/v1/auth/sub2api/callback"},
+		presentonSecret: pptSecret,
+		Origin:          "https://canvas.example.test", secret: secret, keySecret: strings.Repeat("K", 32),
 	}, &config.Config{}, &handler.Handlers{APIKey: &handler.APIKeyHandler{}, ModelPlaza: &handler.ModelPlazaHandler{}}, jwt, nil, nil, client)
 
 	request := func(method, path, bearer, grant, user, body string) *httptest.ResponseRecorder {
@@ -47,6 +51,9 @@ func TestCreativeStudioGrant(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Creative-Studio-Grant", grant)
 		req.Header.Set("X-Creative-Studio-User", user)
+		if bearer == pptSecret {
+			req.Header.Set("X-Creative-Studio-Application", "presenton")
+		}
 		router.ServeHTTP(w, req)
 		return w
 	}
@@ -72,6 +79,18 @@ func TestCreativeStudioGrant(t *testing.T) {
 	exchange := func(code, state, bearer string) *httptest.ResponseRecorder {
 		return request(http.MethodPost, "/exchange", bearer, "", "", payload(code, state))
 	}
+	pptCode := func() string {
+		body, err := json.Marshal(map[string]string{"state": state, "application": "presenton"})
+		require.NoError(t, err)
+		result := data(request(http.MethodPost, "/handoff", "browser-token", "", "", string(body)))
+		require.Equal(t, "https://ppt.example.test/api/v1/auth/sub2api/callback", result["callback_url"])
+		return result["code"]
+	}
+	require.Equal(t, http.StatusUnauthorized, exchange(pptCode(), state, secret).Code)
+	require.Equal(t, http.StatusUnauthorized, exchange(newCode(), state, pptSecret).Code)
+	pptGrant := data(exchange(pptCode(), state, pptSecret))["grant"]
+	require.Equal(t, http.StatusUnauthorized, request(http.MethodGet, "/session", secret, pptGrant, "", "").Code)
+	require.Equal(t, "42", data(request(http.MethodGet, "/session", pptSecret, pptGrant, "", ""))["user_id"])
 	code := newCode()
 	require.Equal(t, http.StatusUnauthorized, exchange(code, state, "browser-token").Code)
 	grant := data(exchange(code, state, secret))["grant"]

@@ -27,11 +27,12 @@ import (
 )
 
 type CreativeStudioConfig struct {
-	Origin    string
-	Origins   map[string]string
-	Callbacks map[string]string
-	secret    string
-	keySecret string
+	Origin          string
+	Origins         map[string]string
+	Callbacks       map[string]string
+	secret          string
+	keySecret       string
+	presentonSecret string
 }
 
 func LoadCreativeStudioConfig() CreativeStudioConfig {
@@ -48,7 +49,7 @@ func LoadCreativeStudioConfig() CreativeStudioConfig {
 		if len(parts) == 2 {
 			name := strings.TrimSpace(parts[0])
 			origin := strings.TrimRight(strings.TrimSpace(parts[1]), "/")
-			if name != "" && origin != "" {
+			if name == "presenton" && origin != "" {
 				cfg.Origins[name] = origin
 			}
 		}
@@ -58,13 +59,18 @@ func LoadCreativeStudioConfig() CreativeStudioConfig {
 		if len(parts) == 2 {
 			name := strings.TrimSpace(parts[0])
 			path := strings.TrimSpace(parts[1])
-			if name != "" && validCreativeStudioCallbackPath(path) {
+			if name == "presenton" && validCreativeStudioCallbackPath(path) {
 				cfg.Callbacks[name] = path
 			}
 		}
 	}
 	cfg.secret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_SECRET"))
 	cfg.keySecret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_KEY_SECRET"))
+	cfg.presentonSecret = strings.TrimSpace(os.Getenv("CREATIVE_STUDIO_PRESENTON_SECRET"))
+	if len(cfg.presentonSecret) < 32 || cfg.presentonSecret == cfg.secret || cfg.presentonSecret == cfg.keySecret || cfg.Callbacks["presenton"] != "/api/v1/auth/sub2api/callback" {
+		delete(cfg.Origins, "presenton")
+		cfg.presentonSecret = ""
+	}
 	for _, origin := range cfg.Origins {
 		if !validImageStudioOrigin(origin, cfg.secret) {
 			return CreativeStudioConfig{}
@@ -76,7 +82,15 @@ func LoadCreativeStudioConfig() CreativeStudioConfig {
 	return cfg
 }
 
+func studioApplication(c *gin.Context) string {
+	if name := c.GetHeader("X-Creative-Studio-Application"); name != "" {
+		return name
+	}
+	return "canvas"
+}
+
 type creativeStudioGrant struct {
+	Application   string
 	Authorization string
 	Binding       *service.SessionBinding
 	State         string
@@ -155,6 +169,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 			}
 			code, err := studioToken()
 			grant := creativeStudioGrant{
+				Application:   application,
 				Authorization: c.GetHeader("Authorization"),
 				Binding:       service.SessionBindingFromContext(c.Request.Context()),
 				State:         input.State,
@@ -168,7 +183,12 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 			response.Success(c, gin.H{"code": code, "callback_url": origin + callbackPath})
 		})
 	internal := studio.Group("", func(c *gin.Context) {
-		if subtle.ConstantTimeCompare([]byte(c.GetHeader("Authorization")), []byte("Bearer "+cfg.secret)) != 1 {
+		secret := cfg.secret
+		name := studioApplication(c)
+		if name == "presenton" {
+			secret = cfg.presentonSecret
+		}
+		if cfg.Origins[name] == "" || len(secret) < 32 || subtle.ConstantTimeCompare([]byte(c.GetHeader("Authorization")), []byte("Bearer "+secret)) != 1 {
 			c.AbortWithStatus(http.StatusUnauthorized)
 			return
 		}
@@ -195,7 +215,7 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 			return
 		}
 		var grant creativeStudioGrant
-		if json.Unmarshal(payload, &grant) != nil || grant.State != input.State || !grant.ExpiresAt.After(time.Now()) {
+		if json.Unmarshal(payload, &grant) != nil || grant.Application != studioApplication(c) || grant.State != input.State || !grant.ExpiresAt.After(time.Now()) {
 			response.Unauthorized(c, "Invalid creative studio grant")
 			return
 		}
@@ -220,6 +240,8 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 			c.AbortWithStatus(http.StatusUnauthorized)
 		case err != nil || json.Unmarshal(payload, &grant) != nil:
 			c.AbortWithStatus(http.StatusServiceUnavailable)
+		case (grant.Application != studioApplication(c) && !(grant.Application == "" && studioApplication(c) == "canvas")) || !grant.ExpiresAt.After(time.Now()):
+			c.AbortWithStatus(http.StatusUnauthorized)
 		default:
 			c.Request.Header.Set("Authorization", grant.Authorization)
 			c.Request = c.Request.WithContext(service.WithSessionBinding(ctx, grant.Binding))
@@ -288,11 +310,16 @@ func RegisterCreativeStudioRoutes(v1 *gin.RouterGroup, cfg CreativeStudioConfig,
 		subject, _ := servermiddleware.GetAuthSubjectFromContext(c)
 		ctx := c.Request.Context()
 		mac := hmac.New(sha256.New, []byte(cfg.keySecret))
+		name := "词元创意坊"
+		if studioApplication(c) == "presenton" {
+			name = "Presenton"
+			mac.Write([]byte("presenton:"))
+		}
 		fmt.Fprintf(mac, "creative-studio:user:%d:group:%d", subject.UserID, id)
 		raw := app.Default.APIKeyPrefix + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 		key, err := keys.GetByKey(ctx, raw)
 		if errors.Is(err, service.ErrAPIKeyNotFound) && c.Query("create") == "1" {
-			key, err = keys.Create(ctx, subject.UserID, service.CreateAPIKeyRequest{GroupID: &id, CustomKey: &raw, Name: "词元创意坊"})
+			key, err = keys.Create(ctx, subject.UserID, service.CreateAPIKeyRequest{GroupID: &id, CustomKey: &raw, Name: name})
 			if err != nil {
 				// The unique key covers concurrent requests and a lost create response.
 				if existing, lookupErr := keys.GetByKey(ctx, raw); lookupErr == nil {

@@ -430,6 +430,10 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/presentations',
+    redirect: { path: '/creative-studio', query: { application: 'presenton' } }
+  },
+  {
     path: '/creative-studio',
     name: 'CreativeStudio',
     component: () => import('@/views/user/CreativeStudioLaunchView.vue'),
