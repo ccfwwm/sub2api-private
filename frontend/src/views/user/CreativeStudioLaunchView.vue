@@ -54,7 +54,7 @@ let currentState = ''
 
 function onFrameLoad() {
   frameLoadCount.value += 1
-  if (frameLoadCount.value >= 2) frameReady.value = true
+  if (frameLoadCount.value >= 3) frameReady.value = true
 }
 
 async function submitHandoff(state: string, origin: string, target = '') {
