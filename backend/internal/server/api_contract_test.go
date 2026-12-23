@@ -393,6 +393,8 @@ func TestAPIContracts(t *testing.T) {
 						"fallback_group_id_on_invalid_request": null,
 						"require_oauth_only": false,
 						"require_privacy_set": false,
+						"user_concurrency_limit": 0,
+						"free_group": false,
 						"max_reasoning_effort": "",
 						"max_reasoning_effort_over_limit": "",
 						"media_availability": "available",
