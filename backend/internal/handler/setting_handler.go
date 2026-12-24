@@ -9,12 +9,13 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/branding"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
 )
 
-// SettingHandler 公开设置处理器（无需认证）
+// SettingHandler handles public settings and authenticated support information.
 type SettingHandler struct {
 	settingService           *service.SettingService
 	notificationEmailService *service.NotificationEmailService
@@ -33,6 +34,34 @@ func NewSettingHandler(settingService *service.SettingService, version string) *
 // changing the constructor signature used by existing tests.
 func (h *SettingHandler) SetNotificationEmailService(notificationEmailService *service.NotificationEmailService) {
 	h.notificationEmailService = notificationEmailService
+}
+
+// WeChatSupport is registered only in the authenticated user group.
+func (h *SettingHandler) WeChatSupport(c *gin.Context) {
+	if _, ok := middleware.GetAuthSubjectFromContext(c); !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	if c.Query("details") != "true" {
+		enabled, err := h.settingService.WeChatSupportEnabled(c.Request.Context())
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		response.Success(c, gin.H{"enabled": enabled})
+		return
+	}
+	cfg, err := h.settingService.GetWeChatSupport(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	if !cfg.Enabled {
+		response.Success(c, gin.H{"enabled": false})
+		return
+	}
+	response.Success(c, cfg)
 }
 
 // GetPublicSettings 获取公开设置

@@ -500,6 +500,26 @@ func (h *UsageHandler) DashboardStats(c *gin.Context) {
 	response.Success(c, stats)
 }
 
+// APIKeyCostTrend is requested only when the user opens the cost panel.
+func (h *UsageHandler) APIKeyCostTrend(c *gin.Context) {
+	parsed, ok := h.parseUserUsageFilters(c, true)
+	if !ok {
+		return
+	}
+	granularity := c.DefaultQuery("granularity", "day")
+	if (granularity != "day" && granularity != "hour") || !parsed.StartTime.Before(parsed.EndTime) {
+		response.BadRequest(c, "Invalid granularity or date range")
+		return
+	}
+	points, err := h.usageService.GetUserAPIKeyCosts(c.Request.Context(), parsed.Filters, granularity)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	c.Header("Cache-Control", "private, no-store")
+	response.Success(c, gin.H{"trend": points})
+}
+
 // DashboardTrend handles getting user usage trend data
 // GET /api/v1/usage/dashboard/trend
 func (h *UsageHandler) DashboardTrend(c *gin.Context) {

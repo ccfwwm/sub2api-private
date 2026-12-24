@@ -26,6 +26,51 @@ type UserSpendingRankingResponse = usagestats.UserSpendingRankingResponse
 // APIKeyUsageTrendPoint represents API key usage trend data point
 type APIKeyUsageTrendPoint = usagestats.APIKeyUsageTrendPoint
 
+// GetUserAPIKeyCosts aggregates before joining key metadata, using the same
+// filter predicates as the totals card. No unmasked secret leaves the database.
+func (r *usageLogRepository) GetUserAPIKeyCosts(ctx context.Context, filters UsageLogFilters, granularity string) ([]usagestats.APIKeyCostPoint, error) {
+	if filters.UserID <= 0 || filters.StartTime == nil || filters.EndTime == nil {
+		return nil, fmt.Errorf("user and time range required for API key costs")
+	}
+	conditions, args := usageStatsConditions(filters)
+	zone := filters.StartTime.Location().String()
+	if zone == "Local" {
+		zone = resolveUsageStatsTimezone()
+	}
+	args = append(args, zone, filters.UserID)
+	query := fmt.Sprintf(`
+ WITH amounts AS (
+  SELECT TO_CHAR(created_at AT TIME ZONE $%d, '%s') AS bucket, api_key_id,
+    COUNT(*) AS requests,
+    SUM(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens) AS tokens,
+    SUM(actual_cost) AS actual_cost, SUM(total_cost) AS cost
+  FROM usage_logs %s
+  GROUP BY bucket, api_key_id
+ )
+ SELECT a.bucket, a.api_key_id, COALESCE(k.name,''),
+   CASE WHEN k.id IS NULL THEN ''
+        WHEN LENGTH(k.key) <= 12 THEN '***'
+        ELSE LEFT(k.key,6) || '...' || RIGHT(k.key,4) END,
+   k.id IS NULL, a.requests, a.tokens, a.actual_cost, a.cost
+ FROM amounts a
+ LEFT JOIN api_keys k ON k.id=a.api_key_id AND k.user_id=$%d AND k.deleted_at IS NULL
+ ORDER BY a.bucket, a.api_key_id`, len(args)-1, safeDateFormat(granularity), buildWhere(conditions), len(args))
+	rows, err := r.sql.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	points := make([]usagestats.APIKeyCostPoint, 0)
+	for rows.Next() {
+		var p usagestats.APIKeyCostPoint
+		if err := rows.Scan(&p.Date, &p.APIKeyID, &p.KeyName, &p.MaskedKey, &p.Deleted, &p.Requests, &p.Tokens, &p.ActualCost, &p.Cost); err != nil {
+			return nil, err
+		}
+		points = append(points, p)
+	}
+	return points, rows.Err()
+}
+
 // GetAPIKeyUsageTrend returns usage trend data grouped by API key and date
 func (r *usageLogRepository) GetAPIKeyUsageTrend(ctx context.Context, startTime, endTime time.Time, granularity string, limit int) (results []APIKeyUsageTrendPoint, err error) {
 	dateFormat := safeDateFormat(granularity)

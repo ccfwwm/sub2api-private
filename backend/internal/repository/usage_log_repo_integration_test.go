@@ -1676,6 +1676,48 @@ func (s *UsageLogRepoSuite) TestGetUserUsageTrend_SelectsTopByMetric() {
 	s.Require().Equal(5.0, spend[0].ActualCost)
 }
 
+func (s *UsageLogRepoSuite) TestUserAPIKeyCosts() {
+	user := mustCreateUser(s.T(), s.client, &service.User{Email: "key-cost@test.com"})
+	other := mustCreateUser(s.T(), s.client, &service.User{Email: "other-key@test.com"})
+	k := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "sk-demo-1234567890", Name: "alpha"})
+	deleted := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: user.ID, Key: "sk-removed", Name: "old"})
+	foreign := mustCreateApiKey(s.T(), s.client, &service.APIKey{UserID: other.ID, Key: "sk-other", Name: "foreign"})
+	acc := mustCreateAccount(s.T(), s.client, &service.Account{Name: "cost-account"})
+	zone, err := time.LoadLocation("Asia/Shanghai")
+	s.Require().NoError(err)
+	start := time.Date(2026, 1, 10, 0, 0, 0, 0, zone)
+	end := start.Add(24 * time.Hour)
+	s.createUsageLog(user, k, acc, 100, 20, 0.4, start)
+	s.createUsageLog(user, k, acc, 80, 10, 0.3, start.Add(time.Minute))
+	s.createUsageLog(user, k, acc, 1, 1, 9, end)
+	s.createUsageLog(user, deleted, acc, 2, 4, 0.2, start.Add(time.Hour))
+	s.createUsageLog(other, foreign, acc, 4, 5, 90, start)
+	s.Require().NoError(s.client.APIKey.UpdateOneID(deleted.ID).SetDeletedAt(end).Exec(s.ctx))
+	filters := UsageLogFilters{UserID: user.ID, StartTime: &start, EndTime: &end}
+	rows, err := s.repo.GetUserAPIKeyCosts(s.ctx, filters, "hour")
+	s.Require().NoError(err)
+	s.Require().Len(rows, 2)
+	s.Require().Equal("2026-01-10 00:00", rows[0].Date)
+	s.Require().Equal("sk-dem...7890", rows[0].MaskedKey)
+	s.Require().Equal(int64(2), rows[0].Requests)
+	s.Require().Equal(int64(210), rows[0].Tokens)
+	s.Require().True(rows[1].Deleted)
+	s.Require().Empty(rows[1].MaskedKey)
+	stats, err := s.repo.GetStatsWithFilters(s.ctx, filters)
+	s.Require().NoError(err)
+	s.Require().InDelta(0.9, stats.TotalActualCost, 1e-8)
+	s.Require().InDelta(stats.TotalActualCost, rows[0].ActualCost+rows[1].ActualCost, 1e-8)
+	filters.APIKeyID = k.ID
+	rows, err = s.repo.GetUserAPIKeyCosts(s.ctx, filters, "day")
+	s.Require().NoError(err)
+	s.Require().Len(rows, 1)
+	s.Require().Equal("2026-01-10", rows[0].Date)
+	filters.APIKeyID = foreign.ID
+	rows, err = s.repo.GetUserAPIKeyCosts(s.ctx, filters, "day")
+	s.Require().NoError(err)
+	s.Require().Empty(rows)
+}
+
 // --- GetAPIKeyUsageTrend ---
 
 func (s *UsageLogRepoSuite) TestGetAPIKeyUsageTrend() {

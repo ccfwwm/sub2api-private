@@ -3,15 +3,19 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/branding"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -19,6 +23,56 @@ import (
 
 type settingHandlerPublicRepoStub struct {
 	values map[string]string
+}
+
+type supportTestRepo struct{ settingHandlerPublicRepoStub }
+
+func (s *supportTestRepo) SetMultiple(_ context.Context, values map[string]string) error {
+	s.values = values
+	return nil
+}
+
+func TestWeChatSupportIsPrivateAndLazy(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	repo := &supportTestRepo{}
+	svc := service.NewSettingService(repo, &config.Config{})
+	h := NewSettingHandler(svc, "test")
+	r := gin.New()
+	r.GET("/public", h.GetPublicSettings)
+	r.GET("/anonymous", h.WeChatSupport)
+	r.GET("/signed-in", func(c *gin.Context) {
+		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 1})
+		h.WeChatSupport(c)
+	})
+	get := func(path string, code int) string {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		require.Equal(t, code, rec.Code)
+		return rec.Body.String()
+	}
+	require.Contains(t, get("/signed-in", 200), `"enabled":false`)
+	cfg := service.WeChatSupport{Enabled: true, WeChatID: "test-contact"}
+	require.Error(t, svc.SaveWeChatSupport(context.Background(), cfg))
+	cfg.QRCode = "data:image/svg+xml;base64,Zm9v"
+	require.Error(t, svc.SaveWeChatSupport(context.Background(), cfg))
+	var pngData bytes.Buffer
+	require.NoError(t, png.Encode(&pngData, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	cfg.QRCode = "data:image/png;base64," + base64.StdEncoding.EncodeToString(pngData.Bytes())
+	require.NoError(t, svc.SaveWeChatSupport(context.Background(), cfg))
+	injected, err := svc.GetPublicSettingsForInjection(context.Background())
+	require.NoError(t, err)
+	raw, err := json.Marshal(injected)
+	require.NoError(t, err)
+	for _, s := range []string{get("/anonymous?details=true", 401), get("/public", 200), string(raw), get("/signed-in", 200)} {
+		require.NotContains(t, s, cfg.WeChatID)
+		require.NotContains(t, s, cfg.QRCode)
+	}
+	body := get("/signed-in?details=true", 200)
+	require.Contains(t, body, cfg.WeChatID)
+	require.Contains(t, body, cfg.QRCode)
+	cfg.Enabled = false
+	require.NoError(t, svc.SaveWeChatSupport(context.Background(), cfg))
+	require.NotContains(t, get("/signed-in?details=true", 200), cfg.WeChatID)
 }
 
 func TestPublicLogoIsCachedSeparatelyFromSettingsAndInjection(t *testing.T) {

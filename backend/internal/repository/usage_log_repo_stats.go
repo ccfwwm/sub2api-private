@@ -729,8 +729,8 @@ func (r *usageLogRepository) GetGlobalStats(ctx context.Context, startTime, endT
 	return stats, nil
 }
 
-// GetStatsWithFilters gets usage statistics with optional filters
-func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters UsageLogFilters) (*UsageStats, error) {
+// usageStatsConditions keeps dashboard totals and key costs on the same scope.
+func usageStatsConditions(filters UsageLogFilters) ([]string, []any) {
 	conditions := make([]string, 0, 9)
 	args := make([]any, 0, 9)
 
@@ -769,6 +769,12 @@ func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters Us
 		conditions = append(conditions, fmt.Sprintf("created_at < $%d", len(args)+1))
 		args = append(args, *filters.EndTime)
 	}
+	return conditions, args
+}
+
+// GetStatsWithFilters gets usage statistics with optional filters.
+func (r *usageLogRepository) GetStatsWithFilters(ctx context.Context, filters UsageLogFilters) (*UsageStats, error) {
+	conditions, args := usageStatsConditions(filters)
 
 	query := fmt.Sprintf(`
 		WITH scoped AS (

@@ -322,6 +322,25 @@ export async function getDashboardSnapshotV2(
   return data
 }
 
+export interface ApiKeyCostPoint {
+  date: string
+  api_key_id: number
+  key_name: string
+  masked_key: string
+  deleted: boolean
+  requests: number
+  tokens: number
+  actual_cost: number
+  cost: number
+}
+
+export async function getApiKeyCosts(params: TrendParams, signal: AbortSignal) {
+  const { data } = await apiClient.get<{ trend: ApiKeyCostPoint[] }>(
+    '/usage/dashboard/api-keys-cost-trend', { params, signal }
+  )
+  return data.trend
+}
+
 export interface BatchApiKeyUsageStats {
   api_key_id: number
   today_actual_cost: number
@@ -383,6 +402,7 @@ export const usageAPI = {
   getDashboardModels,
   getMyApiKeyDailyUsage,
   getDashboardSnapshotV2,
+  getApiKeyCosts,
   getDashboardApiKeysUsage,
   // Error requests
   listMyErrorRequests,

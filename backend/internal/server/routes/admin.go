@@ -637,6 +637,8 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpA
 	registerScopedAdminKeyRoutes(adminSettings, h, stepUpAuth)
 	{
 		adminSettings.GET("", h.Admin.Setting.GetSettings)
+		adminSettings.GET("/wechat-support", h.Admin.Setting.GetWeChatSupport)
+		adminSettings.PUT("/wechat-support", h.Admin.Setting.UpdateWeChatSupport)
 		adminSettings.GET("/project-role-rules", h.Admin.Setting.ProjectRoleRules)
 		adminSettings.PUT("/project-role-rules", gin.HandlerFunc(stepUpAuth), h.Admin.Setting.ProjectRoleRules)
 		adminSettings.PUT("", h.Admin.Setting.UpdateSettings)

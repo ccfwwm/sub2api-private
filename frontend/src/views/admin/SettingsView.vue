@@ -6633,6 +6633,8 @@
                 </p>
               </div>
 
+              <WeChatSupportSettings v-if="activeTab === 'general'" />
+
               <!-- Doc URL -->
               <div>
                 <label
@@ -8997,6 +8999,7 @@ import GroupBadge from "@/components/common/GroupBadge.vue";
 import GroupOptionItem from "@/components/common/GroupOptionItem.vue";
 import Toggle from "@/components/common/Toggle.vue";
 import ProxySelector from "@/components/common/ProxySelector.vue";
+import WeChatSupportSettings from "@/components/admin/settings/WeChatSupportSettings.vue";
 import ImageUpload from "@/components/common/ImageUpload.vue";
 import BackupSettings from "@/views/admin/BackupView.vue";
 import EmailTemplateEditor from "@/views/admin/settings/EmailTemplateEditor.vue";

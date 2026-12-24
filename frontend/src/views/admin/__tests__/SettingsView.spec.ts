@@ -82,6 +82,13 @@ const {
 
 const localeRef = vi.hoisted(() => ({ value: "zh-CN" }));
 
+vi.mock("@/api/wechatSupport", () => ({
+  wechatSupportAPI: {
+    settings: vi.fn().mockResolvedValue({ enabled: false, wechat_id: "", qr_code: "" }),
+    save: vi.fn(),
+  },
+}));
+
 vi.mock("@/api", () => ({
   adminAPI: {
     settings: {

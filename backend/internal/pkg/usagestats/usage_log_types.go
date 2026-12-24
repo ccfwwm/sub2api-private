@@ -198,6 +198,19 @@ type UserBreakdownDimension struct {
 	SortBy string
 }
 
+// APIKeyCostPoint is scoped to one user. A deleted key retains its historical usage.
+type APIKeyCostPoint struct {
+	Date       string  `json:"date"`
+	APIKeyID   int64   `json:"api_key_id"`
+	KeyName    string  `json:"key_name"`
+	MaskedKey  string  `json:"masked_key"`
+	Deleted    bool    `json:"deleted"`
+	Requests   int64   `json:"requests"`
+	Tokens     int64   `json:"tokens"`
+	ActualCost float64 `json:"actual_cost"`
+	Cost       float64 `json:"cost"`
+}
+
 // APIKeyUsageTrendPoint represents API key usage trend data point
 type APIKeyUsageTrendPoint struct {
 	Date     string `json:"date"`

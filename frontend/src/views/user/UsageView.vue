@@ -69,6 +69,41 @@
           />
           <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
         </div>
+
+        <section class="card min-w-0 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              data-testid="key-costs-toggle"
+              class="flex flex-1 items-center justify-between gap-2 text-sm"
+              :aria-expanded="showKeyCosts"
+              @click="showKeyCosts = !showKeyCosts"
+            >
+              <span class="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
+                <Icon name="key" size="sm" class="text-primary-500" />
+                {{ t('usage.keyCosts.title') }}
+              </span>
+              <span class="flex items-center gap-1 whitespace-nowrap text-primary-600 dark:text-primary-400">
+                {{ showKeyCosts ? t('common.collapse') : t('usage.keyCosts.open') }}
+                <Icon :name="showKeyCosts ? 'chevronUp' : 'chevronDown'" size="sm" />
+              </span>
+            </button>
+            <div v-if="showKeyCosts" class="flex w-full items-center gap-2 sm:w-auto">
+              <div class="min-w-0 flex-1 sm:w-56">
+                <Select v-model="filters.api_key_id" :placeholder="t('usage.allApiKeys')" searchable :options="apiKeyOptions" @change="applyFilters" />
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="refreshData">
+                <Icon name="refresh" size="sm" /> {{ t('common.refresh') }}
+              </button>
+            </div>
+          </div>
+          <ApiKeyCosts
+            v-if="showKeyCosts"
+            :filters="normalizedFilters"
+            :granularity="granularity"
+            :refresh-id="costRefreshId"
+          />
+        </section>
       </div>
 
       <div class="card overflow-hidden">
@@ -109,7 +144,7 @@
           <div v-else class="flex flex-1 flex-wrap items-end gap-4">
             <div class="w-full sm:w-auto sm:min-w-[220px]">
               <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
-              <Select v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
+              <Select v-model="filters.api_key_id" :placeholder="t('usage.allApiKeys')" :options="apiKeyOptions" @change="applyFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[220px]">
               <label class="input-label">{{ t('usage.model') }}</label>
@@ -240,6 +275,7 @@ import UsageTable from '@/components/admin/usage/UsageTable.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'
 import EndpointDistributionChart from '@/components/charts/EndpointDistributionChart.vue'
+import ApiKeyCosts from '@/components/charts/ApiKeyCosts.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
@@ -270,6 +306,8 @@ type EndpointSource = 'inbound' | 'upstream' | 'path'
 
 const usageStats = ref<UsageStatsResponse | null>(null)
 const usageLogs = ref<UsageLog[]>([])
+const showKeyCosts = ref(false)
+const costRefreshId = ref(0)
 const trendData = ref<TrendDataPoint[]>([])
 const requestedModelStats = ref<ModelStat[]>([])
 const groupStats = ref<GroupStat[]>([])
@@ -560,6 +598,7 @@ const applyFilters = () => {
 }
 
 const refreshData = () => {
+  if (showKeyCosts.value) costRefreshId.value++
   void loadLogs()
   void loadStats()
   void loadModelStats()

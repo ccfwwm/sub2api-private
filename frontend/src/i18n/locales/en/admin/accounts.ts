@@ -93,6 +93,8 @@ export default {
       // Schedulable toggle
       schedulable: 'Schedulable',
       schedulableHint: 'Enable to include this account in API request scheduling',
+      allScheduling: 'All scheduling',
+      schedulingPaused: 'Scheduling paused',
       schedulableEnabled: 'Scheduling enabled',
       schedulableDisabled: 'Scheduling disabled',
       failedToToggleSchedulable: 'Failed to toggle scheduling status',

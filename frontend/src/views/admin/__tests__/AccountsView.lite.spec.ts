@@ -48,7 +48,7 @@ vi.mock('@/api/admin', () => ({
       delete: vi.fn(),
       batchClearError: vi.fn(),
       batchRefresh: vi.fn(),
-      toggleSchedulable: vi.fn(),
+      setSchedulable: vi.fn().mockResolvedValue({ schedulable: true }),
       refreshCredentials,
       previewUpstreamGroup,
       update: updateAccount
@@ -189,6 +189,20 @@ describe('admin AccountsView lite account list', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+  })
+
+  it('restores a paused filter and reloads the page after enabling an account', async () => {
+    localStorage.setItem('account-filter-values', JSON.stringify({ schedulable: false }))
+    listAccounts.mockResolvedValueOnce({ items: [{ ...listRow, schedulable: false }], total: 1, pages: 1 })
+      .mockResolvedValue({ items: [], total: 0, pages: 0 })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(listAccounts.mock.calls[0][2]).toMatchObject({ schedulable: false })
+    await wrapper.get('button[title="admin.accounts.schedulableDisabled"]').trigger('click')
+    await flushPromises()
+    expect(listAccounts).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-account-name]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it.each([

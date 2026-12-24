@@ -23,6 +23,8 @@
 
       <!-- Right: Announcements + Docs + Language + Subscriptions + Balance + User Dropdown -->
       <div class="flex shrink-0 items-center gap-0.5 sm:gap-2">
+        <WeChatSupportButton v-if="user" :key="user.id" />
+
         <!-- Announcement Bell -->
         <AnnouncementBell v-if="user" />
 
@@ -262,6 +264,7 @@ import { useAdminSettingsStore } from '@/stores/adminSettings'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import SubscriptionProgressMini from '@/components/common/SubscriptionProgressMini.vue'
+import WeChatSupportButton from '@/components/common/WeChatSupportButton.vue'
 import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeUrl } from '@/utils/url'

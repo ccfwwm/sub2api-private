@@ -1,18 +1,18 @@
 <template>
-  <!-- 窄屏两列网格铺满宽度，sm 起恢复单行流式排布 -->
-  <div class="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+  <div class="grid w-full max-w-[1300px] grid-cols-2 items-center gap-3 sm:grid-cols-4 xl:grid-cols-[1.3fr_1fr_1fr_1fr_1.15fr_1.3fr_1fr]">
     <SearchInput
       :model-value="searchQuery"
       :placeholder="t('admin.accounts.searchAccounts')"
-      class="col-span-2 sm:w-52"
+      class="col-span-2 min-w-0 xl:col-span-1"
       @update:model-value="$emit('update:searchQuery', $event)"
       @search="$emit('change')"
     />
-    <Select :model-value="filters.platform" class="min-w-0 sm:w-40" :options="pOpts" @update:model-value="updatePlatform" @change="$emit('change')" />
-    <Select :model-value="filters.type" class="min-w-0 sm:w-40" :options="tOpts" @update:model-value="updateType" @change="$emit('change')" />
-    <Select :model-value="filters.status" class="min-w-0 sm:w-40" :options="sOpts" @update:model-value="updateStatus" @change="$emit('change')" />
-    <Select :model-value="filters.privacy_mode" class="min-w-0 sm:w-48" :options="privacyOpts" @update:model-value="updatePrivacyMode" @change="$emit('change')" />
-    <Select :model-value="filters.group" class="col-span-2 min-w-0 sm:w-40" :options="gOpts" @update:model-value="updateGroup" @change="$emit('change')" />
+    <Select :model-value="filters.platform" class="min-w-0" :options="pOpts" @update:model-value="updatePlatform" @change="$emit('change')" />
+    <Select :model-value="filters.type" class="min-w-0" :options="tOpts" @update:model-value="updateType" @change="$emit('change')" />
+    <Select :model-value="filters.status" class="min-w-0" :options="sOpts" @update:model-value="updateStatus" @change="$emit('change')" />
+    <Select :model-value="filters.schedulable ?? null" class="min-w-0" :options="scheduleOptions" @update:model-value="updateSchedule" @change="$emit('change')" />
+    <Select :model-value="filters.privacy_mode" class="min-w-0" :options="privacyOpts" @update:model-value="updatePrivacyMode" @change="$emit('change')" />
+    <Select :model-value="filters.group" class="min-w-0" :options="gOpts" @update:model-value="updateGroup" @change="$emit('change')" />
   </div>
 </template>
 
@@ -24,7 +24,23 @@ const props = defineProps<{ searchQuery: string; filters: Record<string, any>; g
 const emit = defineEmits(['update:searchQuery', 'update:filters', 'change']); const { t } = useI18n()
 const updatePlatform = (value: string | number | boolean | null) => { emit('update:filters', { ...props.filters, platform: value }) }
 const updateType = (value: string | number | boolean | null) => { emit('update:filters', { ...props.filters, type: value }) }
-const updateStatus = (value: string | number | boolean | null) => { emit('update:filters', { ...props.filters, status: value }) }
+// The legacy status filter also constrains the scheduling switch. Last selection wins.
+const conflicts = (status: unknown, scheduled: unknown) =>
+  (status === 'active' && scheduled === false) || (status === 'unschedulable' && scheduled === true)
+const updateStatus = (status: string | number | boolean | null) => {
+  const { schedulable } = props.filters
+  emit('update:filters', { ...props.filters, status, schedulable: conflicts(status, schedulable) ? undefined : schedulable })
+}
+const updateSchedule = (value: string | number | boolean | null) => {
+  const schedulable = typeof value === 'boolean' ? value : undefined
+  const { status } = props.filters
+  emit('update:filters', { ...props.filters, schedulable, status: conflicts(status, schedulable) ? '' : status })
+}
+const scheduleOptions = computed(() => [
+  { value: null, label: t('admin.accounts.allScheduling') },
+  { value: true, label: t('admin.accounts.schedulableEnabled') },
+  { value: false, label: t('admin.accounts.schedulingPaused') }
+])
 const updatePrivacyMode = (value: string | number | boolean | null) => { emit('update:filters', { ...props.filters, privacy_mode: value }) }
 const updateGroup = (value: string | number | boolean | null) => { emit('update:filters', { ...props.filters, group: value }) }
 const pOpts = computed(() => [{ value: '', label: t('admin.accounts.allPlatforms') }, ...CONCRETE_PLATFORM_OPTIONS])

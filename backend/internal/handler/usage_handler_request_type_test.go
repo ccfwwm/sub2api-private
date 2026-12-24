@@ -47,6 +47,36 @@ func (s *userUsageRepoCapture) GetStatsWithFilters(ctx context.Context, filters 
 	return &usagestats.UsageStats{}, nil
 }
 
+func (s *userUsageRepoCapture) GetUserAPIKeyCosts(ctx context.Context, filters usagestats.UsageLogFilters, granularity string) ([]usagestats.APIKeyCostPoint, error) {
+	s.trendFilters = filters
+	return []usagestats.APIKeyCostPoint{}, nil
+}
+
+func TestUserKeyCostsReuseUserFilters(t *testing.T) {
+	repo := &userUsageRepoCapture{}
+	router := newUserUsageRequestTypeTestRouter(repo)
+	for _, tc := range []struct {
+		query string
+		code  int
+	}{
+		{"?granularity=hour&user_id=22&model=test&group_id=4&request_type=stream&billing_type=0&native_compaction_v2=true&billing_mode=token", 200},
+		{"?granularity=week", 400}, {"?api_key_id=bad", 400}, {"?start_date=2026-01-02&end_date=2026-01-01", 400},
+	} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/usage/dashboard/api-keys-cost-trend"+tc.query, nil))
+		require.Equal(t, tc.code, rec.Code)
+	}
+	f := repo.trendFilters
+	require.Equal(t, int64(42), f.UserID)
+	require.Equal(t, int64(4), f.GroupID)
+	require.Equal(t, "test", f.Model)
+	require.Equal(t, usagestats.ModelSourceRequested, f.ModelFilterSource)
+	require.NotNil(t, f.RequestType)
+	require.True(t, *f.NativeCompactionV2)
+	require.Zero(t, *f.BillingType)
+	require.Equal(t, "token", f.BillingMode)
+}
+
 func (s *userUsageRepoCapture) GetUsageTrendWithFilters(ctx context.Context, startTime, endTime time.Time, granularity string, userID, apiKeyID, accountID, groupID int64, model string, requestType *int16, stream *bool, billingType *int8) ([]usagestats.TrendDataPoint, error) {
 	s.trendFilters = usagestats.UsageLogFilters{
 		UserID:      userID,
@@ -90,6 +120,7 @@ func newUserUsageRequestTypeTestRouter(repo *userUsageRepoCapture) *gin.Engine {
 	router.GET("/usage", handler.List)
 	router.GET("/usage/stats", handler.Stats)
 	router.GET("/usage/dashboard/models", handler.DashboardModels)
+	router.GET("/usage/dashboard/api-keys-cost-trend", handler.APIKeyCostTrend)
 	router.GET("/usage/dashboard/snapshot-v2", handler.DashboardSnapshotV2)
 	return router
 }

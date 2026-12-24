@@ -599,6 +599,7 @@ type AccountBulkEditTarget =
         platform?: string
         type?: string
         status?: string
+        schedulable?: boolean
         group?: string
         search?: string
         privacy_mode?: string
@@ -722,6 +723,7 @@ const ACCOUNT_FILTER_STORAGE_KEY = 'account-filter-values'
 type AccountFilterValues = {
   platform: string
   status: string
+  schedulable?: boolean
 }
 const loadInitialAccountFilterValues = (): AccountFilterValues => {
   const fallback: AccountFilterValues = { platform: '', status: '' }
@@ -734,6 +736,7 @@ const loadInitialAccountFilterValues = (): AccountFilterValues => {
     return {
       platform: typeof values.platform === 'string' && CONCRETE_PLATFORM_OPTIONS.some(option => option.value === values.platform)
         ? values.platform : '',
+      schedulable: typeof values.schedulable === 'boolean' ? values.schedulable : undefined,
       status: typeof values.status === 'string' && ['active', 'inactive', 'error', 'rate_limited', 'temp_unschedulable', 'unschedulable'].includes(values.status)
         ? values.status : ''
     }
@@ -1272,6 +1275,7 @@ const buildUpstreamBillingRateFilters = () => {
   return {
     platform: typeof rawParams.platform === 'string' ? rawParams.platform : '',
     type: typeof rawParams.type === 'string' ? rawParams.type : '',
+    schedulable: typeof rawParams.schedulable === 'boolean' ? rawParams.schedulable : undefined,
     status: typeof rawParams.status === 'string' ? rawParams.status : '',
     group: typeof rawParams.group === 'string' ? rawParams.group : '',
     search: typeof rawParams.search === 'string' ? rawParams.search : '',
@@ -1385,7 +1389,8 @@ const saveAccountFilterValues = () => {
   try {
     localStorage.setItem(ACCOUNT_FILTER_STORAGE_KEY, JSON.stringify({
       platform: params.platform,
-      status: params.status
+      status: params.status,
+      schedulable: params.schedulable
     }))
   } catch {
     // Filtering must remain available when browser storage is unavailable.
@@ -1547,6 +1552,7 @@ const refreshAccountsIncrementally = async () => {
   syncAccountListDerivedParams()
   autoRefreshFetching.value = true
   try {
+    const contextKey = upstreamBillingRateContextKey()
     const result = await adminAPI.accounts.listWithEtag(
       pagination.page,
       pagination.page_size,
@@ -1554,6 +1560,7 @@ const refreshAccountsIncrementally = async () => {
         platform?: string
         type?: string
         status?: string
+        schedulable?: boolean
         privacy_mode?: string
         group?: string
         search?: string
@@ -1564,6 +1571,7 @@ const refreshAccountsIncrementally = async () => {
       { etag: autoRefreshETag.value }
     )
 
+    if (contextKey !== upstreamBillingRateContextKey()) return
     if (result.etag) {
       autoRefreshETag.value = result.etag
     }
@@ -2048,9 +2056,21 @@ const handleBulkProbeUpstreamBilling = async () => {
     accountIDs.forEach(id => probingUpstreamBilling.delete(id))
   }
 }
-const updateSchedulableInList = (accountIds: number[], schedulable: boolean) => {
+const updateSchedulableInList = async (accountIds: number[], schedulable: boolean) => {
   if (accountIds.length === 0) return
   const idSet = new Set(accountIds)
+  if (typeof params.schedulable === 'boolean' || ['active', 'unschedulable'].includes(params.status)) {
+    const removed = accounts.value.filter(row => idSet.has(row.id) && !accountMatchesCurrentFilters({ ...row, schedulable }))
+    if (removed.length) {
+      const removedIDs = new Set(removed.map(row => row.id))
+      accounts.value = accounts.value.filter(row => !removedIDs.has(row.id))
+      removeSelectedAccounts([...removedIDs])
+      syncPaginationAfterLocalRemoval(removed.length)
+    }
+    await load().catch(error => console.error('Failed to refresh scheduling filter:', error))
+    if (pagination.page > Math.max(1, pagination.pages)) handlePageChange(Math.max(1, pagination.pages))
+    return
+  }
   accounts.value = accounts.value.map((account) => (idSet.has(account.id) ? { ...account, schedulable } : account))
 }
 const normalizeBulkSchedulableResult = (
@@ -2127,7 +2147,7 @@ const handleBulkToggleSchedulable = async (schedulable: boolean) => {
       return
     }
     if (successIds.length > 0) {
-      updateSchedulableInList(successIds, schedulable)
+      await updateSchedulableInList(successIds, schedulable)
     }
     if (successCount > 0 && failedCount === 0) {
       const message = schedulable
@@ -2156,6 +2176,7 @@ const buildBulkEditFilterSnapshot = () => {
   return {
     platform: typeof rawParams.platform === 'string' ? rawParams.platform : '',
     type: typeof rawParams.type === 'string' ? rawParams.type : '',
+    schedulable: typeof rawParams.schedulable === 'boolean' ? rawParams.schedulable : undefined,
     status: typeof rawParams.status === 'string' ? rawParams.status : '',
     group: typeof rawParams.group === 'string' ? rawParams.group : '',
     search: typeof rawParams.search === 'string' ? rawParams.search : '',
@@ -2234,6 +2255,7 @@ const buildAccountQueryFilters = () => ({
   platform: params.platform || '',
   type: params.type || '',
   status: params.status || '',
+  schedulable: params.schedulable as boolean | undefined,
   group: params.group || '',
   privacy_mode: params.privacy_mode || '',
   search: params.search || '',
@@ -2244,6 +2266,7 @@ const accountMatchesCurrentFilters = (account: Account) => {
   const filters = buildAccountQueryFilters()
   if (filters.platform && account.platform !== filters.platform) return false
   if (filters.type && account.type !== filters.type) return false
+  if (filters.schedulable !== undefined && account.schedulable !== filters.schedulable) return false
   if (filters.status) {
     const now = Date.now()
     const rateLimitResetAt = account.rate_limit_reset_at ? new Date(account.rate_limit_reset_at).getTime() : Number.NaN
@@ -2290,8 +2313,8 @@ const mergeRuntimeFields = (oldAccount: Account, updatedAccount: Account): Accou
   active_sessions: updatedAccount.active_sessions ?? oldAccount.active_sessions
 })
 
-const syncPaginationAfterLocalRemoval = () => {
-  const nextTotal = Math.max(0, pagination.total - 1)
+const syncPaginationAfterLocalRemoval = (count = 1) => {
+  const nextTotal = Math.max(0, pagination.total - count)
   pagination.total = nextTotal
   pagination.pages = nextTotal > 0 ? Math.ceil(nextTotal / pagination.page_size) : 0
 
@@ -2594,7 +2617,7 @@ const handleToggleSchedulable = async (a: Account) => {
   togglingSchedulable.value = a.id
   try {
     const updated = await adminAPI.accounts.setSchedulable(a.id, nextSchedulable)
-    updateSchedulableInList([a.id], updated?.schedulable ?? nextSchedulable)
+    await updateSchedulableInList([a.id], updated?.schedulable ?? nextSchedulable)
     enterAutoRefreshSilentWindow()
   } catch (error) {
     console.error('Failed to toggle schedulable:', error)

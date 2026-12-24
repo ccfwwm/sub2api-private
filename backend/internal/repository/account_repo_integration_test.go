@@ -406,6 +406,25 @@ func (s *AccountRepoSuite) TestListOAuthRefreshCandidatePage_GrokCursorAndExclus
 	s.Require().NotContains([]int64{first[0].ID, first[1].ID}, second[0].ID)
 }
 
+func (s *AccountRepoSuite) TestSchedulableFilterBeforePagination() {
+	for _, status := range []string{service.StatusActive, service.StatusError} {
+		acc := mustCreateAccount(s.T(), s.client, &service.Account{Name: "switch-" + status, Status: status})
+		s.Require().NoError(s.client.Account.UpdateOneID(acc.ID).SetSchedulable(false).Exec(s.ctx))
+	}
+	mustCreateAccount(s.T(), s.client, &service.Account{Name: "switch-on"})
+	paused := false
+	rows, page, err := s.repo.ListWithFilters(s.ctx, pagination.PaginationParams{Page: 1, PageSize: 1}, "", "", "", "switch-", 0, "", &paused)
+	s.Require().NoError(err)
+	s.Require().Equal(int64(2), page.Total)
+	s.Require().Len(rows, 1)
+	s.Require().False(rows[0].Schedulable)
+	enabled := true
+	all, err := s.repo.ListAllWithFilters(s.ctx, "", "", "", "switch-", 0, "", &enabled)
+	s.Require().NoError(err)
+	s.Require().Len(all, 1)
+	s.Require().Equal("switch-on", all[0].Name)
+}
+
 func (s *AccountRepoSuite) TestListWithFilters() {
 	tests := []struct {
 		name        string
@@ -615,7 +634,7 @@ func (s *AccountRepoSuite) TestListWithFilters() {
 
 			tt.setup(client)
 
-			accounts, page, err := repo.ListWithFilters(ctx, pagination.PaginationParams{Page: 1, PageSize: 10}, tt.platform, tt.accType, tt.status, tt.search, tt.groupID, tt.privacyMode)
+			accounts, page, err := repo.ListWithFilters(ctx, pagination.PaginationParams{Page: 1, PageSize: 10}, tt.platform, tt.accType, tt.status, tt.search, tt.groupID, tt.privacyMode, nil)
 			s.Require().NoError(err)
 			s.Require().Len(accounts, tt.wantCount)
 			// Regression guard for issue #3601: when the whole result set fits on a single page,
@@ -687,7 +706,7 @@ func (s *AccountRepoSuite) TestPreload_And_VirtualFields() {
 	s.Require().Len(got.Groups, 1, "expected Groups to be populated")
 	s.Require().Equal(group.ID, got.Groups[0].ID)
 
-	accounts, page, err := s.repo.ListWithFilters(s.ctx, pagination.PaginationParams{Page: 1, PageSize: 10}, "", "", "", "acc", 0, "")
+	accounts, page, err := s.repo.ListWithFilters(s.ctx, pagination.PaginationParams{Page: 1, PageSize: 10}, "", "", "", "acc", 0, "", nil)
 	s.Require().NoError(err, "ListWithFilters")
 	s.Require().Equal(int64(1), page.Total)
 	s.Require().Len(accounts, 1)

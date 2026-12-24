@@ -13,6 +13,7 @@ const {
   getStats,
   getDashboardModels,
   getDashboardSnapshotV2,
+  getApiKeyCosts,
   listMyErrorRequests,
   list,
   getAvailable,
@@ -25,6 +26,7 @@ const {
   getStats: vi.fn(),
   getDashboardModels: vi.fn(),
   getDashboardSnapshotV2: vi.fn(),
+  getApiKeyCosts: vi.fn(),
   listMyErrorRequests: vi.fn(),
   list: vi.fn(),
   getAvailable: vi.fn(),
@@ -84,6 +86,7 @@ vi.mock('@/api', () => ({
     getStats,
     getDashboardModels,
     getDashboardSnapshotV2,
+    getApiKeyCosts,
     listMyErrorRequests,
   },
   keysAPI: {
@@ -179,6 +182,7 @@ describe('user UsageView', () => {
     getStats.mockReset()
     getDashboardModels.mockReset()
     getDashboardSnapshotV2.mockReset()
+    getApiKeyCosts.mockReset().mockResolvedValue([])
     listMyErrorRequests.mockReset()
     list.mockReset()
     getAvailable.mockReset()
@@ -217,6 +221,37 @@ describe('user UsageView', () => {
     listMyErrorRequests.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
     list.mockResolvedValue({ items: [{ id: 1, name: 'demo-key' }], total: 1, page: 1, page_size: 100, pages: 1 })
     getAvailable.mockResolvedValue([{ id: 1, name: 'default' }])
+  })
+
+  it('only queries spending when open, follows filters and aborts on collapse', async () => {
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const toggle = wrapper.get('[data-testid="key-costs-toggle"]')
+    expect(getApiKeyCosts).not.toHaveBeenCalled()
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(getApiKeyCosts).toHaveBeenCalledTimes(1)
+    const selects = wrapper.findAllComponents(Select).filter(s =>
+      s.props('options').some((option: SelectOption) => option.label === 'All API Keys'))
+    expect(selects).toHaveLength(2)
+    selects[0].vm.$emit('update:modelValue', 1)
+    selects[0].vm.$emit('change', 1)
+    await flushPromises()
+    expect(getApiKeyCosts).toHaveBeenLastCalledWith(expect.objectContaining({ api_key_id: 1, granularity: 'hour' }), expect.anything())
+    expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ api_key_id: 1 }), expect.anything())
+    expect(selects[1].props('modelValue')).toBe(1)
+    getApiKeyCosts.mockReturnValueOnce(new Promise(() => {}))
+    await wrapper.findAll('button').find(btn => btn.text() === 'Refresh')!.trigger('click')
+    await flushPromises()
+    expect(getApiKeyCosts).toHaveBeenCalledTimes(3)
+    const signal = getApiKeyCosts.mock.calls[2][1]
+    expect(signal.aborted).toBe(false)
+    await toggle.trigger('click')
+    expect(signal.aborted).toBe(true)
+    await wrapper.findAll('button').find(btn => btn.text() === 'Refresh')!.trigger('click')
+    await flushPromises()
+    expect(getApiKeyCosts).toHaveBeenCalledTimes(3)
+    wrapper.unmount()
   })
 
   it('invalidates the summary when the key changes and recovers on refresh', async () => {

@@ -403,6 +403,10 @@ func (s *UsageService) GetAPIKeyModelStats(ctx context.Context, apiKeyID int64, 
 }
 
 // GetAPIKeyDailyUsage returns daily usage stats for a user's API key.
+func (s *UsageService) GetUserAPIKeyCosts(ctx context.Context, filters usagestats.UsageLogFilters, granularity string) ([]usagestats.APIKeyCostPoint, error) {
+	return s.usageRepo.GetUserAPIKeyCosts(ctx, filters, granularity)
+}
+
 func (s *UsageService) GetAPIKeyDailyUsage(ctx context.Context, userID, apiKeyID int64, startTime, endTime time.Time) ([]usagestats.APIKeyDailyUsagePoint, error) {
 	trend, err := s.usageRepo.GetUsageTrendWithFilters(ctx, startTime, endTime, "day", userID, apiKeyID, 0, 0, "", nil, nil, nil)
 	if err != nil {

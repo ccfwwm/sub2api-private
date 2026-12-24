@@ -91,6 +91,8 @@ export default {
       // Schedulable toggle
       schedulable: '参与调度',
       schedulableHint: '开启后账号参与API请求调度',
+      allScheduling: '全部调度状态',
+      schedulingPaused: '调度已暂停',
       schedulableEnabled: '调度已开启',
       schedulableDisabled: '调度已关闭',
       failedToToggleSchedulable: '切换调度状态失败',
