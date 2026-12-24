@@ -17,15 +17,16 @@ import (
 
 type userUsageRepoCapture struct {
 	service.UsageLogRepository
-	listParams   pagination.PaginationParams
-	listFilters  usagestats.UsageLogFilters
-	statsFilters usagestats.UsageLogFilters
-	trendFilters usagestats.UsageLogFilters
-	groupFilters usagestats.UsageLogFilters
-	listRows     []service.UsageLog
-	stats        *usagestats.UsageStats
-	modelStats   []usagestats.ModelStat
-	groupStats   []usagestats.GroupStat
+	listParams      pagination.PaginationParams
+	listFilters     usagestats.UsageLogFilters
+	statsFilters    usagestats.UsageLogFilters
+	trendFilters    usagestats.UsageLogFilters
+	costGranularity string
+	groupFilters    usagestats.UsageLogFilters
+	listRows        []service.UsageLog
+	stats           *usagestats.UsageStats
+	modelStats      []usagestats.ModelStat
+	groupStats      []usagestats.GroupStat
 }
 
 func (s *userUsageRepoCapture) ListWithFilters(ctx context.Context, params pagination.PaginationParams, filters usagestats.UsageLogFilters) ([]service.UsageLog, *pagination.PaginationResult, error) {
@@ -49,7 +50,37 @@ func (s *userUsageRepoCapture) GetStatsWithFilters(ctx context.Context, filters 
 
 func (s *userUsageRepoCapture) GetUserAPIKeyCosts(ctx context.Context, filters usagestats.UsageLogFilters, granularity string) ([]usagestats.APIKeyCostPoint, error) {
 	s.trendFilters = filters
+	s.costGranularity = granularity
 	return []usagestats.APIKeyCostPoint{}, nil
+}
+
+func TestUserKeyCostsDailyMonthLimit(t *testing.T) {
+	for _, tc := range []struct {
+		query string
+		code  int
+	}{
+		{"start_date=2026-01-01&end_date=2026-01-31", 200},
+		{"start_date=2026-01-31&end_date=2026-02-28&granularity=hour", 200},
+		{"start_date=2026-02-01&end_date=2026-03-01", 400},
+		{"start_date=2024-02-01&end_date=2024-02-29", 200},
+		{"start_date=2026-12-15&end_date=2027-01-14", 200},
+		{"start_date=2026-12-15&end_date=2027-01-15", 400},
+		{"start_date=2026-01-31&end_date=2026-03-01", 400},
+		{"start_date=2026-10-15&end_date=2026-11-14&timezone=America/New_York", 200},
+		{"start_date=2026-03-08&end_date=2026-03-08&granularity=hour", 200},
+	} {
+		t.Run(tc.query, func(t *testing.T) {
+			repo := &userUsageRepoCapture{}
+			rec := httptest.NewRecorder()
+			newUserUsageRequestTypeTestRouter(repo).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/usage/dashboard/api-keys-cost-trend?"+tc.query, nil))
+			require.Equal(t, tc.code, rec.Code)
+			if tc.code == 200 {
+				require.Equal(t, "day", repo.costGranularity)
+			} else {
+				require.Empty(t, repo.costGranularity)
+			}
+		})
+	}
 }
 
 func TestUserKeyCostsReuseUserFilters(t *testing.T) {

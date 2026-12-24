@@ -506,12 +506,20 @@ func (h *UsageHandler) APIKeyCostTrend(c *gin.Context) {
 	if !ok {
 		return
 	}
-	granularity := c.DefaultQuery("granularity", "day")
-	if (granularity != "day" && granularity != "hour") || !parsed.StartTime.Before(parsed.EndTime) {
-		response.BadRequest(c, "Invalid granularity or date range")
+	// Older clients send "hour" for short ranges. Always return daily totals.
+	if g := c.DefaultQuery("granularity", "day"); g != "day" && g != "hour" {
+		response.BadRequest(c, "Invalid granularity")
 		return
 	}
-	points, err := h.usageService.GetUserAPIKeyCosts(c.Request.Context(), parsed.Filters, granularity)
+	// EndTime is exclusive. Compare local calendar dates so full months,
+	// short Februaries and daylight saving transitions all work the same way.
+	start, last := parsed.StartTime, parsed.EndTime.Add(-time.Nanosecond)
+	months := (last.Year()-start.Year())*12 + int(last.Month()-start.Month())
+	if !start.Before(parsed.EndTime) || months > 1 || (months == 1 && last.Day() >= start.Day()) {
+		response.BadRequest(c, "API key spending requires a valid range of at most one month")
+		return
+	}
+	points, err := h.usageService.GetUserAPIKeyCosts(c.Request.Context(), parsed.Filters, "day")
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

@@ -88,7 +88,16 @@
                 <Icon :name="showKeyCosts ? 'chevronUp' : 'chevronDown'" size="sm" />
               </span>
             </button>
-            <div v-if="showKeyCosts" class="flex w-full items-center gap-2 sm:w-auto">
+            <div v-if="showKeyCosts" class="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+              <div class="flex w-full items-center gap-2 sm:w-auto">
+                <DateRangePicker
+                  :start-date="costFilters.start_date"
+                  :end-date="costFilters.end_date"
+                  limit-to-month
+                  @change="onDateRangeChange"
+                />
+                <span class="whitespace-nowrap text-xs text-gray-500 dark:text-dark-300">{{ t('usage.keyCosts.daily') }}</span>
+              </div>
               <div class="min-w-0 flex-1 sm:w-56">
                 <Select v-model="filters.api_key_id" :placeholder="t('usage.allApiKeys')" searchable :options="apiKeyOptions" @change="applyFilters" />
               </div>
@@ -97,10 +106,12 @@
               </button>
             </div>
           </div>
+          <p v-if="showKeyCosts && costFilters.start_date !== startDate" role="status" class="mt-2 text-xs text-amber-700 dark:text-amber-400">
+            {{ t('usage.keyCosts.limited') }}
+          </p>
           <ApiKeyCosts
             v-if="showKeyCosts"
-            :filters="normalizedFilters"
-            :granularity="granularity"
+            :filters="costFilters"
             :refresh-id="costRefreshId"
           />
         </section>
@@ -280,6 +291,7 @@ import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { monthWindowStart } from '@/utils/monthWindow'
 import { formatReasoningEffort } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
@@ -479,6 +491,17 @@ const normalizedFilters = computed<UsageQueryParams>(() => {
     start_date: startDate.value,
     end_date: endDate.value,
     stream: legacyStream === null ? undefined : legacyStream,
+  }
+})
+
+// The page can query longer ranges. Only cap the cost panel in that case.
+const costFilters = computed(() => {
+  const end = endDate.value || defaultRange.end
+  const earliest = monthWindowStart(end)
+  return {
+    ...normalizedFilters.value,
+    start_date: startDate.value < earliest ? earliest : startDate.value,
+    end_date: end,
   }
 })
 

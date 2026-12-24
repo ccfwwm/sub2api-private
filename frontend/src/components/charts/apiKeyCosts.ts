@@ -5,21 +5,16 @@ const topCount = 8
 
 type KeyTotal = Pick<ApiKeyCostPoint, 'api_key_id' | 'key_name' | 'masked_key' | 'deleted' | 'actual_cost' | 'tokens' | 'requests'>
 
-// Fill gaps between observations without expanding very sparse multi-year ranges.
-function timeBuckets(points: ApiKeyCostPoint[]) {
-  const observed = [...new Set(points.map(p => p.date))].sort()
-  if (observed.length < 2) return observed
-  const hourly = observed[0].length > 10
-  const step = (hourly ? 1 : 24) * 3600000
-  const timestamp = (date: string) => Date.parse(hourly ? date.replace(' ', 'T') + 'Z' : date)
-  const start = timestamp(observed[0])
-  const count = (timestamp(observed[observed.length - 1]) - start) / step + 1
-  if (!Number.isInteger(count) || count > 10000) return observed
-  return Array.from({ length: count }, (_, i) =>
-    new Date(start + step * i).toISOString().slice(0, hourly ? 16 : 10).replace('T', ' '))
+// Include quiet days at either end of the selected range, independent of DST.
+function dailyLabels(points: ApiKeyCostPoint[], start?: string, end?: string) {
+  const day = 86400000
+  const first = Date.parse(start || points[0]?.date)
+  const count = (Date.parse(end || points[points.length - 1]?.date) - first) / day + 1
+  if (!Number.isInteger(count) || count < 1 || count > 31) return []
+  return Array.from({ length: count }, (_, i) => new Date(first + day * i).toISOString().slice(0, 10))
 }
 
-export function summarizeKeyCosts(points: ApiKeyCostPoint[], deleted: string, other: string) {
+export function summarizeKeyCosts(points: ApiKeyCostPoint[], deleted: string, other: string, start?: string, end?: string) {
   const keys = new Map<number, KeyTotal>()
   const totals = { actual_cost: 0, tokens: 0, requests: 0 }
   for (const point of points) {
@@ -42,7 +37,7 @@ export function summarizeKeyCosts(points: ApiKeyCostPoint[], deleted: string, ot
       share: totals.actual_cost ? row.actual_cost / totals.actual_cost : 0,
       color: colors[Math.min(i, topCount)]
     }))
-  const labels = timeBuckets(points)
+  const labels = dailyLabels(points, start, end)
   const buckets = new Map(labels.map((date, index) => [date, index]))
   const series = new Map(rows.map((row, i) => [row.api_key_id, Math.min(i, topCount)]))
   const datasets = rows.slice(0, topCount + 1).map((row, i) => ({

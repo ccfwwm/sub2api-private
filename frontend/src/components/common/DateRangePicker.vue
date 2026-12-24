@@ -21,11 +21,11 @@
     </button>
 
     <Transition name="date-picker-dropdown">
-      <div v-if="isOpen" class="date-picker-dropdown">
+      <div v-if="isOpen" class="date-picker-dropdown" :class="{ 'date-picker-month': limitToMonth }">
         <!-- Quick presets -->
         <div class="date-picker-presets">
           <button
-            v-for="preset in presets"
+            v-for="preset in availablePresets"
             :key="preset.value"
             @click="selectPreset(preset)"
             :class="['date-picker-preset', isPresetActive(preset) && 'date-picker-preset-active']"
@@ -43,7 +43,7 @@
             <input
               type="date"
               v-model="localStartDate"
-              :max="localEndDate || tomorrow()"
+              :max="limitToMonth ? tomorrow() : localEndDate || tomorrow()"
               class="date-picker-input"
               @change="onDateChange"
             />
@@ -66,7 +66,10 @@
 
         <!-- Apply button -->
         <div class="date-picker-actions">
-          <button @click="apply" class="date-picker-apply">
+          <span v-if="limitToMonth" class="mr-auto self-center pl-1 text-xs" :class="invalidRange ? 'text-red-500' : 'text-gray-500 dark:text-dark-300'" aria-live="polite">
+            {{ t(invalidRange ? 'dates.invalidMonthRange' : 'dates.monthLimit') }}
+          </span>
+          <button type="button" @click="apply" :disabled="invalidRange" class="date-picker-apply disabled:cursor-not-allowed disabled:opacity-50">
             {{ t('dates.apply') }}
           </button>
         </div>
@@ -79,6 +82,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import { monthWindowStart } from '@/utils/monthWindow'
 
 interface DatePreset {
   labelKey: string
@@ -89,6 +93,7 @@ interface DatePreset {
 interface Props {
   startDate: string
   endDate: string
+  limitToMonth?: boolean
 }
 
 interface Emits {
@@ -106,7 +111,11 @@ const isOpen = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
 const localStartDate = ref(props.startDate)
 const localEndDate = ref(props.endDate)
-const activePreset = ref<string | null>('last24Hours')
+const activePreset = ref<string | null>(null)
+const invalidRange = computed(() => props.limitToMonth && (
+  !localStartDate.value || !localEndDate.value || localStartDate.value > localEndDate.value ||
+  localEndDate.value > tomorrow() || localStartDate.value < monthWindowStart(localEndDate.value)
+))
 
 const today = () => formatDateToString(new Date())
 
@@ -211,6 +220,10 @@ const presets: DatePreset[] = [
   }
 ]
 
+const availablePresets = computed(() => props.limitToMonth
+  ? presets.filter(p => p.value !== 'last24Hours' && p.value !== '30days')
+  : presets)
+
 const displayValue = computed(() => {
   if (activePreset.value) {
     const preset = presets.find((p) => p.value === activePreset.value)
@@ -247,7 +260,7 @@ const selectPreset = (preset: DatePreset) => {
 const onDateChange = () => {
   // Check if current dates match any preset
   activePreset.value = null
-  for (const preset of presets) {
+  for (const preset of availablePresets.value) {
     const range = preset.getRange()
     if (range.start === localStartDate.value && range.end === localEndDate.value) {
       activePreset.value = preset.value
@@ -261,6 +274,7 @@ const toggle = () => {
 }
 
 const apply = () => {
+  if (invalidRange.value) return
   emit('update:startDate', localStartDate.value)
   emit('update:endDate', localEndDate.value)
   emit('change', {
@@ -308,11 +322,12 @@ watch(
   }
 )
 
+// Match the initial dates before the trigger is rendered.
+onDateChange()
+
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
   document.addEventListener('keydown', handleEscape)
-  // Initialize active preset detection
-  onDateChange()
 })
 
 onUnmounted(() => {
@@ -362,6 +377,24 @@ onUnmounted(() => {
 
 .date-picker-presets {
   @apply grid grid-cols-2 gap-1 p-2;
+}
+
+.date-picker-month {
+  @apply w-80 min-w-0 max-w-[calc(100vw-4rem)];
+}
+
+.date-picker-month .date-picker-field,
+.date-picker-month .date-picker-input {
+  @apply min-w-0;
+}
+
+@media (max-width: 440px) {
+  .date-picker-month .date-picker-custom {
+    @apply flex-col items-stretch;
+  }
+  .date-picker-month .date-picker-separator {
+    @apply hidden;
+  }
 }
 
 .date-picker-preset {

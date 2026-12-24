@@ -34,6 +34,34 @@ const formatLocalDate = (date: Date): string => {
 }
 
 describe('DateRangePicker', () => {
+  it.each([
+    ['2024-02-01', '2024-02-29', true],
+    ['2025-02-01', '2025-03-01', false],
+    ['2025-01-31', '2025-02-28', true],
+    ['2025-01-31', '2025-03-01', false],
+    ['2025-12-15', '2026-01-14', true],
+    ['2025-12-15', '2026-01-15', false],
+    ['2025-01-01', '2025-01-31', true],
+    ['2025-01-04', '2025-01-03', false],
+    ['', '2025-01-03', false],
+  ])('checks inclusive month limit for %s to %s', async (startDate, endDate, valid) => {
+    const wrapper = mount(DateRangePicker, {
+      props: { startDate: '2025-01-01', endDate: '2025-01-02', limitToMonth: true },
+      global: { stubs: { Icon: true } }
+    })
+    await wrapper.get('.date-picker-trigger').trigger('click')
+    expect(wrapper.text()).not.toContain('Last 24 Hours')
+    const [start, end] = wrapper.findAll('input')
+    await start.setValue(startDate)
+    await end.setValue(endDate)
+    const apply = wrapper.get<HTMLButtonElement>('.date-picker-apply')
+    expect(apply.element.disabled).toBe(!valid)
+    await apply.trigger('click')
+    if (valid) expect(wrapper.emitted('change')?.[0]?.[0]).toMatchObject({ startDate, endDate })
+    else expect(wrapper.emitted('change')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('uses last 24 hours as the default recognized preset', () => {
     const now = new Date()
     const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)

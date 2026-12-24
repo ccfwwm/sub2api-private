@@ -63,13 +63,15 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { summarizeKeyCosts } from './apiKeyCosts'
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip)
-const props = defineProps<{ filters: UsageQueryParams; granularity: 'hour' | 'day'; refreshId: number }>()
+const props = defineProps<{ filters: UsageQueryParams; refreshId: number }>()
 const { t } = useI18n()
 const { isDark } = useTheme()
 const points = ref<ApiKeyCostPoint[]>([])
 const loading = ref(false)
 const failed = ref(false)
-const summary = computed(() => summarizeKeyCosts(points.value, t('usage.keyCosts.deleted'), t('usage.keyCosts.other')))
+const summary = computed(() => summarizeKeyCosts(
+  points.value, t('usage.keyCosts.deleted'), t('usage.keyCosts.other'), props.filters.start_date, props.filters.end_date
+))
 const money = (value: number) => '$' + value.toFixed(4)
 const metrics = computed(() => {
   const { totals } = summary.value
@@ -114,13 +116,13 @@ const options = computed<ChartOptions<'bar'>>(() => {
   }
 })
 
-watch([() => props.filters, () => props.granularity, () => props.refreshId], async (_, __, onCleanup) => {
+watch([() => props.filters, () => props.refreshId], async (_, __, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   loading.value = true
   failed.value = false
   try {
-    const data = await usageAPI.getApiKeyCosts({ ...props.filters, granularity: props.granularity }, controller.signal)
+    const data = await usageAPI.getApiKeyCosts({ ...props.filters, granularity: 'day' }, controller.signal)
     if (!controller.signal.aborted) points.value = data
   } catch {
     if (!controller.signal.aborted) failed.value = true
