@@ -770,14 +770,6 @@ func readCgroupMemoryStats() (rawBytes uint64, totalBytes uint64, inactiveFileBy
 	return 0, 0, 0, false
 }
 
-// readCgroupMemoryBytes is retained for callers that only need the raw value.
-// The dashboard collector uses readCgroupMemoryStats so it can exclude
-// reclaimable inactive file pages from the main memory percentage.
-func readCgroupMemoryBytes() (usedBytes uint64, totalBytes uint64, ok bool) {
-	usedBytes, totalBytes, _, ok = readCgroupMemoryStats()
-	return usedBytes, totalBytes, ok
-}
-
 func readCgroupInactiveFile(path string) uint64 {
 	raw, err := os.ReadFile(path)
 	if err != nil {
