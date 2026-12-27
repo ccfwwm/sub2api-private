@@ -1024,9 +1024,10 @@ function handleToolbarRefresh() {
                 </div>
                 <div v-if="overview.live_memory" class="mb-3 space-y-1 text-xs">
                   <p>{{ tr('实时内存', 'Live memory') }} · {{ new Date(overview.live_memory.read_at).toLocaleTimeString() }}</p>
-                  <p>{{ tr('占用 / 限额','Usage / limit') }} {{ formatMiB(overview.live_memory.raw_bytes) }} / {{ formatMiB(overview.live_memory.limit_bytes || null) }}</p>
-                  <p>{{ tr('工作集','Working set') }} {{ formatMiB(overview.live_memory.working_set_bytes) }}</p>
+                  <p>{{ t('admin.ops.memoryRawUsage') }} {{ formatMiB(overview.live_memory.raw_bytes) }} / {{ formatMiB(overview.live_memory.limit_bytes || null) }}</p>
+                  <p>{{ t('admin.ops.memoryWorkingSet') }} {{ formatMiB(overview.live_memory.working_set_bytes) }}</p>
                   <p>{{ tr('匿名内存 / 文件缓存','Anonymous / file cache') }} {{ formatMiB(overview.live_memory.anon_bytes) }} / {{ formatMiB(overview.live_memory.file_bytes) }}</p>
+                  <p>{{ tr('不可活跃文件缓存','Inactive file cache') }} {{ formatMiB(overview.live_memory.inactive_file_bytes) }}</p>
                   <p>{{ tr('宿主机可用','Host available') }} {{ formatMiB(overview.live_memory.host_available_bytes) }}</p>
                   <p>PSI full (60 s) {{ overview.live_memory.psi_full_avg60 ?? '—' }}% · OOM {{ overview.live_memory.oom ?? '—' }} · OOM kills {{ overview.live_memory.oom_kills ?? '—' }}</p>
                 </div>
@@ -1494,13 +1495,14 @@ function handleToolbarRefresh() {
         <!-- MEM -->
         <div class="rounded-xl bg-gray-50 p-3 dark:bg-dark-900">
           <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.memory') }}</div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.memoryWorkingSet') }}</div>
             <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.memory')" />
           </div>
           <div class="mt-1 text-lg font-black" :class="memPercentClass">
             {{ memPercentValue == null ? '-' : `${memPercentValue.toFixed(1)}%` }}
           </div>
           <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
+            <span class="mr-1">{{ t('admin.ops.memoryWorkingSetLimit') }}</span>
             {{
               systemMetrics?.memory_used_mb == null || systemMetrics?.memory_total_mb == null
                 ? '-'

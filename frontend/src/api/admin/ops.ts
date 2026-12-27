@@ -42,6 +42,7 @@ export interface OpsDashboardOverview {
     limit_bytes: number
     working_set_bytes: number | null
     file_bytes: number | null
+    inactive_file_bytes: number | null
     anon_bytes: number | null
     host_available_bytes: number | null
     psi_full_avg60: number | null
@@ -277,6 +278,8 @@ export interface OpsSystemMetricsSnapshot {
   cpu_usage_percent?: number | null
   memory_used_mb?: number | null
   memory_total_mb?: number | null
+  // Historical memory metrics use the cgroup working set, excluding
+  // reclaimable inactive file cache.
   memory_usage_percent?: number | null
 
   db_ok?: boolean | null

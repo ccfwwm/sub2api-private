@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -296,7 +298,87 @@ func (h *MediaHandler) serveFile(c *gin.Context, t media.StoredTask, requiredMIM
 		}
 		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	}
+
+	key := c.Param("key")
+	tracking := &artifactTrackingWriter{
+		ResponseWriter: c.Writer,
+		onFirstWrite: func() bool {
+			return h.Engine.Store.BeginArtifactDownload(c.Request.Context(), t.ID, key)
+		},
+	}
+	originalWriter := c.Writer
+	c.Writer = tracking
+	defer func() {
+		c.Writer = originalWriter
+		if tracking.tracked {
+			h.Engine.Store.EndArtifactDownload(c.Request.Context(), t.ID, key)
+		}
+	}()
+
 	http.ServeContent(c.Writer, c.Request, "artifact", info.ModTime(), file)
+	if tracking.wroteBytes > 0 {
+		if err := media.EvictFileCache(file, info.Size()); err != nil {
+			slog.Debug("media file cache eviction failed", "task_id", t.ID, "key", key, "error", err)
+		}
+	}
+}
+
+// artifactTrackingWriter observes actual response body writes while retaining
+// Gin's optional response-writer interfaces used by the HTTP stack.
+type artifactTrackingWriter struct {
+	gin.ResponseWriter
+	onFirstWrite func() bool
+	tracked      bool
+	wroteBytes   int64
+}
+
+func (w *artifactTrackingWriter) recordWrite(n int) {
+	if n <= 0 {
+		return
+	}
+	w.wroteBytes += int64(n)
+	if w.tracked || w.Status() < http.StatusOK || w.Status() >= http.StatusMultipleChoices {
+		return
+	}
+	if w.onFirstWrite != nil && w.onFirstWrite() {
+		w.tracked = true
+	}
+}
+
+func (w *artifactTrackingWriter) Write(p []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(p)
+	w.recordWrite(n)
+	return n, err
+}
+
+func (w *artifactTrackingWriter) WriteString(value string) (int, error) {
+	n, err := w.ResponseWriter.WriteString(value)
+	w.recordWrite(n)
+	return n, err
+}
+
+func (w *artifactTrackingWriter) ReadFrom(src io.Reader) (int64, error) {
+	buffer := make([]byte, 32*1024)
+	var total int64
+	for {
+		n, readErr := src.Read(buffer)
+		if n > 0 {
+			written, writeErr := w.Write(buffer[:n])
+			total += int64(written)
+			if writeErr != nil {
+				return total, writeErr
+			}
+			if written != n {
+				return total, io.ErrShortWrite
+			}
+		}
+		if readErr == io.EOF {
+			return total, nil
+		}
+		if readErr != nil {
+			return total, readErr
+		}
+	}
 }
 
 func isMediaAdmin(c *gin.Context) bool {

@@ -38,7 +38,10 @@ func (s *Store) TaskList(ctx context.Context, userID int64, limit int, cursor ..
 // DeliveredAt is assigned only once, even if a worker verifies the same output again.
 const retentionDaysKey = "media_artifact_retention_days"
 const retentionDaysSQL = "COALESCE((SELECT value::integer FROM settings WHERE key='" + retentionDaysKey + "'), 7)"
-const artifactExpirySQL = "delivered_at + interval '24 hours' * " + retentionDaysSQL
+const postDownloadHoursKey = "media_artifact_post_download_hours"
+const postDownloadHoursSQL = "COALESCE((SELECT value::integer FROM settings WHERE key='" + postDownloadHoursKey + "'), 24)"
+const artifactExpirySQL = "CASE WHEN first_accessed_at IS NOT NULL THEN first_accessed_at + interval '1 hour' * " + postDownloadHoursSQL + " WHEN delivered_at IS NOT NULL THEN delivered_at + interval '24 hours' * " + retentionDaysSQL + " END"
+const artifactLiveSQL = "(" + artifactExpirySQL + " IS NULL OR " + artifactExpirySQL + " > now())"
 
 func (s *Store) RetentionDays(ctx context.Context) (int, error) {
 	var days int
@@ -52,6 +55,17 @@ func (s *Store) SetRetentionDays(ctx context.Context, days int) error {
 	}
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO settings(key,value,updated_at) VALUES($1,$2,now())
         ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()`, retentionDaysKey, strconv.Itoa(days))
+	return err
+}
+
+// SetPostDownloadHours controls how long a media artifact remains available
+// after its first successful response body write.
+func (s *Store) SetPostDownloadHours(ctx context.Context, hours int) error {
+	if hours < 1 || hours > 168 {
+		return fail(400, "invalid_post_download_hours", "Post-download retention must be between 1 and 168 hours")
+	}
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO settings(key,value,updated_at) VALUES($1,$2,now())
+        ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()`, postDownloadHoursKey, strconv.Itoa(hours))
 	return err
 }
 
@@ -94,7 +108,7 @@ func (s *Store) ArtifactFile(ctx context.Context, id, key string) (*os.File, str
 func (s *Store) OpenArtifact(ctx context.Context, id, key, requiredMIME string) (*os.File, string, string, error) {
 	var path, mime, hash string
 	var available bool
-	query := `SELECT file_path,mime_type,content_hash,(available AND unavailable_reason IS NULL AND (delivered_at IS NULL OR ` + artifactExpirySQL + ` > now())) FROM media_artifacts WHERE task_id=$1`
+	query := `SELECT file_path,mime_type,content_hash,(available AND unavailable_reason IS NULL AND ` + artifactLiveSQL + `) FROM media_artifacts WHERE task_id=$1`
 	args := []any{id}
 	if key != "" {
 		query += ` AND key=$2`
@@ -119,6 +133,32 @@ func (s *Store) OpenArtifact(ctx context.Context, id, key, requiredMIME string) 
 		return nil, "", "", fail(410, "artifact_gone", "Artifact is no longer available")
 	}
 	return file, mime, hash, nil
+}
+
+// BeginArtifactDownload records an access only after the handler is about to
+// write response bytes. It also creates a short lease for the retention worker.
+func (s *Store) BeginArtifactDownload(ctx context.Context, id, key string) bool {
+	result, err := s.DB.ExecContext(ctx, `UPDATE media_artifacts
+        SET first_accessed_at=COALESCE(first_accessed_at, now()),
+            last_accessed_at=now(),
+            active_downloads=active_downloads+1,
+            download_lease_until=now()+interval '30 minutes'
+        WHERE task_id=$1 AND key=$2 AND available AND unavailable_reason IS NULL AND `+artifactLiveSQL, id, key)
+	if err != nil {
+		return false
+	}
+	count, err := result.RowsAffected()
+	return err == nil && count == 1
+}
+
+// EndArtifactDownload releases the best-effort active download lease. The
+// lease remains bounded by time so a crashed process cannot block cleanup.
+func (s *Store) EndArtifactDownload(ctx context.Context, id, key string) {
+	_, _ = s.DB.ExecContext(ctx, `UPDATE media_artifacts
+        SET active_downloads=GREATEST(active_downloads-1, 0),
+            last_accessed_at=now(),
+            download_lease_until=CASE WHEN active_downloads <= 1 THEN NULL ELSE download_lease_until END
+        WHERE task_id=$1 AND key=$2`, id, key)
 }
 func (s *Store) PublicTask(ctx context.Context, t StoredTask) (Task, error) {
 	artifacts, e := s.Artifacts(ctx, t.ID)
@@ -168,7 +208,9 @@ func (public *Task) applyDelivery(t StoredTask) {
 		public.Delivery = "undelivered"
 		public.Status = "failed"
 		public.Progress = 0
-	} else if slices.ContainsFunc(public.Artifacts, func(artifact Artifact) bool { return artifact.UnavailableReason == "expired" }) {
+	} else if slices.ContainsFunc(public.Artifacts, func(artifact Artifact) bool {
+		return artifact.UnavailableReason == "expired" || artifact.UnavailableReason == "expired_after_download"
+	}) {
 		public.Delivery = "expired"
 	} else {
 		public.Delivery = "unavailable"

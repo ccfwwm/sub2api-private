@@ -13,6 +13,7 @@ type OpsLiveMemory struct {
 	LimitBytes         uint64    `json:"limit_bytes"`
 	WorkingSetBytes    *uint64   `json:"working_set_bytes"`
 	FileBytes          *uint64   `json:"file_bytes"`
+	InactiveFileBytes  *uint64   `json:"inactive_file_bytes"`
 	AnonBytes          *uint64   `json:"anon_bytes"`
 	HostAvailableBytes *uint64   `json:"host_available_bytes"`
 	FullAvg60          *float64  `json:"psi_full_avg60"`
@@ -45,6 +46,7 @@ func readOpsLiveMemory() *OpsLiveMemory {
 	data, _ := os.ReadFile(root + "memory.stat")
 	stat := string(data)
 	if inactive := procCounter(stat, "inactive_file"); inactive != nil {
+		m.InactiveFileBytes = inactive
 		working := raw - min(raw, *inactive)
 		m.WorkingSetBytes = &working
 	}

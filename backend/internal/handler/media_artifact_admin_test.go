@@ -91,6 +91,10 @@ func TestArtifactRangeHeadAndGone(t *testing.T) {
 			c.Request = httptest.NewRequest(method, "/content", nil)
 			if method == "GET" {
 				c.Request.Header.Set("Range", "bytes=2-5")
+				mock.ExpectExec(`UPDATE media_artifacts`).WithArgs("task-a", "video").
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectExec(`UPDATE media_artifacts`).WithArgs("task-a", "video").
+					WillReturnResult(sqlmock.NewResult(0, 1))
 			}
 			h.serveArtifact(c, media.StoredTask{ID: "task-a", State: "completed"})
 			if method == "GET" {
@@ -170,6 +174,12 @@ func TestMediaDirectFileIsolationAndRetention(t *testing.T) {
 	} {
 		if test.status != 404 {
 			mock.ExpectQuery("SELECT file_path.*delivered_at IS NOT NULL.*").WithArgs("mt_abc", "result", "image/png").WillReturnRows(sqlmock.NewRows([]string{"path", "mime", "hash", "available"}).AddRow(path, "image/png", "hash", test.status != 410))
+			if test.status == 206 {
+				mock.ExpectExec(`UPDATE media_artifacts`).WithArgs("mt_abc", "result").
+					WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectExec(`UPDATE media_artifacts`).WithArgs("mt_abc", "result").
+					WillReturnResult(sqlmock.NewResult(0, 1))
+			}
 		}
 		req := httptest.NewRequest(test.method, test.link, nil)
 		if test.status == 206 {

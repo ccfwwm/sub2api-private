@@ -33,6 +33,87 @@ class RetentionTests(unittest.TestCase):
                    created_at=retention.MIGRATION_END-timedelta(days=1))
         self.assertEqual(retention.classify(row,None,datetime.now(timezone.utc), timedelta(days=7)), (None, 'missing_at_migration'))
 
+    def test_first_accessed_media_uses_post_download_window(self):
+        now = datetime.now(timezone.utc)
+        first_accessed = now - timedelta(hours=25)
+        row = dict(
+            available=True,
+            completed_at=now - timedelta(days=10),
+            created_at=now - timedelta(days=11),
+            delivered_at=now - timedelta(days=9),
+            first_accessed_at=first_accessed,
+            last_accessed_at=first_accessed,
+            active_downloads=0,
+            download_lease_until=None,
+            unavailable_reason=None,
+            size_bytes=1,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            asset = Path(directory, 'video')
+            asset.write_bytes(b'x')
+            delivered, reason = retention.classify(row, asset.stat(), now, timedelta(days=7), timedelta(hours=24))
+        self.assertEqual(delivered, row['delivered_at'])
+        self.assertEqual(reason, 'expired_after_download')
+
+    def test_active_download_and_lease_protect_media(self):
+        now = datetime.now(timezone.utc)
+        for row in (
+            dict(active_downloads=1, download_lease_until=now + timedelta(minutes=5), unavailable_reason=None),
+            dict(active_downloads=3, download_lease_until=now + timedelta(minutes=5), unavailable_reason=None),
+        ):
+            row.update(
+                available=True,
+                completed_at=now - timedelta(days=20),
+                created_at=now - timedelta(days=21),
+                delivered_at=now - timedelta(days=20),
+                first_accessed_at=now - timedelta(days=2),
+                size_bytes=1,
+            )
+            with tempfile.TemporaryDirectory() as directory:
+                asset = Path(directory, 'video')
+                asset.write_bytes(b'x')
+                self.assertIsNone(retention.classify(row, asset.stat(), now, timedelta(days=7), timedelta(hours=24))[1])
+
+    def test_expired_download_lease_does_not_block_cleanup(self):
+        now = datetime.now(timezone.utc)
+        row = dict(
+            available=True,
+            completed_at=now - timedelta(days=10),
+            created_at=now - timedelta(days=11),
+            delivered_at=now - timedelta(days=9),
+            first_accessed_at=now - timedelta(hours=25),
+            active_downloads=1,
+            download_lease_until=now - timedelta(minutes=1),
+            unavailable_reason=None,
+            size_bytes=1,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            asset = Path(directory, 'video')
+            asset.write_bytes(b'x')
+            self.assertEqual(retention.classify(row, asset.stat(), now, timedelta(days=7), timedelta(hours=24))[1], 'expired_after_download')
+
+    def test_first_access_expiry_ignores_newer_mtime(self):
+        now = datetime.now(timezone.utc)
+        first_accessed = now - timedelta(hours=25)
+        row = dict(
+            available=True,
+            completed_at=now - timedelta(days=10),
+            created_at=now - timedelta(days=11),
+            delivered_at=now - timedelta(days=9),
+            first_accessed_at=first_accessed,
+            active_downloads=0,
+            download_lease_until=None,
+            unavailable_reason=None,
+            size_bytes=1,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            asset = Path(directory, 'video')
+            asset.write_bytes(b'x')
+            # The classifier must still report expiry.  The process deletion
+            # path deliberately skips the mtime guard for this reason.
+            os.utime(asset, (now.timestamp(), now.timestamp()))
+            self.assertEqual(retention.classify(row, asset.stat(), now, timedelta(days=7), timedelta(hours=24))[1], 'expired_after_download')
+
     def test_old_media_content_is_replaced_by_a_digest(self):
         source = 'data:image/png;base64,' + 'a'*8192
         receipt = {'request_hash': 'f'*64, 'stage': 'accepted', 'request': {'image': source, 'prompt': 'w'*8200}}
@@ -43,6 +124,7 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(result['request']['prompt'], 'w'*8200)
         self.assertEqual(retention.retire_inline_media(result)[1], 0)
 
+    @unittest.skipUnless(os.name == 'posix', 'directory file descriptors require POSIX')
     def test_encrypted_receipt_preview_apply_and_retry(self):
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
         cipher = AESGCM(AESGCM.generate_key(256))
@@ -55,7 +137,7 @@ class RetentionTests(unittest.TestCase):
             path.write_bytes(encrypted)
             path.chmod(0o640)
             before = path.stat()
-            fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+            fd = os.open(directory, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
             self.addCleanup(os.close, fd)
             def compact(apply):
                 totals = Counter()

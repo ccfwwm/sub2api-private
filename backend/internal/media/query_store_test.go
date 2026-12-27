@@ -65,3 +65,32 @@ func TestPublicVideoTaskWaitsForDownloadableArtifact(t *testing.T) {
 		})
 	}
 }
+
+func TestArtifactDownloadTrackingUsesFirstAccessOnceAndReleasesLease(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+	store := &Store{DB: db}
+
+	mock.ExpectExec(`UPDATE media_artifacts`).WithArgs("mt_video", "video1").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	require.True(t, store.BeginArtifactDownload(context.Background(), "mt_video", "video1"))
+
+	mock.ExpectExec(`UPDATE media_artifacts`).WithArgs("mt_video", "video1").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	store.EndArtifactDownload(context.Background(), "mt_video", "video1")
+
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestArtifactDownloadTrackingDoesNotStartWhenUpdateMisses(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer func() { _ = db.Close() }()
+	store := &Store{DB: db}
+
+	mock.ExpectExec(`UPDATE media_artifacts`).WithArgs("mt_video", "missing").
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	require.False(t, store.BeginArtifactDownload(context.Background(), "mt_video", "missing"))
+	require.NoError(t, mock.ExpectationsWereMet())
+}

@@ -3,7 +3,6 @@ import argparse
 from collections import Counter
 import contextlib
 from datetime import datetime, timedelta, timezone
-import fcntl
 import hashlib
 import json
 import secrets
@@ -13,8 +12,14 @@ import re
 import stat
 import subprocess
 
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - production hosts are Linux
+    fcntl = None
+
 
 RETENTION_KEY = 'media_artifact_retention_days'
+POST_DOWNLOAD_HOURS_KEY = 'media_artifact_post_download_hours'
 
 
 def retention_window(conn, lock=False):
@@ -26,6 +31,15 @@ def retention_window(conn, lock=False):
         raise ValueError('invalid media retention setting')
     return timedelta(days=days)
 
+
+def post_download_window(conn, lock=False):
+    query = 'SELECT value FROM settings WHERE key=%s' + (' FOR SHARE' if lock else '')
+    row = conn.execute(query, (POST_DOWNLOAD_HOURS_KEY,)).fetchone()
+    hours = int(row['value']) if row else 24
+    if not 1 <= hours <= 168:
+        raise ValueError('invalid post-download retention setting')
+    return timedelta(hours=hours)
+
 MIGRATION_END = datetime(2026, 11, 17, 16, tzinfo=timezone.utc)
 STATE = Path('/var/lib/codeme-deploy/sub2api')
 LIVE = 'sub2api-app'
@@ -33,7 +47,8 @@ DB = 'sub2api-postgres'
 BASE = Path('/srv/migration-20261117/sub2api/data/media')
 TERMINAL = """t.state IN ('completed','failed') AND t.settlement_state IN ('settled','released')
  AND (t.lease_until IS NULL OR t.lease_until <= now())"""
-FIELDS = """a.task_id,a.key,a.file_path,a.available,a.size_bytes,a.delivered_at,a.unavailable_reason,
+FIELDS = """a.task_id,a.key,a.file_path,a.available,a.size_bytes,a.delivered_at,a.first_accessed_at,
+ a.last_accessed_at,a.active_downloads,a.download_lease_until,a.unavailable_reason,
  t.created_at,t.completed_at"""
 INVENTORY = f"SELECT {FIELDS} FROM media_artifacts a JOIN media_tasks t ON t.id=a.task_id WHERE {TERMINAL}"
 INTERMEDIATE = re.compile(r'(?:request(?:-[\w-]+)?|submission(?:-[\w-]+)?|result-\d+|artifact-normalization-[\w-]+)\Z')
@@ -158,7 +173,11 @@ def file_meta(fd, name):
     return result
 
 
-def classify(row, meta, now, window):
+def classify(row, meta, now, window, post_window=None):
+    # An unexpired download lease wins over expiry state.  The lease is the
+    # bounded signal that also lets cleanup recover after a crashed process.
+    if row.get('download_lease_until') and row['download_lease_until'] > now:
+        return row['delivered_at'] or row.get('first_accessed_at'), row['unavailable_reason']
     reason = row['unavailable_reason']
     if reason:
         return row['delivered_at'], reason
@@ -168,6 +187,12 @@ def classify(row, meta, now, window):
         return row['delivered_at'], 'missing_at_migration' if row['created_at'] < MIGRATION_END else 'missing'
     if row['size_bytes'] is not None and meta.st_size != row['size_bytes']:
         return row['delivered_at'], 'size_mismatch'
+    if row.get('first_accessed_at') is not None:
+        if post_window is None:
+            post_window = timedelta(hours=24)
+        # Keep delivered_at's historical meaning.  The first-access timestamp
+        # is used only as the expiry clock for this artifact.
+        return row['delivered_at'] or row['first_accessed_at'], 'expired_after_download' if row['first_accessed_at'] + post_window <= now else None
     delivered = row['delivered_at'] or max(row['completed_at'] or row['created_at'],
                                            datetime.fromtimestamp(meta.st_mtime, timezone.utc))
     return delivered, 'expired' if delivered + window <= now else None
@@ -181,6 +206,7 @@ def emit(log, **fields):
 def process(conn, root, task, now, apply, log, totals, cipher=None):
     with conn.transaction(), task_directory(root, task) as fd:
         window = retention_window(conn, lock=apply)
+        post_window = post_download_window(conn, lock=apply)
         if apply:
             task_row = conn.execute(f'SELECT id FROM media_tasks t WHERE id=%s AND {TERMINAL} FOR UPDATE',
                                     (task,)).fetchone()
@@ -193,19 +219,27 @@ def process(conn, root, task, now, apply, log, totals, cipher=None):
             if path.parent != Path('data/media') / task or path.name in ('', '.', '..'):
                 raise ValueError('unexpected media reference')
             meta = file_meta(fd, path.name)
-            delivered, reason = classify(row, meta, now, window)
-            if row['delivered_at'] == delivered and row['unavailable_reason'] == reason:
+            delivered, reason = classify(row, meta, now, window, post_window)
+            # A first-accessed artifact may intentionally have a NULL
+            # delivered_at.  It is already settled by first_accessed_at, so do
+            # not rewrite delivered_at on every hourly run.
+            settled_timestamp = row['delivered_at'] == delivered or row.get('first_accessed_at') is not None
+            if settled_timestamp and row['unavailable_reason'] == reason:
                 continue
             totals[reason or 'dated'] += 1
             emit(log, task=task, key=row['key'], action=reason or 'dated', size=meta.st_size if meta else 0)
             if apply:
-                conn.execute("""UPDATE media_artifacts SET delivered_at=%s,unavailable_reason=%s,
-                    available=CASE WHEN %s::text IS NULL THEN available ELSE false END WHERE task_id=%s AND key=%s""",
+                conn.execute("""UPDATE media_artifacts SET
+                    delivered_at=CASE WHEN delivered_at IS NULL AND first_accessed_at IS NULL THEN %s ELSE delivered_at END,
+                    unavailable_reason=%s,
+                    available=CASE WHEN %s::text IS NULL THEN available ELSE false END
+                    WHERE task_id=%s AND key=%s""",
                              (delivered, reason, reason, task, row['key']))
 
     # Status commits before unlink. Another run can finish interrupted removals.
     with conn.transaction(), task_directory(root, task) as fd:
         window = retention_window(conn, lock=apply)
+        post_window = post_download_window(conn, lock=apply)
         if fd is None:
             return
         task_row = conn.execute(f"""SELECT t.completed_at,t.created_at FROM media_tasks t
@@ -219,10 +253,13 @@ def process(conn, root, task, now, apply, log, totals, cipher=None):
         for row in rows:
             name = Path(row['file_path']).name
             meta = file_meta(fd, name)
-            delivered, reason = classify(row, meta, now, window)
+            delivered, reason = classify(row, meta, now, window, post_window)
             if delivered:
                 latest = max(latest, delivered)
-            if reason == 'expired' and (not apply or not row['available']):
+            if row.get('download_lease_until') and row['download_lease_until'] > now:
+                protected.add(name)
+                continue
+            if reason in ('expired', 'expired_after_download') and (not apply or not row['available']):
                 expired.add(name)
             else:
                 protected.add(name)
@@ -236,14 +273,20 @@ def process(conn, root, task, now, apply, log, totals, cipher=None):
             if name in protected or (name not in expired and not intermediate and not receipt):
                 continue
             meta = file_meta(fd, name)
-            if meta is None or datetime.fromtimestamp(meta.st_mtime, timezone.utc) + window > now:
+            if meta is None:
+                continue
+            # mtime is only a fallback signal for untracked intermediates and
+            # receipts.  Once an artifact is expired by first-access time, a
+            # newer mtime must not prevent its deletion.
+            if name not in expired and datetime.fromtimestamp(meta.st_mtime, timezone.utc) + window > now:
                 continue
             # Also protect files referenced by another artifact (including unusual legacy paths).
             ref = str(Path('data/media') / task / name)
             if conn.execute('SELECT 1 FROM media_tasks WHERE result_path=%s LIMIT 1', (ref,)).fetchone():
                 continue
             if conn.execute("""SELECT 1 FROM media_artifacts WHERE file_path=%s AND
-                    (task_id<>%s OR (%s AND (available OR unavailable_reason IS DISTINCT FROM 'expired'))) LIMIT 1""",
+                    (task_id<>%s OR (%s AND (available OR COALESCE(unavailable_reason,'') NOT IN
+                    ('expired','expired_after_download')))) LIMIT 1""",
                             (ref, task, apply or name not in expired)).fetchone():
                 continue
             if receipt and name not in expired:
@@ -263,6 +306,8 @@ def main():
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--report', required=True, type=Path)
     args = parser.parse_args()
+    if fcntl is None:
+        raise RuntimeError('media retention requires POSIX file locking')
     os.umask(0o077)
     totals = Counter()
     now = datetime.now(timezone.utc)
@@ -270,10 +315,13 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if not args.apply:
             conn.execute('SET default_transaction_read_only=on')
-        else:
-            conn.execute("INSERT INTO settings(key,value,updated_at) VALUES(%s,'7',now()) ON CONFLICT(key) DO NOTHING", (RETENTION_KEY,))
         cipher = receipt_cipher(conn)
-        emit(log, retention_days=retention_window(conn).days, as_of=now)
+        if args.apply:
+            conn.execute("INSERT INTO settings(key,value,updated_at) VALUES(%s,'7',now()) ON CONFLICT(key) DO NOTHING", (RETENTION_KEY,))
+            conn.execute("INSERT INTO settings(key,value,updated_at) VALUES(%s,'24',now()) ON CONFLICT(key) DO NOTHING", (POST_DOWNLOAD_HOURS_KEY,))
+        emit(log, retention_days=retention_window(conn).days,
+             post_download_hours=post_download_window(conn).total_seconds() / 3600,
+             as_of=now)
         # Include failed tasks with no artifact to retire their old receipts too.
         # A task's recovery files belong to its own directory. Check that invariant
         # across active tasks before changing any historical request evidence.

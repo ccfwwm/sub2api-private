@@ -613,26 +613,26 @@ func (c *OpsMetricsCollector) collectSystemStats(ctx context.Context) (*opsColle
 		}
 	}
 
-	// Memory: prefer cgroup (container) metrics, but only when the cgroup exposes
-	// BOTH a current usage and a concrete limit (memory.max != "max"). When the
-	// limit is missing or the cgroup data is otherwise incomplete, fall back
-	// ENTIRELY to host metrics. Never mix a container "used" with a host "total":
-	// doing so reports a misleadingly tiny percentage (e.g. 60MB / 23GB ~= 0.3%).
-	cgroupUsed, cgroupTotal, cgroupOK := readCgroupMemoryBytes()
+	// Memory: use the cgroup working set for the persisted system metric. Linux
+	// counts reclaimable file pages in memory.current, so reporting raw usage
+	// makes a large media download look like an application memory leak. The
+	// inactive_file pages are reclaimable and are excluded from the main value.
+	cgroupRaw, cgroupTotal, cgroupInactiveFile, cgroupOK := readCgroupMemoryStats()
 	var host *mem.VirtualMemoryStat
 	if !cgroupOK || cgroupTotal == 0 {
 		if vm, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 			host = vm
 		}
 	}
-	out.memoryUsedMB, out.memoryTotalMB, out.memoryUsagePercent = resolveMemoryStats(cgroupUsed, cgroupTotal, cgroupOK, host)
+	out.memoryUsedMB, out.memoryTotalMB, out.memoryUsagePercent = resolveWorkingSetStats(cgroupRaw, cgroupTotal, cgroupInactiveFile, cgroupOK, host)
 
 	return out, nil
 }
 
 // resolveMemoryStats picks a single, self-consistent (used, total, percent)
-// memory trio from either cgroup (container) or host metrics — never a mix of
-// the two.
+// memory trio from either raw cgroup or host metrics. The collector uses
+// resolveWorkingSetStats for its primary value so reclaimable file cache does
+// not drive the dashboard percentage.
 //
 // cgroup metrics are preferred, but only when the cgroup reports BOTH a current
 // usage and a concrete limit (i.e. memory.max is a number, not "max", so
@@ -665,6 +665,23 @@ func resolveMemoryStats(cgroupUsed, cgroupTotal uint64, cgroupOK bool, host *mem
 		usagePercent = &p
 	}
 	return usedMB, totalMB, usagePercent
+}
+
+// resolveWorkingSetStats is the cgroup-aware memory path used by the metrics
+// collector.  memory.current includes reclaimable page cache, while
+// inactive_file is the part Linux can reclaim under pressure.  The dashboard's
+// main memory value therefore uses raw - inactive_file and keeps the limit from
+// the same cgroup.  If the cgroup is unlimited, all values fall back to the
+// host reading rather than mixing container and host measurements.
+func resolveWorkingSetStats(cgroupRaw, cgroupTotal, inactiveFile uint64, cgroupOK bool, host *mem.VirtualMemoryStat) (usedMB *int64, totalMB *int64, usagePercent *float64) {
+	if cgroupOK && cgroupTotal > 0 {
+		workingSet := cgroupRaw - minUint64(cgroupRaw, inactiveFile)
+		u := int64(workingSet / bytesPerMB)
+		t := int64(cgroupTotal / bytesPerMB)
+		p := roundTo1DP(float64(workingSet) / float64(cgroupTotal) * 100)
+		return &u, &t, &p
+	}
+	return resolveMemoryStats(0, 0, false, host)
 }
 
 func (c *OpsMetricsCollector) tryCgroupCPUPercent(now time.Time) *float64 {
@@ -720,10 +737,10 @@ func (c *OpsMetricsCollector) tryCgroupCPUPercent(now time.Time) *float64 {
 	return &v
 }
 
-func readCgroupMemoryBytes() (usedBytes uint64, totalBytes uint64, ok bool) {
+func readCgroupMemoryStats() (rawBytes uint64, totalBytes uint64, inactiveFileBytes uint64, ok bool) {
 	// cgroup v2 (most common in modern containers)
-	if used, ok1 := readUintFile("/sys/fs/cgroup/memory.current"); ok1 {
-		usedBytes = used
+	if raw, ok1 := readUintFile("/sys/fs/cgroup/memory.current"); ok1 {
+		rawBytes = raw
 		rawMax, err := os.ReadFile("/sys/fs/cgroup/memory.max")
 		if err == nil {
 			s := strings.TrimSpace(string(rawMax))
@@ -733,22 +750,60 @@ func readCgroupMemoryBytes() (usedBytes uint64, totalBytes uint64, ok bool) {
 				}
 			}
 		}
-		return usedBytes, totalBytes, true
+		inactiveFileBytes = readCgroupInactiveFile("/sys/fs/cgroup/memory.stat")
+		return rawBytes, totalBytes, inactiveFileBytes, true
 	}
 
 	// cgroup v1 fallback
-	if used, ok1 := readUintFile("/sys/fs/cgroup/memory/memory.usage_in_bytes"); ok1 {
-		usedBytes = used
+	if raw, ok1 := readUintFile("/sys/fs/cgroup/memory/memory.usage_in_bytes"); ok1 {
+		rawBytes = raw
 		if limit, ok2 := readUintFile("/sys/fs/cgroup/memory/memory.limit_in_bytes"); ok2 {
 			// Some environments report a very large number when unlimited.
 			if limit > 0 && limit < (1<<60) {
 				totalBytes = limit
 			}
 		}
-		return usedBytes, totalBytes, true
+		inactiveFileBytes = readCgroupInactiveFile("/sys/fs/cgroup/memory/memory.stat")
+		return rawBytes, totalBytes, inactiveFileBytes, true
 	}
 
-	return 0, 0, false
+	return 0, 0, 0, false
+}
+
+// readCgroupMemoryBytes is retained for callers that only need the raw value.
+// The dashboard collector uses readCgroupMemoryStats so it can exclude
+// reclaimable inactive file pages from the main memory percentage.
+func readCgroupMemoryBytes() (usedBytes uint64, totalBytes uint64, ok bool) {
+	usedBytes, totalBytes, _, ok = readCgroupMemoryStats()
+	return usedBytes, totalBytes, ok
+}
+
+func readCgroupInactiveFile(path string) uint64 {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	var inactive uint64
+	for _, line := range strings.Split(string(raw), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		if fields[0] != "inactive_file" && fields[0] != "total_inactive_file" {
+			continue
+		}
+		if value, err := strconv.ParseUint(fields[1], 10, 64); err == nil && value > inactive {
+			inactive = value
+		}
+	}
+	return inactive
+}
+
+func minUint64(a, b uint64) uint64 {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 func readCgroupCPUUsageNanos() (usageNanos uint64, ok bool) {

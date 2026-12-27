@@ -49,7 +49,9 @@ func (f TaskListFilter) predicate() (string, []any) {
 	if f.MaxReserve != "" {
 		add("reserved<=$%d", f.MaxReserve)
 	}
-	available := "EXISTS(SELECT 1 FROM media_artifacts ar WHERE ar.task_id=media_tasks.id AND ar.available AND ar.unavailable_reason IS NULL AND (ar.delivered_at IS NULL OR " + artifactExpirySQL + ">now()))"
+	artifactLive := strings.ReplaceAll(artifactLiveSQL, "first_accessed_at", "ar.first_accessed_at")
+	artifactLive = strings.ReplaceAll(artifactLive, "delivered_at", "ar.delivered_at")
+	available := "EXISTS(SELECT 1 FROM media_artifacts ar WHERE ar.task_id=media_tasks.id AND ar.available AND ar.unavailable_reason IS NULL AND " + artifactLive + ")"
 	switch f.ReviewFilter {
 	case "upstream":
 		parts = append(parts, "coalesce(upstream_id,'')<>''")

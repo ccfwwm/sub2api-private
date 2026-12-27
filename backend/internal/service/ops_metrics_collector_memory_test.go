@@ -108,3 +108,32 @@ func TestResolveMemoryStatsHostWithoutTotalKeepsGopsutilPercent(t *testing.T) {
 	require.Equal(t, int64(8*1024), *usedMB)
 	require.InDelta(t, 42.5, *pct, 0.05)
 }
+
+func TestResolveWorkingSetStatsExcludesInactiveFileCache(t *testing.T) {
+	host := &mem.VirtualMemoryStat{
+		Used:        16 * testGiB,
+		Total:       24 * testGiB,
+		UsedPercent: 66.7,
+	}
+
+	// Raw cgroup usage is 16 GiB, of which 15 GiB is reclaimable inactive
+	// file cache.  The main metric must report the 1 GiB working set.
+	usedMB, totalMB, pct := resolveWorkingSetStats(16*testGiB, 20*testGiB, 15*testGiB, true, host)
+
+	require.NotNil(t, usedMB)
+	require.NotNil(t, totalMB)
+	require.NotNil(t, pct)
+	require.Equal(t, int64(1024), *usedMB)
+	require.Equal(t, int64(20*1024), *totalMB)
+	require.InDelta(t, 5.0, *pct, 0.05)
+}
+
+func TestResolveWorkingSetStatsClampsInactiveFileToRawUsage(t *testing.T) {
+	usedMB, totalMB, pct := resolveWorkingSetStats(512*testMiB, 2*testGiB, 1*testGiB, true, nil)
+
+	require.NotNil(t, usedMB)
+	require.NotNil(t, totalMB)
+	require.NotNil(t, pct)
+	require.Equal(t, int64(0), *usedMB)
+	require.InDelta(t, 0.0, *pct, 0.05)
+}
