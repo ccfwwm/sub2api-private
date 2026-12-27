@@ -60,6 +60,32 @@ class ReviewedUpgradeTests(unittest.TestCase):
         self.assertIn('business_roles', executed[1])
         self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('270_add_business_roles.sql'", executed[1])
 
+    def test_media_download_migration_bound_to_v1517(self):
+        name = '271_media_artifact_download_tracking.sql'
+        before = {**self.before, **upgrade.BUSINESS_ACCESS_SQL}
+        target = {**before, **upgrade.MEDIA_DOWNLOAD_SQL}
+        files = upgrade.validate('v1.5.17', before, target, self.sql)
+        self.assertEqual([row[0] for row in files], [name])
+        for version, inventory in [
+            ('v1.5.16', target),
+            ('v1.5.17', {**target, name: 'f' * 64}),
+            ('v1.5.17', {**target, '001_init.sql': 'f' * 64}),
+            ('v1.5.17', {**target, '272_extra.sql': 'f' * 64}),
+        ]:
+            with self.subTest(version=version, inventory=inventory), self.assertRaises(ValueError):
+                upgrade.validate(version, before, inventory, self.sql)
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, name).write_text('SELECT 1;')
+            with self.assertRaisesRegex(ValueError, 'source checksum'):
+                upgrade.validate('v1.5.17', before, target, Path(directory))
+        executed = []
+        upgrade.apply(files, lambda _, sql: executed.append(sql), None, 'app')
+        self.assertEqual(len(executed), 1)
+        self.assertIn('expire_after_download boolean NOT NULL DEFAULT false', executed[0])
+        self.assertIn('ALTER COLUMN expire_after_download SET DEFAULT true', executed[0])
+        self.assertIn(f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{target[name]}')", executed[0])
+        self.assertTrue(executed[0].endswith('COMMIT;'))
+
     def test_billing_migration_bound_to_reviewed_candidate(self):
         target = {**self.before, **upgrade.BILLING_SQL}
         files = upgrade.validate(upgrade.BILLING_RELEASE, self.before, target, self.sql)

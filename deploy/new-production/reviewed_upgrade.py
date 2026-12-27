@@ -38,6 +38,10 @@ IMAGE_8K_SQL = {'268_group_image_price_8k.sql': '374502b6fb23349053fa71cb9ee73f5
 IMAGE_8K_DUPLICATE_RELEASE = 'v1.5.3'
 IMAGE_8K_DUPLICATE_SQL = {'253_group_image_price_8k.sql': '374502b6fb23349053fa71cb9ee73f51c6ea3f9d1544df1344cf5e374398579c'}
 BUSINESS_ACCESS_RELEASE = 'v1.5.14'
+MEDIA_DOWNLOAD_RELEASE = 'v1.5.17'
+MEDIA_DOWNLOAD_SQL = {
+    '271_media_artifact_download_tracking.sql': '4d5da2eeda75ae4b5d1162f6ca0702db01c5c54ecc85af839d8cdc332dc0e6a1',
+}
 BUSINESS_ACCESS_SQL = {
     '269_add_group_user_concurrency_limit.sql': 'cd4dec9f10d0f28938c3b98197f22bf6a3299df1fa169d739bef86886502d633',
     '270_add_business_roles.sql': 'dbec96e4a5bf22792dd5492011b2e9d9e1819da73b4b21211c4901f00223a1a6',
@@ -80,6 +84,8 @@ def validate(version, before, target, folder):
         inventory = GPTIMAGE_SQL
     elif version == BUSINESS_ACCESS_RELEASE:
         inventory = BUSINESS_ACCESS_SQL
+    elif version == MEDIA_DOWNLOAD_RELEASE:
+        inventory = MEDIA_DOWNLOAD_SQL
     elif version and version == reviewed_login_firewall_release():
         inventory = LOGIN_FIREWALL_SEALED
     else:
@@ -106,7 +112,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL | BILLING_SQL | IMAGE_8K_SQL | IMAGE_8K_DUPLICATE_SQL | BUSINESS_ACCESS_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL | BILLING_SQL | IMAGE_8K_SQL | IMAGE_8K_DUPLICATE_SQL | BUSINESS_ACCESS_SQL | MEDIA_DOWNLOAD_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):
