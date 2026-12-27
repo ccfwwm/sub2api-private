@@ -74,6 +74,36 @@ func TestArtifactTicketScopeExpiryAndRevocation(t *testing.T) {
 	}
 }
 
+func TestArtifactTrackingOnlyOnFirstSuccessfulBodyWrite(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		body   string
+		calls  int
+	}{
+		{200, "file", 1}, {206, "part", 1}, {200, "", 0}, {304, "", 0}, {416, "error", 0},
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Writer.WriteHeader(tc.status)
+		calls := 0
+		writer := &artifactTrackingWriter{ResponseWriter: c.Writer, onFirstWrite: func() bool {
+			calls++
+			return false
+		}}
+		if tc.status == http.StatusNotModified {
+			writer.WriteHeaderNow()
+			n, err := writer.Write([]byte("not sent"))
+			require.ErrorIs(t, err, http.ErrBodyNotAllowed)
+			require.Zero(t, n)
+		} else {
+			_, err := writer.Write([]byte(tc.body))
+			require.NoError(t, err)
+			_, err = writer.WriteString(tc.body)
+			require.NoError(t, err)
+		}
+		require.Equal(t, tc.calls, calls)
+	}
+}
+
 func TestArtifactRangeHeadAndGone(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, method := range []string{"GET", "HEAD"} {

@@ -1,16 +1,14 @@
 -- Track user media access separately from delivery timestamps.
--- Existing rows remain compatible because all new fields are nullable or
--- have safe zero-value defaults.
+-- Existing artifacts keep delivery-based expiry even after a new download.
 ALTER TABLE media_artifacts
+    ADD COLUMN IF NOT EXISTS expire_after_download boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS first_accessed_at timestamptz,
     ADD COLUMN IF NOT EXISTS last_accessed_at timestamptz,
     ADD COLUMN IF NOT EXISTS active_downloads integer NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS download_lease_until timestamptz;
 
 ALTER TABLE media_artifacts
-    DROP CONSTRAINT IF EXISTS media_artifacts_active_downloads_check;
-
-ALTER TABLE media_artifacts
+    ALTER COLUMN expire_after_download SET DEFAULT true,
     ADD CONSTRAINT media_artifacts_active_downloads_check
     CHECK (active_downloads >= 0);
 

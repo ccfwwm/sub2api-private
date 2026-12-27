@@ -42,6 +42,7 @@ class RetentionTests(unittest.TestCase):
             created_at=now - timedelta(days=11),
             delivered_at=now - timedelta(days=9),
             first_accessed_at=first_accessed,
+            expire_after_download=True,
             last_accessed_at=first_accessed,
             active_downloads=0,
             download_lease_until=None,
@@ -55,6 +56,18 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(delivered, row['delivered_at'])
         self.assertEqual(reason, 'expired_after_download')
 
+    def test_existing_downloaded_artifact_keeps_original_window(self):
+        now = datetime.now(timezone.utc)
+        delivered = now - timedelta(days=3)
+        row = dict(available=True, delivered_at=delivered, first_accessed_at=now - timedelta(hours=26),
+                   expire_after_download=False, unavailable_reason=None, size_bytes=1)
+        with tempfile.TemporaryDirectory() as directory:
+            asset = Path(directory, 'legacy')
+            asset.write_bytes(b'x')
+            self.assertEqual(retention.classify(row, asset.stat(), now, timedelta(days=7)), (delivered, None))
+            self.assertEqual(retention.classify(row, asset.stat(), delivered + timedelta(days=7),
+                                                timedelta(days=7)), (delivered, 'expired'))
+
     def test_active_download_and_lease_protect_media(self):
         now = datetime.now(timezone.utc)
         for row in (
@@ -67,6 +80,7 @@ class RetentionTests(unittest.TestCase):
                 created_at=now - timedelta(days=21),
                 delivered_at=now - timedelta(days=20),
                 first_accessed_at=now - timedelta(days=2),
+                expire_after_download=True,
                 size_bytes=1,
             )
             with tempfile.TemporaryDirectory() as directory:
@@ -82,6 +96,7 @@ class RetentionTests(unittest.TestCase):
             created_at=now - timedelta(days=11),
             delivered_at=now - timedelta(days=9),
             first_accessed_at=now - timedelta(hours=25),
+            expire_after_download=True,
             active_downloads=1,
             download_lease_until=now - timedelta(minutes=1),
             unavailable_reason=None,
@@ -101,6 +116,7 @@ class RetentionTests(unittest.TestCase):
             created_at=now - timedelta(days=11),
             delivered_at=now - timedelta(days=9),
             first_accessed_at=first_accessed,
+            expire_after_download=True,
             active_downloads=0,
             download_lease_until=None,
             unavailable_reason=None,

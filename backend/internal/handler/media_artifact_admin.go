@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -303,7 +304,9 @@ func (h *MediaHandler) serveFile(c *gin.Context, t media.StoredTask, requiredMIM
 	tracking := &artifactTrackingWriter{
 		ResponseWriter: c.Writer,
 		onFirstWrite: func() bool {
-			return h.Engine.Store.BeginArtifactDownload(c.Request.Context(), t.ID, key)
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 3*time.Second)
+			defer cancel()
+			return h.Engine.Store.BeginArtifactDownload(ctx, t.ID, key)
 		},
 	}
 	originalWriter := c.Writer
@@ -311,7 +314,9 @@ func (h *MediaHandler) serveFile(c *gin.Context, t media.StoredTask, requiredMIM
 	defer func() {
 		c.Writer = originalWriter
 		if tracking.tracked {
-			h.Engine.Store.EndArtifactDownload(c.Request.Context(), t.ID, key)
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 3*time.Second)
+			defer cancel()
+			h.Engine.Store.EndArtifactDownload(ctx, t.ID, key)
 		}
 	}()
 
@@ -337,7 +342,8 @@ func (w *artifactTrackingWriter) recordWrite(n int) {
 		return
 	}
 	w.wroteBytes += int64(n)
-	if w.tracked || w.Status() < http.StatusOK || w.Status() >= http.StatusMultipleChoices {
+	// Never retry a failed lease write on every chunk of a large download.
+	if w.wroteBytes != int64(n) || (w.Status() != http.StatusOK && w.Status() != http.StatusPartialContent) {
 		return
 	}
 	if w.onFirstWrite != nil && w.onFirstWrite() {

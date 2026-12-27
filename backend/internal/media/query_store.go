@@ -40,7 +40,7 @@ const retentionDaysKey = "media_artifact_retention_days"
 const retentionDaysSQL = "COALESCE((SELECT value::integer FROM settings WHERE key='" + retentionDaysKey + "'), 7)"
 const postDownloadHoursKey = "media_artifact_post_download_hours"
 const postDownloadHoursSQL = "COALESCE((SELECT value::integer FROM settings WHERE key='" + postDownloadHoursKey + "'), 24)"
-const artifactExpirySQL = "CASE WHEN first_accessed_at IS NOT NULL THEN first_accessed_at + interval '1 hour' * " + postDownloadHoursSQL + " WHEN delivered_at IS NOT NULL THEN delivered_at + interval '24 hours' * " + retentionDaysSQL + " END"
+const artifactExpirySQL = "CASE WHEN expire_after_download AND first_accessed_at IS NOT NULL THEN first_accessed_at + interval '1 hour' * " + postDownloadHoursSQL + " WHEN delivered_at IS NOT NULL THEN delivered_at + interval '24 hours' * " + retentionDaysSQL + " END"
 const artifactLiveSQL = "(" + artifactExpirySQL + " IS NULL OR " + artifactExpirySQL + " > now())"
 
 func (s *Store) RetentionDays(ctx context.Context) (int, error) {
@@ -135,8 +135,7 @@ func (s *Store) OpenArtifact(ctx context.Context, id, key, requiredMIME string) 
 	return file, mime, hash, nil
 }
 
-// BeginArtifactDownload records an access only after the handler is about to
-// write response bytes. It also creates a short lease for the retention worker.
+// BeginArtifactDownload records the first successful body write and leases the file.
 func (s *Store) BeginArtifactDownload(ctx context.Context, id, key string) bool {
 	result, err := s.DB.ExecContext(ctx, `UPDATE media_artifacts
         SET first_accessed_at=COALESCE(first_accessed_at, now()),

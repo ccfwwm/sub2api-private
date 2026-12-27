@@ -47,7 +47,7 @@ DB = 'sub2api-postgres'
 BASE = Path('/srv/migration-20261117/sub2api/data/media')
 TERMINAL = """t.state IN ('completed','failed') AND t.settlement_state IN ('settled','released')
  AND (t.lease_until IS NULL OR t.lease_until <= now())"""
-FIELDS = """a.task_id,a.key,a.file_path,a.available,a.size_bytes,a.delivered_at,a.first_accessed_at,
+FIELDS = """a.task_id,a.key,a.file_path,a.available,a.size_bytes,a.delivered_at,a.first_accessed_at,a.expire_after_download,
  a.last_accessed_at,a.active_downloads,a.download_lease_until,a.unavailable_reason,
  t.created_at,t.completed_at"""
 INVENTORY = f"SELECT {FIELDS} FROM media_artifacts a JOIN media_tasks t ON t.id=a.task_id WHERE {TERMINAL}"
@@ -187,7 +187,7 @@ def classify(row, meta, now, window, post_window=None):
         return row['delivered_at'], 'missing_at_migration' if row['created_at'] < MIGRATION_END else 'missing'
     if row['size_bytes'] is not None and meta.st_size != row['size_bytes']:
         return row['delivered_at'], 'size_mismatch'
-    if row.get('first_accessed_at') is not None:
+    if row.get('expire_after_download') and row.get('first_accessed_at') is not None:
         if post_window is None:
             post_window = timedelta(hours=24)
         # Keep delivered_at's historical meaning.  The first-access timestamp
@@ -223,14 +223,16 @@ def process(conn, root, task, now, apply, log, totals, cipher=None):
             # A first-accessed artifact may intentionally have a NULL
             # delivered_at.  It is already settled by first_accessed_at, so do
             # not rewrite delivered_at on every hourly run.
-            settled_timestamp = row['delivered_at'] == delivered or row.get('first_accessed_at') is not None
+            settled_timestamp = row['delivered_at'] == delivered or (
+                row['expire_after_download'] and row['first_accessed_at'] is not None)
             if settled_timestamp and row['unavailable_reason'] == reason:
                 continue
             totals[reason or 'dated'] += 1
             emit(log, task=task, key=row['key'], action=reason or 'dated', size=meta.st_size if meta else 0)
             if apply:
                 conn.execute("""UPDATE media_artifacts SET
-                    delivered_at=CASE WHEN delivered_at IS NULL AND first_accessed_at IS NULL THEN %s ELSE delivered_at END,
+                    delivered_at=CASE WHEN delivered_at IS NULL AND (NOT expire_after_download OR first_accessed_at IS NULL)
+                                      THEN %s ELSE delivered_at END,
                     unavailable_reason=%s,
                     available=CASE WHEN %s::text IS NULL THEN available ELSE false END
                     WHERE task_id=%s AND key=%s""",
