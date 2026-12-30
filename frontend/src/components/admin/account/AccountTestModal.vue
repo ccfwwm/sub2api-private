@@ -90,8 +90,17 @@
           :disabled="loadingModels || status === 'connecting'"
           value-key="id"
           label-key="display_name"
+          searchable
+          creatable
+          :creatable-prefix="t('admin.accounts.useCustomTestModel')"
           :placeholder="loadingModels ? t('common.loading') + '...' : t('admin.accounts.selectTestModel')"
         />
+        <p
+          v-if="!loadingModels && modelOptionsForMode.length === 0"
+          class="text-xs text-amber-600 dark:text-amber-400"
+        >
+          {{ t('admin.accounts.emptyTestModelsHint') }}
+        </p>
       </div>
 
       <p v-if="isMediaAccount && mediaCapability" class="rounded-lg bg-primary-50 p-3 text-sm break-all dark:bg-primary-950">
@@ -599,6 +608,9 @@ const grokTestModeOptions = computed(() => [
   { value: 'realtime', label: t('admin.accounts.grok.testModeRealtime') }
 ])
 const prioritizedGeminiModels = ['gemini-3.1-flash-image', 'gemini-2.5-flash-image', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-3-pro-preview', 'gemini-2.0-flash']
+const defaultOpenAITextModel = 'gpt-6.3-astra'
+const defaultClaudeTextModel = 'claude-opus-5-6'
+const defaultAntigravityTextModel = 'gemini-4-carbon'
 const supportsGeminiImageTest = computed(() => {
   const modelID = selectedModelId.value.toLowerCase()
   if (!modelID.startsWith('gemini-') || !modelID.includes('-image')) return false
@@ -902,9 +914,20 @@ const loadAvailableModels = async () => {
       if (props.account.platform === 'gemini') {
         selectedModelId.value = availableModels.value[0].id
       } else {
-        // Try to select Sonnet as default, otherwise use first model
-        const sonnetModel = availableModels.value.find((m) => m.id.includes('sonnet'))
-        selectedModelId.value = sonnetModel?.id || availableModels.value[0].id
+        const preferredModelID = props.account.platform === 'openai'
+          ? defaultOpenAITextModel
+          : props.account.platform === 'anthropic'
+            ? defaultClaudeTextModel
+            : props.account.platform === 'antigravity'
+              ? defaultAntigravityTextModel
+              : ''
+        const preferredModel = preferredModelID
+          ? availableModels.value.find((m) => m.id === preferredModelID)
+          : undefined
+        const fallbackModel = props.account.platform === 'antigravity'
+          ? availableModels.value.find((m) => m.id.toLowerCase().startsWith('gemini-'))
+          : availableModels.value.find((m) => m.id.includes('sonnet'))
+        selectedModelId.value = preferredModel?.id || fallbackModel?.id || availableModels.value[0].id
       }
     }
   } catch (error) {

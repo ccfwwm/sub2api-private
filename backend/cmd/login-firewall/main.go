@@ -174,7 +174,7 @@ func applyEvents(ctx context.Context, store *loginprotection.Store, edge *hostPo
 		if err != nil {
 			return err
 		}
-		if ban.FirewallStatus != "applied" || ban.NginxStatus != "applied" {
+		if ban.SyncRequested && (ban.FirewallStatus != "applied" || ban.NginxStatus != "applied") {
 			bans = append(bans, ban)
 		}
 	}

@@ -26,7 +26,7 @@ const (
 	toolNameWebSearch2025   = "web_search_20250305"
 
 	webSearchDefaultMaxResults = 5
-	defaultWebSearchModel      = "claude-sonnet-4-6"
+	defaultWebSearchModel      = "claude-opus-5-6"
 	webSearchMsgIDPrefix       = "msg_ws_"
 	webSearchToolUseIDPrefix   = "srvtoolu_ws_"
 	tokenEstimateDivisor       = 4

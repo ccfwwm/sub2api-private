@@ -12,12 +12,21 @@ export interface LoginProtectionSettings {
 export interface LoginIPBan {
   ip: string
   active: boolean
+  sync_requested: boolean
   reason: string
   banned_at: string
   updated_at: string
   revision: number
-  firewall_status: 'pending' | 'applied' | 'failed'
-  nginx_status: 'pending' | 'applied' | 'failed'
+  firewall_status: 'not_requested' | 'pending' | 'applied' | 'failed'
+  nginx_status: 'not_requested' | 'pending' | 'applied' | 'failed'
+}
+
+export interface LoginIPAllowlistEntry {
+  id: number
+  network: string
+  label: string
+  created_at: string
+  updated_at: string
 }
 
 const path = '/admin/settings/login-protection'
@@ -56,4 +65,19 @@ export async function syncIP(ip: string, revision: number) {
 export async function retryOutstanding() {
   const { data } = await apiClient.post<{ queued: number }>(`${path}/bans/retry`)
   return data.queued
+}
+
+export async function listAllowlist() {
+  const { data } = await apiClient.get<{ items: LoginIPAllowlistEntry[] }>(`${path}/allowlist`)
+  return data.items
+}
+
+export async function addAllowlist(network: string, label: string) {
+  const { data } = await apiClient.post<LoginIPAllowlistEntry>(`${path}/allowlist`, { network, label })
+  return data
+}
+
+export async function deleteAllowlist(id: number) {
+  const { data } = await apiClient.delete<{ deleted: boolean }>(`${path}/allowlist/${id}`)
+  return data.deleted
 }

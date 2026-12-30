@@ -142,6 +142,7 @@ func (s *Store) SaveSettings(ctx context.Context, settings Settings) error {
 type Ban struct {
 	IP             string    `json:"ip"`
 	Active         bool      `json:"active"`
+	SyncRequested  bool      `json:"sync_requested"`
 	Reason         string    `json:"reason"`
 	BannedAt       time.Time `json:"banned_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
@@ -150,29 +151,129 @@ type Ban struct {
 	NginxStatus    string    `json:"nginx_status"`
 }
 
-const outstanding = "(firewall_status <> 'applied' OR nginx_status <> 'applied')"
-const banFields = "host(ip), active, reason, banned_at, updated_at, revision, firewall_status, nginx_status"
-const enqueue = "revision = login_ip_bans.revision + 1, firewall_status = 'pending', nginx_status = 'pending', updated_at = now()"
+type AllowlistEntry struct {
+	ID        int64     `json:"id"`
+	Network   string    `json:"network"`
+	Label     string    `json:"label"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+const outstanding = "sync_requested AND (firewall_status <> 'applied' OR nginx_status <> 'applied')"
+const banFields = "host(ip), active, sync_requested, reason, banned_at, updated_at, revision, firewall_status, nginx_status"
+const enqueue = "revision = login_ip_bans.revision + 1, sync_requested = true, firewall_status = 'pending', nginx_status = 'pending', updated_at = now()"
+const notRequested = "firewall_status = 'not_requested', nginx_status = 'not_requested'"
 
 func scanBan(row interface{ Scan(...any) error }) (Ban, error) {
 	var b Ban
-	err := row.Scan(&b.IP, &b.Active, &b.Reason, &b.BannedAt, &b.UpdatedAt, &b.Revision, &b.FirewallStatus, &b.NginxStatus)
+	err := row.Scan(&b.IP, &b.Active, &b.SyncRequested, &b.Reason, &b.BannedAt, &b.UpdatedAt, &b.Revision, &b.FirewallStatus, &b.NginxStatus)
 	return b, err
+}
+
+func NormalizeNetwork(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if addr, err := netip.ParseAddr(raw); err == nil && addr.Zone() == "" {
+		return netip.PrefixFrom(addr.Unmap(), addr.Unmap().BitLen()).String(), nil
+	}
+	prefix, err := netip.ParsePrefix(raw)
+	if err != nil || prefix.Addr().Zone() != "" || prefix.Addr().Is4In6() {
+		return "", fmt.Errorf("invalid IP or CIDR network")
+	}
+	return prefix.Masked().String(), nil
+}
+
+func (s *Store) IsAllowlisted(ctx context.Context, ip netip.Addr) (bool, error) {
+	var allowed bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM login_ip_allowlist WHERE $1::inet <<= network
+	)`, ip.Unmap().String()).Scan(&allowed)
+	return allowed, err
+}
+
+func (s *Store) ListAllowlist(ctx context.Context) ([]AllowlistEntry, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, network::text, label, created_at, updated_at
+		FROM login_ip_allowlist ORDER BY network, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	items := make([]AllowlistEntry, 0)
+	for rows.Next() {
+		var item AllowlistEntry
+		if err := rows.Scan(&item.ID, &item.Network, &item.Label, &item.CreatedAt, &item.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (s *Store) AddAllowlist(ctx context.Context, network, label string) (AllowlistEntry, error) {
+	normalized, err := NormalizeNetwork(network)
+	if err != nil {
+		return AllowlistEntry{}, err
+	}
+	label = strings.TrimSpace(label)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return AllowlistEntry{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var item AllowlistEntry
+	err = tx.QueryRowContext(ctx, `INSERT INTO login_ip_allowlist (network, label)
+		VALUES ($1::cidr, $2)
+		RETURNING id, network::text, label, created_at, updated_at`, normalized, label).
+		Scan(&item.ID, &item.Network, &item.Label, &item.CreatedAt, &item.UpdatedAt)
+	if err != nil {
+		return AllowlistEntry{}, err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE login_ip_bans
+		SET active = false,
+			revision = revision + 1,
+			firewall_status = CASE WHEN sync_requested THEN 'pending' ELSE firewall_status END,
+			nginx_status = CASE WHEN sync_requested THEN 'pending' ELSE nginx_status END,
+			updated_at = now()
+		WHERE ip <<= $1::cidr AND active`, normalized)
+	if err != nil {
+		return AllowlistEntry{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return AllowlistEntry{}, err
+	}
+	return item, nil
+}
+
+func (s *Store) DeleteAllowlist(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM login_ip_allowlist WHERE id = $1", id)
+	return err
 }
 
 func (s *Store) BanReservedLogin(ctx context.Context, ip netip.Addr) (bool, error) {
 	result, err := s.db.ExecContext(ctx, `INSERT INTO login_ip_bans (ip, active, reason)
 		SELECT $1::inet, true, 'reserved_email_prefix'
 		WHERE (SELECT value FROM settings WHERE key = $2)::jsonb->'auto_ban_enabled' = 'true'::jsonb
+		  AND NOT EXISTS (SELECT 1 FROM login_ip_allowlist WHERE $1::inet <<= network)
 		  AND NOT EXISTS (SELECT 1 FROM login_ip_bans WHERE ip = $1::inet AND active)
-		ON CONFLICT (ip) DO UPDATE SET active = true, banned_at = now(), `+enqueue+`
-		WHERE NOT login_ip_bans.active`, ip.String(), SettingsKey)
+		ON CONFLICT (ip) DO UPDATE SET active = true, banned_at = now(),
+			sync_requested = login_ip_bans.sync_requested,
+			firewall_status = CASE WHEN login_ip_bans.sync_requested THEN 'pending' ELSE 'not_requested' END,
+			nginx_status = CASE WHEN login_ip_bans.sync_requested THEN 'pending' ELSE 'not_requested' END,
+			revision = login_ip_bans.revision + 1, updated_at = now()
+		WHERE NOT login_ip_bans.active
+		  AND NOT EXISTS (SELECT 1 FROM login_ip_allowlist WHERE $1::inet <<= network)`, ip.String(), SettingsKey)
 	return changed(result, err)
 }
 
 func (s *Store) Blocked(ctx context.Context, ip netip.Addr) (bool, error) {
+	allowed, err := s.IsAllowlisted(ctx, ip)
+	if err != nil {
+		return false, err
+	}
+	if allowed {
+		return false, nil
+	}
 	var active bool
-	err := s.db.QueryRowContext(ctx, "SELECT active FROM login_ip_bans WHERE ip = $1::inet", ip.String()).Scan(&active)
+	err = s.db.QueryRowContext(ctx, "SELECT active FROM login_ip_bans WHERE ip = $1::inet", ip.String()).Scan(&active)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -180,12 +281,17 @@ func (s *Store) Blocked(ctx context.Context, ip netip.Addr) (bool, error) {
 }
 
 func (s *Store) Unban(ctx context.Context, ip netip.Addr, revision int64) (bool, error) {
-	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET active = false, "+enqueue+" WHERE ip = $1::inet AND active AND ($2::bigint = 0 OR revision = $2)", ip.String(), revision)
+	result, err := s.db.ExecContext(ctx, `UPDATE login_ip_bans SET active = false,
+		revision = revision + 1,
+		firewall_status = CASE WHEN sync_requested THEN 'pending' ELSE 'not_requested' END,
+		nginx_status = CASE WHEN sync_requested THEN 'pending' ELSE 'not_requested' END,
+		updated_at = now()
+		WHERE ip = $1::inet AND active AND ($2::bigint = 0 OR revision = $2)`, ip.String(), revision)
 	return changed(result, err)
 }
 
 func (s *Store) Resync(ctx context.Context, ip netip.Addr, revision int64) (bool, error) {
-	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET "+enqueue+" WHERE ip = $1::inet AND ($2::bigint = 0 OR revision = $2)", ip.String(), revision)
+	result, err := s.db.ExecContext(ctx, "UPDATE login_ip_bans SET "+enqueue+" WHERE ip = $1::inet AND NOT EXISTS (SELECT 1 FROM login_ip_allowlist WHERE $1::inet <<= network) AND ($2::bigint = 0 OR revision = $2)", ip.String(), revision)
 	return changed(result, err)
 }
 
@@ -216,8 +322,8 @@ func (s *Store) List(ctx context.Context, page, pageSize int) ([]Ban, BanSummary
 	var summary BanSummary
 	err := s.db.QueryRowContext(ctx, `SELECT count(*),
 		count(*) FILTER (WHERE `+outstanding+`),
-		count(*) FILTER (WHERE firewall_status = 'failed' OR nginx_status = 'failed'),
-		count(*) FILTER (WHERE (firewall_status = 'pending' OR nginx_status = 'pending')
+		count(*) FILTER (WHERE sync_requested AND (firewall_status = 'failed' OR nginx_status = 'failed')),
+		count(*) FILTER (WHERE sync_requested AND (firewall_status = 'pending' OR nginx_status = 'pending')
 			AND updated_at < now() - interval '60 seconds')
 		FROM login_ip_bans`).Scan(&summary.Total, &summary.Outstanding, &summary.Failed, &summary.Delayed)
 	if err != nil {
@@ -256,7 +362,8 @@ func (s *Store) queryBans(ctx context.Context, query string, args ...any) ([]Ban
 }
 
 func (s *Store) Acknowledge(ctx context.Context, ban Ban, firewall, nginx string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE login_ip_bans SET firewall_status = $3, nginx_status = $4
+	_, err := s.db.ExecContext(ctx, `UPDATE login_ip_bans SET firewall_status = $3, nginx_status = $4,
+		sync_requested = CASE WHEN NOT active AND $3 = 'applied' AND $4 = 'applied' THEN false ELSE sync_requested END
 		WHERE ip = $1::inet AND revision = $2`, ban.IP, ban.Revision, firewall, nginx)
 	return err
 }

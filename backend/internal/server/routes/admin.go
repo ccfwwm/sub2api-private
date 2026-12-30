@@ -674,6 +674,9 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpA
 		adminSettings.DELETE("/login-protection/bans/:ip", h.Admin.Setting.UnbanLoginIP)
 		adminSettings.POST("/login-protection/bans/:ip/sync", h.Admin.Setting.SyncLoginIP)
 		adminSettings.POST("/login-protection/bans/retry", h.Admin.Setting.RetryLoginIPBans)
+		adminSettings.GET("/login-protection/allowlist", h.Admin.Setting.ListLoginIPAllowlist)
+		adminSettings.POST("/login-protection/allowlist", h.Admin.Setting.AddLoginIPAllowlist)
+		adminSettings.DELETE("/login-protection/allowlist/:id", h.Admin.Setting.DeleteLoginIPAllowlist)
 		// 流超时处理配置
 		adminSettings.GET("/stream-timeout", h.Admin.Setting.GetStreamTimeoutSettings)
 		adminSettings.PUT("/stream-timeout", h.Admin.Setting.UpdateStreamTimeoutSettings)

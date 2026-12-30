@@ -44,9 +44,11 @@ import (
 var sseDataPrefix = regexp.MustCompile(`^data:\s*`)
 
 const (
-	testClaudeAPIURL            = "https://api.anthropic.com/v1/messages?beta=true"
-	chatgptCodexAPIURL          = "https://chatgpt.com/backend-api/codex/responses"
-	defaultAntigravityTestModel = "claude-sonnet-4-6"
+	testClaudeAPIURL   = "https://api.anthropic.com/v1/messages?beta=true"
+	chatgptCodexAPIURL = "https://chatgpt.com/backend-api/codex/responses"
+	// Antigravity's default probe uses its Gemini route. Claude remains
+	// selectable explicitly through the account test model picker.
+	defaultAntigravityTestModel = "gemini-4-carbon"
 )
 
 // TestEvent represents a SSE event for account testing
@@ -115,7 +117,7 @@ const (
 
 // isOpenAIImageModel checks if the model is an OpenAI image generation model (e.g. gpt-image-2).
 func isOpenAIImageModel(model string) bool {
-	return strings.HasPrefix(strings.ToLower(model), "gpt-image-")
+	return IsGPTImageGenerationModel(model)
 }
 
 func isGrokVideoGenerationModel(model string) bool {
@@ -227,14 +229,25 @@ func (s *AccountTestService) FetchOpenAIAccountModels(ctx context.Context, accou
 		}
 	}
 	// Codex discovery lists Responses drivers, not image_generation tool models.
-	// Add locally supported image choices only for OAuth accounts; keep the
-	// shared upstream catalog and API-key discovery authoritative.
+	// Add locally supported image choices for OAuth accounts.
 	if account != nil && account.IsOpenAIOAuthLike() {
 		seen := make(map[string]struct{}, len(payload.Data))
 		for _, model := range payload.Data {
 			seen[model.ID] = struct{}{}
 		}
 		payload.Data = append(payload.Data, openAIOAuthSupplementImageModels(account, seen)...)
+	}
+	// OpenAI-compatible API-key upstreams sometimes list only text models while
+	// still serving the GPT image models the account explicitly maps. Add back
+	// just those configured image entries; unlike OAuth manifests, an API-key
+	// upstream catalog stays authoritative for everything the account did not
+	// configure.
+	if account != nil && account.IsOpenAIApiKey() {
+		seen := make(map[string]struct{}, len(payload.Data))
+		for _, model := range payload.Data {
+			seen[model.ID] = struct{}{}
+		}
+		payload.Data = append(payload.Data, openAIAPIKeySupplementImageModels(account, seen)...)
 	}
 	return payload.Data, nil
 }
@@ -929,16 +942,23 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 	mode = normalizeAccountTestMode(mode)
 
 	// Default to openai.DefaultTestModel for OpenAI testing
-	testModelID := modelID
+	testModelID := strings.TrimSpace(modelID)
 	if testModelID == "" {
 		testModelID = openai.DefaultTestModel
 	}
 
 	// Align test routing with gateway behavior: OpenAI accounts apply normal
-	// account model mapping. Native remote compaction v2 rides the ordinary
-	// /responses wire and does NOT apply the legacy compact-only mapping
-	// (post-#5641 semantics: compact_model_mapping is /responses/compact-only).
-	testModelID = account.GetMappedModel(testModelID)
+	// account model mapping unless passthrough is enabled (passthrough only
+	// replaces authentication and preserves the request model; filtered
+	// passthrough uses mapping keys solely as an allowlist). Native remote
+	// compaction v2 rides the ordinary /responses wire and does NOT apply the
+	// legacy compact-only mapping (post-#5641 semantics: compact_model_mapping
+	// is /responses/compact-only).
+	if account != nil && !account.IsOpenAIPassthroughEnabled() {
+		if mapped := strings.TrimSpace(account.GetMappedModel(testModelID)); mapped != "" {
+			testModelID = mapped
+		}
+	}
 	if mode == AccountTestModeCompact {
 		return s.testOpenAICompactConnection(c, account, testModelID)
 	}

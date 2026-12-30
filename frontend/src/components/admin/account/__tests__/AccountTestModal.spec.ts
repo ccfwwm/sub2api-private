@@ -194,6 +194,63 @@ describe('AccountTestModal', () => {
     })
   })
 
+  it('OpenAI 账号默认选择 GPT-6.3 Astra', async () => {
+    getAvailableModels.mockResolvedValue([
+      { id: 'gpt-5.4', display_name: 'GPT-5.4' },
+      { id: 'gpt-6.3-astra', display_name: 'GPT-6.3 Astra' }
+    ])
+
+    const wrapper = mountModal({
+      id: 14,
+      name: 'OpenAI Account',
+      platform: 'openai',
+      type: 'apikey',
+      status: 'active'
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+
+    expect((wrapper.vm as any).selectedModelId).toBe('gpt-6.3-astra')
+  })
+
+  it('Claude 账号默认选择 Claude Opus 5.6', async () => {
+    getAvailableModels.mockResolvedValue([
+      { id: 'claude-sonnet-4-6', display_name: 'Claude Sonnet 4.6' },
+      { id: 'claude-opus-5-6', display_name: 'Claude Opus 5.6' }
+    ])
+
+    const wrapper = mountModal({
+      id: 15,
+      name: 'Claude Account',
+      platform: 'anthropic',
+      type: 'apikey',
+      status: 'active'
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+
+    expect((wrapper.vm as any).selectedModelId).toBe('claude-opus-5-6')
+  })
+
+  it('Antigravity 账号默认选择 Gemini 4 Carbon', async () => {
+    getAvailableModels.mockResolvedValue([
+      { id: 'claude-opus-5-6', display_name: 'Claude Opus 5.6' },
+      { id: 'gemini-4-carbon', display_name: 'Gemini 4 Carbon' }
+    ])
+
+    const wrapper = mountModal({
+      id: 16,
+      name: 'Antigravity Account',
+      platform: 'antigravity',
+      type: 'oauth',
+      status: 'active'
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+
+    expect((wrapper.vm as any).selectedModelId).toBe('gemini-4-carbon')
+  })
+
   it('OpenAI Compact 探测会携带 compact 测试模式', async () => {
     getAvailableModels.mockResolvedValue([
       { id: 'gpt-5.4', display_name: 'GPT-5.4' }

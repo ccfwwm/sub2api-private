@@ -58,7 +58,11 @@ func DefaultModelIDs() []string {
 }
 
 // DefaultTestModel default model for testing OpenAI accounts
-const DefaultTestModel = "gpt-5.4"
+const DefaultTestModel = "gpt-6.3-astra"
+
+// DefaultPricingFallbackModel is kept stable so an unknown model does not
+// silently move to a different historical price card when test defaults change.
+const DefaultPricingFallbackModel = "gpt-5.4"
 
 // CodexUsageProbeModel is the model used for OAuth Codex usage probes.
 const CodexUsageProbeModel = "codex-auto-review"

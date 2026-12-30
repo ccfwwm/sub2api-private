@@ -12,7 +12,7 @@ package service
 //     getFallbackPricing（billing_service.go:1398）。
 //   - PricingService.GetModelPricing（pricing_service.go:1128）对任何 "gpt-" 前缀名
 //     进 matchOpenAIModel（pricing_service.go:1151-1153），其末端 catch-all 回落
-//     pricingData[openai.DefaultTestModel] = "gpt-5.4"（pricing_service.go:1542-1547；
+//     pricingData[openai.DefaultPricingFallbackModel] = "gpt-5.4"（pricing_service.go:1542-1547；
 //     internal/pkg/openai/constants.go:50）。
 //   - gpt-oss 是开放权重模型、不是 OpenAI 模型：目录无其条目时，名字会被这条
 //     catch-all 按 gpt-5.4 价卡（$2.5/$15 per MTok）计费，而不是 fallbackPrices 的
@@ -103,7 +103,7 @@ func TestGetModelPricing_OpenAIChainUnaffectedByOllamaExclusion(t *testing.T) {
 //     ollama 专属价卡（$0.15/$0.60 与 $0.07/$0.30 per MTok）。
 //   - Antigravity 侧（"gpt-oss-120b-medium"，domain/constants.go 默认模型映射目标名）：
 //     不在排除内，恢复进 OpenAI 链的既有行为 —— 经 matchOpenAIModel 末端 catch-all
-//     解析到 DefaultTestModel("gpt-5.4") 的目录卡 $2.5/$15 per MTok。收窄前该名被
+//     解析到 DefaultPricingFallbackModel("gpt-5.4") 的目录卡 $2.5/$15 per MTok。收窄前该名被
 //     全局前缀排除拦下，非 Ollama 路径 fail-open 成 0 元记账。
 func TestGetModelPricing_GptOssExclusionNarrowedToColonNamespace(t *testing.T) {
 	bs := newTestBillingServiceWithOpenAILadderCatalog(t)

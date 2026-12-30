@@ -7,9 +7,9 @@ import (
 )
 
 const (
-	defaultOpenAIMessagesDispatchOpusMappedModel   = "gpt-5.4"
-	defaultOpenAIMessagesDispatchSonnetMappedModel = "gpt-5.3-codex"
-	defaultOpenAIMessagesDispatchHaikuMappedModel  = "gpt-5.4-mini"
+	defaultOpenAIMessagesDispatchOpusMappedModel   = "gpt-6.3-astra"
+	defaultOpenAIMessagesDispatchSonnetMappedModel = "gpt-6.3-astra"
+	defaultOpenAIMessagesDispatchHaikuMappedModel  = "gpt-6.3-astra"
 )
 
 func normalizeOpenAIMessagesDispatchMappedModel(model string) string {

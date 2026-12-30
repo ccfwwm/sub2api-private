@@ -20,9 +20,9 @@ export function supportsMessagesDispatchPlatform(platform: string): boolean {
 export function createDefaultMessagesDispatchFormState(): MessagesDispatchFormState {
   return {
     allow_messages_dispatch: false,
-    opus_mapped_model: "gpt-5.4",
-    sonnet_mapped_model: "gpt-5.3-codex",
-    haiku_mapped_model: "gpt-5.4-mini",
+    opus_mapped_model: "gpt-6.3-astra",
+    sonnet_mapped_model: "gpt-6.3-astra",
+    haiku_mapped_model: "gpt-6.3-astra",
     exact_model_mappings: [],
   };
 }

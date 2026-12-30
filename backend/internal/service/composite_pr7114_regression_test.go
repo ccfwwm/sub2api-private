@@ -161,7 +161,7 @@ func TestHostedModels_WildcardExplicitRateCardBillsExplicitRateNotZero(t *testin
 	})
 }
 
-// P0-4 回归：生产目录始终含 DefaultTestModel("gpt-5.4") 与家族兜底模型，
+// P0-4 回归：生产目录始终含 DefaultPricingFallbackModel("gpt-5.4") 与家族兜底模型，
 // 带 ":tag" 的模型必须先命中剥 tag 确定性基础价，不得被第一轮模糊/catch-all 短路。
 func TestGetModelPricing_ColonTaggedModelsNotShortCircuitedByProductionCatalog(t *testing.T) {
 	catalog := `{

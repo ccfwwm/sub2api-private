@@ -10,7 +10,13 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	middleware "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/gin-gonic/gin"
+	"github.com/lib/pq"
 )
+
+type loginIPAllowlistRequest struct {
+	Network string `json:"network" binding:"required"`
+	Label   string `json:"label"`
+}
 
 func (h *SettingHandler) SetLoginProtection(store *loginprotection.Store, firewallConfigured bool) {
 	h.loginProtection, h.loginFirewallConfigured = store, firewallConfigured
@@ -127,5 +133,55 @@ func (h *SettingHandler) RetryLoginIPBans(c *gin.Context) {
 	if !response.ErrorFrom(c, err) {
 		middleware.SetAuditExtra(c, map[string]any{"requested_count": count})
 		response.Accepted(c, gin.H{"queued": count})
+	}
+}
+
+func (h *SettingHandler) ListLoginIPAllowlist(c *gin.Context) {
+	if !h.loginProtectionAccess(c, false) {
+		return
+	}
+	items, err := h.loginProtection.ListAllowlist(c.Request.Context())
+	if !response.ErrorFrom(c, err) {
+		response.Success(c, gin.H{"items": items})
+	}
+}
+
+func (h *SettingHandler) AddLoginIPAllowlist(c *gin.Context) {
+	if !h.loginProtectionAccess(c, true) {
+		return
+	}
+	var req loginIPAllowlistRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid IP allowlist entry")
+		return
+	}
+	if _, err := loginprotection.NormalizeNetwork(req.Network); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	item, err := h.loginProtection.AddAllowlist(c.Request.Context(), req.Network, req.Label)
+	var pgErr *pq.Error
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		response.ErrorFrom(c, infraerrors.Conflict("LOGIN_IP_ALLOWLIST_DUPLICATE", "The IP or network is already allowlisted"))
+		return
+	}
+	if !response.ErrorFrom(c, err) {
+		middleware.SetAuditExtra(c, map[string]any{"network": item.Network, "label": item.Label})
+		response.Created(c, item)
+	}
+}
+
+func (h *SettingHandler) DeleteLoginIPAllowlist(c *gin.Context) {
+	if !h.loginProtectionAccess(c, true) {
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.BadRequest(c, "Invalid IP allowlist ID")
+		return
+	}
+	if err := h.loginProtection.DeleteAllowlist(c.Request.Context(), id); !response.ErrorFrom(c, err) {
+		middleware.SetAuditExtra(c, map[string]any{"allowlist_id": id})
+		response.Success(c, gin.H{"deleted": true})
 	}
 }
