@@ -86,6 +86,27 @@ class ReviewedUpgradeTests(unittest.TestCase):
         self.assertIn(f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{target[name]}')", executed[0])
         self.assertTrue(executed[0].endswith('COMMIT;'))
 
+    def test_ip_allowlist_migration_bound_to_v1518(self):
+        name = '272_login_ip_allowlist_manual_sync.sql'
+        before = {**self.target, **upgrade.BUSINESS_ACCESS_SQL, **upgrade.MEDIA_DOWNLOAD_SQL}
+        target = {**before, **upgrade.IP_ALLOWLIST_SQL}
+        files = upgrade.validate(upgrade.IP_ALLOWLIST_RELEASE, before, target, self.sql)
+        self.assertEqual([row[0] for row in files], [name])
+        for version, inventory in [
+            ('v1.5.17', target),
+            (upgrade.IP_ALLOWLIST_RELEASE, {**target, name: 'f' * 64}),
+            (upgrade.IP_ALLOWLIST_RELEASE, {**target, '001_init.sql': 'f' * 64}),
+            (upgrade.IP_ALLOWLIST_RELEASE, {**target, '273_extra.sql': 'f' * 64}),
+        ]:
+            with self.subTest(version=version, inventory=inventory), self.assertRaises(ValueError):
+                upgrade.validate(version, before, inventory, self.sql)
+        executed = []
+        upgrade.apply(files, lambda _, sql: executed.append(sql), None, 'app')
+        self.assertEqual(len(executed), 1)
+        self.assertIn('CREATE TABLE IF NOT EXISTS login_ip_allowlist', executed[0])
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('272_login_ip_allowlist_manual_sync.sql'", executed[0])
+        self.assertTrue(executed[0].endswith('COMMIT;'))
+
     def test_billing_migration_bound_to_reviewed_candidate(self):
         target = {**self.before, **upgrade.BILLING_SQL}
         files = upgrade.validate(upgrade.BILLING_RELEASE, self.before, target, self.sql)
