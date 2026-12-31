@@ -1414,37 +1414,51 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 				if clearSticky {
 					_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
 				}
-				if !clearSticky && isOpenAICompatibleAccountEligibleForRequest(ctx, account, platform, requestedModel, false, requiredCapability) {
-					account = s.recheckSelectedOpenAIAccountFromDB(ctx, account, groupID, platform, requestedModel, requireCompact, requiredCapability)
-					if account == nil {
-						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-					} else if !s.openAIAccountMatchesSchedulingGroup(account, groupID) {
-						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-					} else if !textRouteCandidateAllowed(ctx, account, requestedModel) || s.isOpenAIAccountRequestRuntimeBlocked(account, requestedModel) {
-						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-					} else if needsUpstreamCheck && s.isUpstreamModelRestrictedByChannel(ctx, *groupID, account, requestedModel, requireCompact) {
-						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-					} else if !parentHealthyForShadow(account, s.parentAccountLookup(ctx)) {
-						_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
-					} else {
-						result, err := s.tryAcquireAccountSlot(ctx, accountID, account.Concurrency)
-						if err == nil && result != nil && result.Acquired {
-							selection, selectErr := s.newAcquiredSelectionResult(ctx, groupID, account, result.ReleaseFunc)
-							if selectErr != nil {
-								return nil, selectErr
-							}
+				if !clearSticky {
+					eligibilityReason := openAICompatibleAccountEligibilityFailureReason(ctx, account, platform, requestedModel, false, requiredCapability)
+					if eligibilityReason == "model_not_supported" && s.shouldPreserveStickyOnUnsupportedModel(
+						ctx, account, groupID, platform, requestedModel, requireCompact, requiredCapability, requiredImageCapability, requiredTransport,
+					) {
+						// The request must move to another account, while the durable
+						// conversation binding remains attached to this account.
+						stickySpillover = true
+					} else if eligibilityReason == "" {
+						account = s.recheckSelectedOpenAIAccountFromDB(ctx, account, groupID, platform, requestedModel, requireCompact, requiredCapability)
+						if account == nil {
+							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+						} else if !s.openAIAccountMatchesSchedulingGroup(account, groupID) {
+							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+						} else if !textRouteCandidateAllowed(ctx, account, requestedModel) || s.isOpenAIAccountRequestRuntimeBlocked(account, requestedModel) {
+							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+						} else if needsUpstreamCheck && s.isUpstreamModelRestrictedByChannel(ctx, *groupID, account, requestedModel, requireCompact) {
+							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+						} else if !parentHealthyForShadow(account, s.parentAccountLookup(ctx)) {
+							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+						} else {
+							result, err := s.tryAcquireAccountSlot(ctx, accountID, account.Concurrency)
+							if err == nil && result != nil && result.Acquired {
+								selection, selectErr := s.newAcquiredSelectionResult(ctx, groupID, account, result.ReleaseFunc)
+								if selectErr != nil {
+									return nil, selectErr
+								}
 
-							waitingCount, _ := s.concurrencyService.GetAccountWaitingCount(ctx, accountID)
-							if waitingCount < cfg.StickySessionMaxWaiting {
-								selection, selectErr = s.newSelectionResult(ctx, groupID, account, false, nil, &AccountWaitPlan{
-									AccountID:      accountID,
-									MaxConcurrency: account.Concurrency,
-									Timeout:        cfg.StickySessionWaitTimeout,
-									MaxWaiting:     cfg.StickySessionMaxWaiting,
-								})
-								return markStickySessionHit(selection, true), selectErr
+								waitingCount, _ := s.concurrencyService.GetAccountWaitingCount(ctx, accountID)
+								if cfg.StickySessionMaxWaiting <= 0 || waitingCount < cfg.StickySessionMaxWaiting {
+									selection, selectErr = s.newSelectionResult(ctx, groupID, account, false, nil, &AccountWaitPlan{
+										AccountID:      accountID,
+										MaxConcurrency: account.Concurrency,
+										Timeout:        cfg.StickySessionWaitTimeout,
+										MaxWaiting:     cfg.StickySessionMaxWaiting,
+									})
+									return markStickySessionHit(selection, true), selectErr
+								}
+								stickySpillover = true
+							} else {
+								waitingCount, _ := s.concurrencyService.GetAccountWaitingCount(ctx, accountID)
+								if cfg.StickySessionMaxWaiting <= 0 || waitingCount >= cfg.StickySessionMaxWaiting {
+									stickySpillover = true
+								}
 							}
-							stickySpillover = true
 						}
 					}
 				}

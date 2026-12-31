@@ -21,6 +21,8 @@ import (
 	"go.uber.org/zap"
 )
 
+type anthropicMessagesReasoningPolicyAppliedContextKey struct{}
+
 // ForwardAsAnthropic accepts an Anthropic Messages request body, converts it
 // to OpenAI Responses API format, forwards to the OpenAI upstream, and converts
 // the response back to Anthropic Messages format. This enables Claude Code
@@ -81,6 +83,26 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 		return s.forwardAnthropicViaRawChatCompletions(ctx, c, account, body, defaultMappedModel)
 	}
 	SetActualOpenAIUpstreamEndpoint(c, openAIResponsesUpstreamEndpoint)
+	// 国产模型的 reasoning 映射必须先作用于客户端 Messages 形状，随后在
+	// 转成 Responses 后只做最终模型能力与 ceiling 校验。这样映射不会因
+	// 出站模型改写而再次链式执行。重试沿用同一个 context，避免把第二条
+	// mapping 规则误套到第一次映射的结果上。
+	if IsCNProvider(account.Platform) {
+		if _, alreadyApplied := ctx.Value(anthropicMessagesReasoningPolicyAppliedContextKey{}).(bool); !alreadyApplied {
+			policyBody, _, policyErr := ApplyOpenAIReasoningEffortPolicyFromContext(ctx, body)
+			if policyErr != nil {
+				if IsReasoningEffortPolicyDenied(policyErr) {
+					MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalPolicyDenied)
+					writeAnthropicError(c, http.StatusForbidden, "forbidden_error", policyErr.Error())
+				} else {
+					writeAnthropicError(c, http.StatusBadRequest, "invalid_request_error", policyErr.Error())
+				}
+				return nil, policyErr
+			}
+			body = policyBody
+			ctx = context.WithValue(ctx, anthropicMessagesReasoningPolicyAppliedContextKey{}, true)
+		}
+	}
 
 	startTime := time.Now()
 
@@ -224,7 +246,7 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 		logFields = append(logFields, zap.Bool("compat_turn_state_attached", true))
 	}
 	logger.L().Debug("openai messages: model mapping applied", logFields...)
-	if account.Platform == PlatformOpenAI {
+	if account.Platform == PlatformOpenAI || IsCNProvider(account.Platform) {
 		apicompat.IncludeWebSearchSources(responsesReq)
 	}
 
@@ -317,8 +339,8 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 			}
 		}
 	}
-	if account.Platform == PlatformOpenAI {
-		policyBody, changed, policyErr := ApplyOpenAIReasoningEffortPolicyFromContext(ctx, responsesBody)
+	if account.Platform == PlatformOpenAI || IsCNProvider(account.Platform) {
+		policyBody, changed, policyErr := applyMessagesConvertedReasoningEffortPolicy(ctx, account, responsesBody, upstreamModel)
 		if policyErr != nil {
 			if IsReasoningEffortPolicyDenied(policyErr) {
 				MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalPolicyDenied)
@@ -640,7 +662,7 @@ func (s *OpenAIGatewayService) handleAnthropicErrorResponse(
 	account *Account,
 	requestedModel ...string,
 ) (*OpenAIForwardResult, error) {
-	return s.handleCompatErrorResponse(resp, c, account, writeAnthropicError, requestedModel...)
+	return s.handleCompatErrorResponseWithCode(resp, c, account, writeAnthropicError, writeAnthropicCodedError, requestedModel...)
 }
 
 // handleAnthropicBufferedStreamingResponse reads all Responses SSE events from
@@ -664,7 +686,7 @@ func (s *OpenAIGatewayService) handleAnthropicBufferedStreamingResponse(
 	if err != nil {
 		var readErr *openAICompatBufferedReadError
 		if errors.As(err, &readErr) && readErr != nil {
-			return nil, readErr.cause
+			return nil, s.newOpenAICompatBufferedReadFailoverError(c, account, resp, requestID, err, upstreamModel)
 		}
 		return nil, err
 	}
@@ -1401,6 +1423,14 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 			)
 		}
 	}
+	finishReadErr := func(err error) (*OpenAIForwardResult, error) {
+		handleScanErr(err)
+		if !clientOutputStarted && !clientDisconnected && isOpenAIUpstreamStreamReadFailure(err, c.Request.Context()) {
+			return nil, s.newOpenAIStreamReadFailoverError(c, account, resp.Header, requestID, err, upstreamModel)
+		}
+		releaseHeld()
+		return resultWithUsage(), fmt.Errorf("stream usage incomplete: %w", err)
+	}
 	missingTerminalErr := func() (*OpenAIForwardResult, error) {
 		if !clientOutputStarted && c.Request.Context().Err() != nil {
 			clientDisconnected = true
@@ -1445,9 +1475,7 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 			}
 		}
 		if err := scanner.Err(); err != nil {
-			handleScanErr(err)
-			releaseHeld()
-			return resultWithUsage(), fmt.Errorf("stream usage incomplete: %w", err)
+			return finishReadErr(err)
 		}
 		if frame, ok := parser.Finish(); ok {
 			if strings.TrimSpace(frame.Data) == "[DONE]" {
@@ -1527,9 +1555,7 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 				return missingTerminalErr()
 			}
 			if ev.err != nil {
-				handleScanErr(ev.err)
-				releaseHeld()
-				return resultWithUsage(), fmt.Errorf("stream usage incomplete: %w", ev.err)
+				return finishReadErr(ev.err)
 			}
 			lastDataAt = time.Now()
 			line := ev.line
@@ -1597,20 +1623,32 @@ func (s *OpenAIGatewayService) handleAnthropicStreamingResponse(
 // body would be unreadable to the client's SSE parser, so the error is written
 // as an SSE error event instead.
 func writeAnthropicError(c *gin.Context, statusCode int, errType, message string) {
+	writeAnthropicErrorWithCode(c, statusCode, errType, message, "")
+}
+
+func writeAnthropicCodedError(c *gin.Context, statusCode int, errType, message, code string) {
+	writeAnthropicErrorWithCode(c, statusCode, errType, message, code)
+}
+
+func writeAnthropicErrorWithCode(c *gin.Context, statusCode int, errType, message, code string) {
 	MarkResponseCommitted(c)
 	if c.Writer.Written() && strings.HasPrefix(c.Writer.Header().Get("Content-Type"), "text/event-stream") {
-		if _, err := fmt.Fprint(c.Writer, buildAnthropicStreamErrorSSE(errType, message)); err == nil {
+		if _, err := fmt.Fprint(c.Writer, buildAnthropicStreamErrorSSEWithCode(errType, message, code)); err == nil {
 			c.Writer.Flush()
 		}
 		return
 	}
-	c.JSON(statusCode, gin.H{
+	errorBody := gin.H{
 		"type": "error",
 		"error": gin.H{
 			"type":    errType,
 			"message": message,
 		},
-	})
+	}
+	if strings.TrimSpace(code) != "" {
+		errorBody["error"].(gin.H)["code"] = code
+	}
+	c.JSON(statusCode, errorBody)
 }
 
 // buildAnthropicStreamErrorSSE builds one Anthropic SSE `error` event so a
@@ -1618,13 +1656,21 @@ func writeAnthropicError(c *gin.Context, statusCode int, errType, message string
 // cyber_policy) and programmatic clients stop retrying.
 // Marshal 失败的兜底仅保留固定提示。
 func buildAnthropicStreamErrorSSE(errType, message string) string {
-	payload, err := json.Marshal(gin.H{
+	return buildAnthropicStreamErrorSSEWithCode(errType, message, "")
+}
+
+func buildAnthropicStreamErrorSSEWithCode(errType, message, code string) string {
+	errorBody := gin.H{
 		"type": "error",
 		"error": gin.H{
 			"type":    errType,
 			"message": message,
 		},
-	})
+	}
+	if strings.TrimSpace(code) != "" {
+		errorBody["error"].(gin.H)["code"] = code
+	}
+	payload, err := json.Marshal(errorBody)
 	if err != nil {
 		return "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"" + errType + "\",\"message\":\"upstream error\"}}\n\n"
 	}

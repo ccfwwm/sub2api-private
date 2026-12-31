@@ -11,6 +11,7 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/adminaccess"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/antigravity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -98,11 +99,23 @@ func (s *adminServiceImpl) GetGroupModelsListCandidates(ctx context.Context, id 
 	}
 
 	candidates := defaultModelsListCandidateIDs(platform)
-	if id <= 0 || s.accountRepo == nil {
+	// The scoped-admin route deliberately exposes only the default catalog for
+	// the synthetic id=0 lookup. Full administrators still need configured
+	// account aliases and System One allowlists when creating a new group.
+	if id <= 0 && adminaccess.RestrictedFromContext(ctx) != nil {
+		return candidates, nil
+	}
+	if s.accountRepo == nil {
 		return candidates, nil
 	}
 
-	accounts, err := s.accountRepo.ListSchedulableByGroupID(ctx, id)
+	var accounts []Account
+	var err error
+	if id > 0 {
+		accounts, err = s.accountRepo.ListSchedulableByGroupID(ctx, id)
+	} else {
+		accounts, err = s.accountRepo.ListSchedulable(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}

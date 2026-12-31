@@ -343,12 +343,18 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		if isPoolAttempt {
 			forwardBody = openAIModelMappedBody(poolPolicyBody, attemptPolicy.Mapping.Mapped, attemptPolicy.Mapping.MappedModel, h.gatewayService.ReplaceModelInBody)
 		}
-		writerSizeBeforeForward := c.Writer.Size()
+		// Compact SSE keepalives commit the response but are not client output.
+		// Compare the adjusted size so a keepalive-only attempt can still fail over.
+		writerSizeBeforeForward := service.OpenAICompactKeepaliveAdjustedWrittenSize(c)
 		forwardCtx := c.Request.Context()
 		if isPoolAttempt {
 			forwardCtx = attemptPolicy.AttemptCtx
 		}
 		attemptCtx, recordTiming := textAttemptTiming(forwardCtx, c, apiKey.GroupID, account.ID, requestStart, forwardStart)
+		// 账号池的国产模型在最终模型映射后仍需执行 reasoning 上限，
+		// 尤其是 GLM 三档模型。保留策略到本次 forward context，供 service
+		// 的最终出站校验使用。
+		attemptCtx = compositePoolReasoningEffortContext(attemptCtx, c, apiKey, account, body, false)
 		result, err := func() (*service.OpenAIForwardResult, error) {
 			defer func() {
 				if accountReleaseFunc != nil {

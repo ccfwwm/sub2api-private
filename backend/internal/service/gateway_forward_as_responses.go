@@ -763,7 +763,7 @@ func (s *GatewayService) handleResponsesStreamingResponse(
 	// processEvent handles a single parsed Anthropic SSE event.
 	processEvent := func(event *apicompat.AnthropicStreamEvent) {
 		timing.observeAnthropicEvent(event)
-		if firstChunk {
+		if firstChunk && event.Type != "ping" {
 			firstChunk = false
 			ms := int(time.Since(startTime).Milliseconds())
 			firstTokenMs = &ms

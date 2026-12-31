@@ -40,21 +40,26 @@ func parseChatRequestForBridge(body []byte, platform string, req *apicompat.Chat
 	if platform != PlatformKimi {
 		return json.Unmarshal(body, req)
 	}
+	// Decode the request into its normal typed shape first. Embedding a pointer
+	// to ChatCompletionsRequest in a wire struct causes encoding/json to treat
+	// the promoted Messages field as ambiguous, silently dropping it when the
+	// per-message tools extension is present.
+	if err := json.Unmarshal(body, req); err != nil {
+		return err
+	}
 	var wire struct {
-		*apicompat.ChatCompletionsRequest
 		Messages []struct {
 			apicompat.ChatMessage
 			Tools json.RawMessage `json:"tools"`
 		} `json:"messages"`
 	}
-	wire.ChatCompletionsRequest = req
 	if err := json.Unmarshal(body, &wire); err != nil {
 		return err
 	}
-	req.Messages = make([]apicompat.ChatMessage, 0, len(wire.Messages))
+	filteredMessages := make([]apicompat.ChatMessage, 0, len(wire.Messages))
 	for i, msg := range wire.Messages {
 		if msg.Role != "system" || msg.Tools == nil {
-			req.Messages = append(req.Messages, msg.ChatMessage)
+			filteredMessages = append(filteredMessages, msg.ChatMessage)
 			continue
 		}
 		if msg.Content != nil {
@@ -71,6 +76,11 @@ func parseChatRequestForBridge(body []byte, platform string, req *apicompat.Chat
 		}
 		req.Tools = append(req.Tools, tools...)
 	}
+	// The system message carrying Kimi's dynamic tool declarations is a
+	// transport extension, not conversation content. Keep it out of the typed
+	// bridge input while the original raw body remains available to native Chat
+	// forwarding.
+	req.Messages = filteredMessages
 	return nil
 }
 
@@ -271,6 +281,10 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		chatReq.Model = upstreamModel
 		responsesReq, err = chatCompletionsToResponses(s.cfg, &chatReq)
 		if err != nil {
+			// Keep local input_audio validation visible even when a queue or
+			// streaming response has already committed SSE headers. The handler
+			// must not replace this client error with a generic upstream failure.
+			writeChatInputAudioValidationError(c, err)
 			return nil, fmt.Errorf("convert chat completions to responses: %w", err)
 		}
 		responsesReq.Model = upstreamModel
@@ -282,6 +296,35 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		// responsesReq lives until billing after the stream; only its scalar
 		// fields are read from here on, so drop the body-sized input.
 		responsesReq.Input = nil
+	}
+
+	// Responses Lite applies to the final Responses-shaped payload for both
+	// native /responses requests and Chat Completions converted to Responses.
+	// Normalize here before the Codex transform and before any upstream request
+	// is built so invalid Lite fields remain local 400s and valid requests carry
+	// the required reasoning context and tool flags.
+	if account.IsOpenAI() && isOpenAIResponsesLiteHeader(c.GetHeader(responsesLiteHeader)) {
+		liteBody, changed, liteErr := normalizeOpenAIResponsesLitePayloadForAccount(responsesBody, account)
+		if liteErr != nil {
+			param := "tools"
+			var validationErr *openAIResponsesLiteValidationError
+			if errors.As(liteErr, &validationErr) {
+				param = validationErr.param
+			}
+			setOpsUpstreamError(c, http.StatusBadRequest, liteErr.Error(), "")
+			if gatewaySSEStarted(c) {
+				writeGatewayCCError(c, http.StatusBadRequest, "invalid_request_error", liteErr.Error())
+			} else {
+				MarkResponseCommitted(c)
+				c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{
+					"type": "invalid_request_error", "message": liteErr.Error(), "param": param,
+				}})
+			}
+			return nil, liteErr
+		}
+		if changed {
+			responsesBody = liteBody
+		}
 	}
 
 	logFields := []zap.Field{
@@ -309,6 +352,7 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		codexResult := applyCodexOAuthTransformWithOptions(reqBody, codexOAuthTransformOptions{
 			SkipDefaultInstructions:             !isResponsesShape,
 			OmitPromotedSystemMessagesFromInput: !isResponsesShape && !isJSONObjectFormat,
+			ResponsesLite:                       isOpenAIResponsesLiteHeader(c.GetHeader(responsesLiteHeader)),
 		})
 		if codexResult.Error != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"type": "invalid_request_error", "message": codexResult.Error.Error()}})
@@ -409,6 +453,7 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		completeErrorBody bool
 		errBodyRead       bool
 	)
+	writerSizeBeforeForward := OpenAICompactKeepaliveAdjustedWrittenSize(c)
 	defer func() {
 		cancelUpstream()
 		if resp != nil && resp.Body != nil {
@@ -501,7 +546,8 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 			(ctx == nil || ctx.Err() == nil) &&
 			(c.Request == nil || c.Request.Context().Err() == nil) &&
 			!IsResponseCommitted(c) &&
-			!c.Writer.Written() &&
+			(!c.Writer.Written() || openAIChatForwardHasKeepaliveOnly(c, writerSizeBeforeForward)) &&
+			OpenAICompactKeepaliveAdjustedWrittenSize(c) == writerSizeBeforeForward &&
 			completeErrorBody &&
 			isConvertedResponsesInputStringRejection(resp.StatusCode, respBody) {
 			logger.L().Info("openai chat_completions: structured Responses input rejected, falling back to raw chat completions",
@@ -560,6 +606,29 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	}
 
 	return result, handleErr
+}
+
+func openAIChatForwardHasKeepaliveOnly(c *gin.Context, writerSizeBeforeForward int) bool {
+	if c == nil || c.Writer == nil || !c.Writer.Written() {
+		return false
+	}
+	if OpenAICompactKeepaliveAdjustedWrittenSize(c) != writerSizeBeforeForward {
+		return false
+	}
+	if value, ok := c.Get(openAIStreamKeepaliveBytesKey); ok {
+		if bytes, valid := value.(int); valid && bytes > 0 {
+			return true
+		}
+	}
+	if value, ok := c.Get(openAICompactSSEKeepaliveKey); ok {
+		if keepalive, valid := value.(*openAICompactSSEKeepalive); valid && keepalive != nil {
+			keepalive.mu.Lock()
+			accounting := keepalive.accounting
+			keepalive.mu.Unlock()
+			return accounting != nil && accounting.load() > 0
+		}
+	}
+	return false
 }
 
 var responsesInputStringValidationError = regexp.MustCompile(`^['"]loc['"]\s*:\s*\(\s*['"]body['"]\s*,\s*['"]input['"]\s*,\s*['"]str['"]\s*\)$`)
@@ -780,7 +849,7 @@ func (s *OpenAIGatewayService) handleChatBufferedStreamingResponse(
 
 	finalResponse, usage, acc, priorModels, terminalEventType, terminalRawPayload, err := s.readOpenAICompatBufferedTerminal(resp, c, account, "openai chat_completions buffered", requestID)
 	if err != nil {
-		return nil, s.newOpenAICompatBufferedReadFailoverError(c, account, resp, requestID, err)
+		return nil, s.newOpenAICompatBufferedReadFailoverError(c, account, resp, requestID, err, upstreamModel)
 	}
 
 	if finalResponse == nil {
@@ -906,6 +975,7 @@ func (s *OpenAIGatewayService) newOpenAICompatBufferedReadFailoverError(
 	resp *http.Response,
 	requestID string,
 	err error,
+	canonicalModel ...string,
 ) error {
 	var readErr *openAICompatBufferedReadError
 	if !errors.As(err, &readErr) || readErr == nil || errors.Is(readErr.cause, bufio.ErrTooLong) {
@@ -935,9 +1005,37 @@ func (s *OpenAIGatewayService) newOpenAICompatBufferedReadFailoverError(
 	if resp != nil {
 		responseHeaders = resp.Header
 	}
-	failoverErr := s.newOpenAIStreamFailoverError(c, account, false, requestID, payload, message, responseHeaders)
+	failoverErr := s.newOpenAIStreamFailoverErrorWithModel(c, account, false, requestID, payload, message, firstNonEmpty(canonicalModel...), responseHeaders)
 	// 保留稳定错误码，确保重试耗尽后客户端和错误透传规则仍能识别传输故障。
 	failoverErr.ResponseBody = payload
+	failoverErr.StreamReadErrorCode = code
+	failoverErr.ClientMessage = message
+	return failoverErr
+}
+
+// newOpenAIStreamReadFailoverError converts a pre-output stream read failure
+// into a retryable failover while preserving the stable client error code for
+// the exhaustion response.
+func (s *OpenAIGatewayService) newOpenAIStreamReadFailoverError(
+	c *gin.Context,
+	account *Account,
+	responseHeaders http.Header,
+	requestID string,
+	cause error,
+	canonicalModel ...string,
+) *UpstreamFailoverError {
+	code, message := classifyOpenAIUpstreamStreamReadError(cause)
+	payload, _ := json.Marshal(gin.H{
+		"error": gin.H{
+			"type":    "upstream_error",
+			"code":    code,
+			"message": message,
+		},
+	})
+	failoverErr := s.newOpenAIStreamFailoverErrorWithModel(c, account, false, requestID, payload, message, firstNonEmpty(canonicalModel...), responseHeaders)
+	failoverErr.ResponseBody = payload
+	failoverErr.StreamReadErrorCode = code
+	failoverErr.ClientMessage = message
 	return failoverErr
 }
 
@@ -1285,6 +1383,21 @@ func (s *OpenAIGatewayService) handleChatStreamingResponse(
 			)
 		}
 	}
+	finishReadErr := func(err error) (*OpenAIForwardResult, error) {
+		handleScanErr(err)
+		if clientDisconnected || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return resultWithUsage(), fmt.Errorf("stream usage incomplete: %w", err)
+		}
+		if isOpenAIUpstreamStreamReadFailure(err, c.Request.Context()) {
+			// Keepalive comments are non-semantic output, so the request may still
+			// fail over before the first actual Chat Completions chunk.
+			if !openAIStreamClientOutputStarted(c, clientOutputStarted) {
+				return nil, s.newOpenAIStreamReadFailoverError(c, account, resp.Header, requestID, err, upstreamModel)
+			}
+			s.recordOpenAIStreamReadErrorAfterOutput(c, account, false, requestID, err)
+		}
+		return resultWithUsage(), newOpenAIUpstreamStreamReadError(err)
+	}
 	missingTerminalErr := func() (*OpenAIForwardResult, error) {
 		return resultWithUsage(), fmt.Errorf("stream usage incomplete: missing terminal event")
 	}
@@ -1319,11 +1432,7 @@ func (s *OpenAIGatewayService) handleChatStreamingResponse(
 			}
 		}
 		if err := scanner.Err(); err != nil {
-			handleScanErr(err)
-			if clientDisconnected || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-				return resultWithUsage(), fmt.Errorf("stream usage incomplete: %w", err)
-			}
-			return resultWithUsage(), newOpenAIUpstreamStreamReadError(err)
+			return finishReadErr(err)
 		}
 		if frame, ok := parser.Finish(); ok {
 			if strings.TrimSpace(frame.Data) == "[DONE]" {
@@ -1402,11 +1511,7 @@ func (s *OpenAIGatewayService) handleChatStreamingResponse(
 				return missingTerminalErr()
 			}
 			if ev.err != nil {
-				handleScanErr(ev.err)
-				if clientDisconnected || errors.Is(ev.err, context.Canceled) || errors.Is(ev.err, context.DeadlineExceeded) {
-					return resultWithUsage(), fmt.Errorf("stream usage incomplete: %w", ev.err)
-				}
-				return resultWithUsage(), newOpenAIUpstreamStreamReadError(ev.err)
+				return finishReadErr(ev.err)
 			}
 			lastDataAt = time.Now()
 			line := ev.line
@@ -1440,15 +1545,14 @@ func (s *OpenAIGatewayService) handleChatStreamingResponse(
 			if clientDisconnected {
 				continue
 			}
-			if refusalDetector.Enabled() && !clientOutputStarted {
-				continue
-			}
 			if time.Since(lastDataAt) < keepaliveInterval {
 				continue
 			}
 			// Send SSE comment as keepalive
 			writeStreamHeaders()
-			if _, err := fmt.Fprint(c.Writer, ":\n\n"); err != nil {
+			n, err := fmt.Fprint(c.Writer, ":\n\n")
+			recordOpenAIStreamKeepaliveBytes(c, n)
+			if err != nil {
 				logger.L().Info("openai chat_completions stream: client disconnected during keepalive",
 					zap.String("request_id", requestID),
 				)
@@ -1462,6 +1566,13 @@ func (s *OpenAIGatewayService) handleChatStreamingResponse(
 
 // writeChatCompletionsError writes an error response in OpenAI Chat Completions format.
 func writeChatCompletionsError(c *gin.Context, statusCode int, errType, message string) {
+	// A keepalive or earlier stream attempt may already have committed SSE
+	// headers. Continue with an SSE error frame instead of appending JSON to the
+	// stream, while retaining the normal JSON response for an uncommitted call.
+	if gatewaySSEStarted(c) {
+		writeGatewayCCError(c, statusCode, errType, message)
+		return
+	}
 	MarkResponseCommitted(c)
 	c.JSON(statusCode, gin.H{
 		"error": gin.H{

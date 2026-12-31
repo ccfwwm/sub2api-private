@@ -1266,6 +1266,21 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 					if failoverErr.ShouldReportAccountScheduleFailure() {
 						h.gatewayService.ReportOpenAIAccountScheduleResult(account, openAIAccountScheduleModel(c, account, forwardModel, requireCompact, nil), false, nil, err)
 					}
+					if filteredSource != "" {
+						// No same-account retry or further rotation, even for a
+						// different retryable failure on the alternate.
+						h.handleFailoverExhausted(c, failoverErr, streamStarted)
+						return
+					}
+					if failoverErr.Reason == service.OpenAIRequestFilteredReason {
+						filteredSource = h.gatewayService.OpenAIRequestFilteredHost(account)
+						if !failoverErr.ShouldRetryNextAccount() || switchCount >= maxAccountSwitches || filteredSource == "" || streamStarted ||
+							!service.OpenAIRequestFilteredReplaySafe(c, sessionHashBody) ||
+							!h.gatewayService.PrepareOpenAIRequestFilteredRetry(selectionCtx, apiKey.GroupID, filteredSource, failedAccountIDs) {
+							h.handleFailoverExhausted(c, failoverErr, streamStarted)
+							return
+						}
+					}
 					if !failoverErr.ShouldRetryNextAccount() || !service.TextRouteAllowsReplay(c.Request.Context()) {
 						h.handleFailoverExhausted(c, failoverErr, streamStarted)
 						return
@@ -1884,6 +1899,10 @@ func (h *OpenAIGatewayHandler) Messages(c *gin.Context) {
 			forwardCtx = attemptPolicyMsg.AttemptCtx
 		}
 		attemptCtx, recordTiming := textAttemptTiming(forwardCtx, c, apiKey.GroupID, account.ID, requestStart, forwardStart)
+		// Messages 的国产账号直通/兼容链需要在最终模型解析后再次执行 GLM
+		// 三档上限。将本次 composite 池策略绑定到 attempt ctx，供 service
+		// 的最终出站校验使用，避免只修改了入站 body 却丢失策略上下文。
+		attemptCtx = compositePoolReasoningEffortContext(attemptCtx, c, apiKey, account, body, true)
 		result, err := func() (*service.OpenAIForwardResult, error) {
 			defer func() {
 				if accountReleaseFunc != nil {
