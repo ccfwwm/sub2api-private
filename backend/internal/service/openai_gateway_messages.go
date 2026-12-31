@@ -1109,6 +1109,18 @@ func (s *OpenAIGatewayService) readOpenAICompatBufferedTerminal(
 	}
 }
 
+//nolint:unused // Compatibility helper exercised by buffered-response regression tests.
+func (s *OpenAIGatewayService) readOpenAICompatBufferedTerminalWithImages(
+	resp *http.Response,
+	c *gin.Context,
+	account *Account,
+	logPrefix string,
+	requestID string,
+) (*apicompat.ResponsesResponse, OpenAIUsage, *apicompat.BufferedResponseAccumulator, openAICompatPriorModelAudit, string, []byte, *openAIImageOutputCounter, error) {
+	response, usage, acc, prior, eventType, rawPayload, err := s.readOpenAICompatBufferedTerminal(resp, c, account, logPrefix, requestID)
+	return response, usage, acc, prior, eventType, rawPayload, newOpenAIImageOutputCounter(), err
+}
+
 // handleAnthropicStreamingResponse reads Responses SSE events from upstream,
 // converts each to Anthropic SSE events, and writes them to the client.
 // When StreamKeepaliveInterval is configured, it uses a goroutine + channel
