@@ -1634,7 +1634,7 @@ func writeAnthropicErrorWithCode(c *gin.Context, statusCode int, errType, messag
 	MarkResponseCommitted(c)
 	if c.Writer.Written() && strings.HasPrefix(c.Writer.Header().Get("Content-Type"), "text/event-stream") {
 		if _, err := fmt.Fprint(c.Writer, buildAnthropicStreamErrorSSEWithCode(errType, message, code)); err == nil {
-			c.Writer.Flush()
+			c.Writer.Flush() //nolint:errcheck // gin.ResponseWriter.Flush has no return value
 		}
 		return
 	}

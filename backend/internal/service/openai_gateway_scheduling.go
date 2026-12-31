@@ -1423,9 +1423,16 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 						// conversation binding remains attached to this account.
 						stickySpillover = true
 					} else if eligibilityReason == "" {
-						account = s.recheckSelectedOpenAIAccountFromDB(ctx, account, groupID, platform, requestedModel, requireCompact, requiredCapability)
+						origAccount := account
+						account = s.recheckSelectedOpenAIAccountFromDB(ctx, origAccount, groupID, platform, requestedModel, requireCompact, requiredCapability)
 						if account == nil {
-							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+							if s.shouldPreserveStickyOnUnsupportedModel(
+								ctx, origAccount, groupID, platform, requestedModel, requireCompact, requiredCapability, requiredImageCapability, requiredTransport,
+							) {
+								stickySpillover = true
+							} else {
+								_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
+							}
 						} else if !s.openAIAccountMatchesSchedulingGroup(account, groupID) {
 							_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
 						} else if !textRouteCandidateAllowed(ctx, account, requestedModel) || s.isOpenAIAccountRequestRuntimeBlocked(account, requestedModel) {

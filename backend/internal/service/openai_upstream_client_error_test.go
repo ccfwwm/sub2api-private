@@ -124,7 +124,7 @@ func TestHandleAnthropicErrorResponse_CodeScope(t *testing.T) {
 		c.Writer.WriteHeaderNow()
 		_, err := svc.handleAnthropicErrorResponse(newOpenAIUpstreamErrorResponse(http.StatusBadRequest, body), c, newOpenAIUpstreamErrorTestAccount())
 		require.Error(t, err)
-		require.Equal(t, buildAnthropicStreamErrorSSE("invalid_request_error", "rejected"), rec.Body.String())
+		require.Equal(t, buildAnthropicStreamErrorSSEWithCode("invalid_request_error", "rejected", "upstream_error"), rec.Body.String())
 	})
 	t.Run("chat completions", func(t *testing.T) {
 		c, rec := newOpenAIUpstreamErrorTestContext(t)
