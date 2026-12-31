@@ -50,7 +50,10 @@ IMAGE_8K_USAGE_RELEASE = 'v1.5.23'
 IMAGE_8K_USAGE_SQL = {
     '273_allow_8k_image_usage.sql': 'fe1d0049c6207d3bfe7f58f125105f71020979dc757bf7fa45a33c8875a6fec7',
 }
-IMAGE_8K_USAGE_REVIEWED_SQL = {**IP_ALLOWLIST_SQL, **IMAGE_8K_USAGE_SQL}
+OPS_ALERT_SILENCES_SQL = {
+    '255_recreate_ops_alert_silences.sql': 'e92f244ced97af590d110f01e118431499dec6e1e0fc8334991b21fb64b2d6c7',
+}
+IMAGE_8K_USAGE_REVIEWED_SQL = {**OPS_ALERT_SILENCES_SQL, **IP_ALLOWLIST_SQL, **IMAGE_8K_USAGE_SQL}
 BUSINESS_ACCESS_SQL = {
     '269_add_group_user_concurrency_limit.sql': 'cd4dec9f10d0f28938c3b98197f22bf6a3299df1fa169d739bef86886502d633',
     '270_add_business_roles.sql': 'dbec96e4a5bf22792dd5492011b2e9d9e1819da73b4b21211c4901f00223a1a6',
@@ -128,7 +131,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL | BILLING_SQL | IMAGE_8K_SQL | IMAGE_8K_DUPLICATE_SQL | BUSINESS_ACCESS_SQL | MEDIA_DOWNLOAD_SQL | IP_ALLOWLIST_SQL | IMAGE_8K_USAGE_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL | BILLING_SQL | IMAGE_8K_SQL | IMAGE_8K_DUPLICATE_SQL | BUSINESS_ACCESS_SQL | MEDIA_DOWNLOAD_SQL | IP_ALLOWLIST_SQL | IMAGE_8K_USAGE_SQL | OPS_ALERT_SILENCES_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):
@@ -148,6 +151,8 @@ def apply(files, execute, query, app_role):
                 ownership = '\n'.join(f'ALTER TABLE {table} OWNER TO "{app_role}";' for table in ('mcp_oauth_grants', 'mcp_oauth_codes', 'mcp_oauth_credentials'))
             if name == '264_login_protection.sql':
                 ownership = f'ALTER TABLE login_ip_bans OWNER TO "{app_role}";'
+            if name in OPS_ALERT_SILENCES_SQL:
+                ownership = f'ALTER TABLE ops_alert_silences OWNER TO "{app_role}";'
             if name in BILLING_SQL:
                 ownership = '\n'.join(f'ALTER TABLE {table} OWNER TO "{app_role}";' for table in BILLING_TABLES)
                 ownership += f'\nALTER FUNCTION billing_apply_credit() OWNER TO "{app_role}";'

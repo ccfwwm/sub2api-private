@@ -112,9 +112,14 @@ class ReviewedUpgradeTests(unittest.TestCase):
         before = {**self.target, **upgrade.BUSINESS_ACCESS_SQL, **upgrade.MEDIA_DOWNLOAD_SQL}
         target = {**before, **upgrade.IMAGE_8K_USAGE_REVIEWED_SQL}
         files = upgrade.validate(upgrade.IMAGE_8K_USAGE_RELEASE, before, target, self.sql)
-        self.assertEqual([row[0] for row in files], ['272_login_ip_allowlist_manual_sync.sql', name])
+        self.assertEqual([row[0] for row in files], [
+            '255_recreate_ops_alert_silences.sql',
+            '272_login_ip_allowlist_manual_sync.sql',
+            name,
+        ])
         for version, inventory in [
             ('v1.5.22', target),
+            (upgrade.IMAGE_8K_USAGE_RELEASE, {**target, '255_recreate_ops_alert_silences.sql': 'f' * 64}),
             (upgrade.IMAGE_8K_USAGE_RELEASE, {**target, name: 'f' * 64}),
             (upgrade.IMAGE_8K_USAGE_RELEASE, {**target, '001_init.sql': 'f' * 64}),
             (upgrade.IMAGE_8K_USAGE_RELEASE, {**target, '274_extra.sql': 'f' * 64}),
@@ -123,14 +128,20 @@ class ReviewedUpgradeTests(unittest.TestCase):
                 upgrade.validate(version, before, inventory, self.sql)
         executed = []
         upgrade.apply(files, lambda _, sql: executed.append(sql), None, 'app')
-        self.assertEqual(len(executed), 2)
-        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('272_login_ip_allowlist_manual_sync.sql'", executed[0])
-        self.assertIn("'8K'", executed[1])
-        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('273_allow_8k_image_usage.sql'", executed[1])
-        self.assertTrue(executed[1].endswith('COMMIT;'))
+        self.assertEqual(len(executed), 3)
+        self.assertIn('CREATE TABLE IF NOT EXISTS ops_alert_silences', executed[0])
+        self.assertIn('ALTER TABLE ops_alert_silences OWNER TO "app";', executed[0])
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('255_recreate_ops_alert_silences.sql'", executed[0])
+        self.assertTrue(executed[0].endswith('COMMIT;'))
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('272_login_ip_allowlist_manual_sync.sql'", executed[1])
+        self.assertIn("'8K'", executed[2])
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('273_allow_8k_image_usage.sql'", executed[2])
+        self.assertTrue(executed[2].endswith('COMMIT;'))
 
         resumed = upgrade.validate(upgrade.IMAGE_8K_USAGE_RELEASE, {**before, **upgrade.IP_ALLOWLIST_SQL}, target, self.sql)
-        self.assertEqual([row[0] for row in resumed], [name])
+        self.assertEqual([row[0] for row in resumed], ['255_recreate_ops_alert_silences.sql', name])
+        resumed = upgrade.validate(upgrade.IMAGE_8K_USAGE_RELEASE, {**before, **upgrade.OPS_ALERT_SILENCES_SQL}, target, self.sql)
+        self.assertEqual([row[0] for row in resumed], ['272_login_ip_allowlist_manual_sync.sql', name])
 
     def test_billing_migration_bound_to_reviewed_candidate(self):
         target = {**self.before, **upgrade.BILLING_SQL}
