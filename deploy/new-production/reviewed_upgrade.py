@@ -46,6 +46,11 @@ IP_ALLOWLIST_RELEASE = 'v1.5.18'
 IP_ALLOWLIST_SQL = {
     '272_login_ip_allowlist_manual_sync.sql': '0abce3cab1343c74e02616546efcc4df2f5433d90062465aeba5b59a3fa15f7b',
 }
+IMAGE_8K_USAGE_RELEASE = 'v1.5.23'
+IMAGE_8K_USAGE_SQL = {
+    '273_allow_8k_image_usage.sql': 'fe1d0049c6207d3bfe7f58f125105f71020979dc757bf7fa45a33c8875a6fec7',
+}
+IMAGE_8K_USAGE_REVIEWED_SQL = {**IP_ALLOWLIST_SQL, **IMAGE_8K_USAGE_SQL}
 BUSINESS_ACCESS_SQL = {
     '269_add_group_user_concurrency_limit.sql': 'cd4dec9f10d0f28938c3b98197f22bf6a3299df1fa169d739bef86886502d633',
     '270_add_business_roles.sql': 'dbec96e4a5bf22792dd5492011b2e9d9e1819da73b4b21211c4901f00223a1a6',
@@ -92,6 +97,11 @@ def validate(version, before, target, folder):
         inventory = MEDIA_DOWNLOAD_SQL
     elif version == IP_ALLOWLIST_RELEASE:
         inventory = IP_ALLOWLIST_SQL
+    elif version == IMAGE_8K_USAGE_RELEASE:
+        # v1.5.17 is the last published production release. It predates the
+        # allowlist migration, so a direct v1.5.23 upgrade may need both 272
+        # and 273. If 272 is already present, only 273 is returned below.
+        inventory = IMAGE_8K_USAGE_REVIEWED_SQL
     elif version and version == reviewed_login_firewall_release():
         inventory = LOGIN_FIREWALL_SEALED
     else:
@@ -118,7 +128,7 @@ def apply(files, execute, query, app_role):
     if not re.fullmatch('[a-z_][a-z0-9_]*', app_role):
         raise ValueError('invalid application role')
     for name, digest, sql in files:
-        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL | BILLING_SQL | IMAGE_8K_SQL | IMAGE_8K_DUPLICATE_SQL | BUSINESS_ACCESS_SQL | MEDIA_DOWNLOAD_SQL | IP_ALLOWLIST_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
+        if (SEALED | RETENTION_SQL | LOGIN_FIREWALL_SEALED | OLLAMA_SQL | GPTIMAGE_SQL | BILLING_SQL | IMAGE_8K_SQL | IMAGE_8K_DUPLICATE_SQL | BUSINESS_ACCESS_SQL | MEDIA_DOWNLOAD_SQL | IP_ALLOWLIST_SQL | IMAGE_8K_USAGE_SQL).get(name) != digest or hashlib.sha256(sql.encode()).hexdigest() != digest:
             raise ValueError('unsealed migration')
         record = f"INSERT INTO schema_migrations(filename,checksum) VALUES('{name}','{digest}');"
         if name.endswith('_notx.sql'):

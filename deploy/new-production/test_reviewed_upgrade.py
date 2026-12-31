@@ -107,6 +107,31 @@ class ReviewedUpgradeTests(unittest.TestCase):
         self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('272_login_ip_allowlist_manual_sync.sql'", executed[0])
         self.assertTrue(executed[0].endswith('COMMIT;'))
 
+    def test_image_8k_usage_constraint_bound_to_v1523(self):
+        name = '273_allow_8k_image_usage.sql'
+        before = {**self.target, **upgrade.BUSINESS_ACCESS_SQL, **upgrade.MEDIA_DOWNLOAD_SQL}
+        target = {**before, **upgrade.IMAGE_8K_USAGE_REVIEWED_SQL}
+        files = upgrade.validate(upgrade.IMAGE_8K_USAGE_RELEASE, before, target, self.sql)
+        self.assertEqual([row[0] for row in files], ['272_login_ip_allowlist_manual_sync.sql', name])
+        for version, inventory in [
+            ('v1.5.22', target),
+            (upgrade.IMAGE_8K_USAGE_RELEASE, {**target, name: 'f' * 64}),
+            (upgrade.IMAGE_8K_USAGE_RELEASE, {**target, '001_init.sql': 'f' * 64}),
+            (upgrade.IMAGE_8K_USAGE_RELEASE, {**target, '274_extra.sql': 'f' * 64}),
+        ]:
+            with self.subTest(version=version, inventory=inventory), self.assertRaises(ValueError):
+                upgrade.validate(version, before, inventory, self.sql)
+        executed = []
+        upgrade.apply(files, lambda _, sql: executed.append(sql), None, 'app')
+        self.assertEqual(len(executed), 2)
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('272_login_ip_allowlist_manual_sync.sql'", executed[0])
+        self.assertIn("'8K'", executed[1])
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('273_allow_8k_image_usage.sql'", executed[1])
+        self.assertTrue(executed[1].endswith('COMMIT;'))
+
+        resumed = upgrade.validate(upgrade.IMAGE_8K_USAGE_RELEASE, {**before, **upgrade.IP_ALLOWLIST_SQL}, target, self.sql)
+        self.assertEqual([row[0] for row in resumed], [name])
+
     def test_billing_migration_bound_to_reviewed_candidate(self):
         target = {**self.before, **upgrade.BILLING_SQL}
         files = upgrade.validate(upgrade.BILLING_RELEASE, self.before, target, self.sql)
