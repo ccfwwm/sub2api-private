@@ -143,6 +143,46 @@ class ReviewedUpgradeTests(unittest.TestCase):
         resumed = upgrade.validate(upgrade.IMAGE_8K_USAGE_RELEASE, {**before, **upgrade.OPS_ALERT_SILENCES_SQL}, target, self.sql)
         self.assertEqual([row[0] for row in resumed], ['272_login_ip_allowlist_manual_sync.sql', name])
 
+    def test_login_allowlist_repair_bound_to_v1524(self):
+        previous = {
+            **self.before,
+            **upgrade.BUSINESS_ACCESS_SQL,
+            **upgrade.MEDIA_DOWNLOAD_SQL,
+            **upgrade.IMAGE_8K_USAGE_REVIEWED_SQL,
+        }
+        target = {**previous, **upgrade.LOGIN_ALLOWLIST_FIX_SQL}
+        files = upgrade.validate(upgrade.LOGIN_ALLOWLIST_FIX_RELEASE, previous, target, self.sql)
+        self.assertEqual([row[0] for row in files], list(upgrade.LOGIN_ALLOWLIST_FIX_SQL))
+        for version, inventory in [
+            ('v1.5.23', target),
+            (upgrade.LOGIN_ALLOWLIST_FIX_RELEASE, {**target, next(iter(upgrade.LOGIN_ALLOWLIST_FIX_SQL)): 'f' * 64}),
+            (upgrade.LOGIN_ALLOWLIST_FIX_RELEASE, {**target, '001_init.sql': 'f' * 64}),
+            (upgrade.LOGIN_ALLOWLIST_FIX_RELEASE, {**target, '274_unreviewed.sql': 'f' * 64}),
+        ]:
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                upgrade.validate(version, previous, inventory, self.sql)
+        executed = []
+        upgrade.apply(files, lambda _, sql: executed.append(sql), None, 'sub2api_app')
+        self.assertEqual(len(executed), 1)
+        self.assertIn('GRANT SELECT, INSERT, DELETE ON TABLE login_ip_allowlist TO "sub2api_app";', executed[0])
+        self.assertIn('GRANT USAGE ON SEQUENCE login_ip_allowlist_id_seq TO "sub2api_app";', executed[0])
+        self.assertIn("INSERT INTO schema_migrations(filename,checksum) VALUES('274_login_allowlist_permissions_and_firewall_ack.sql'", executed[0])
+        self.assertTrue(executed[0].endswith('COMMIT;'))
+
+        from_v1517 = {
+            **self.before,
+            **upgrade.BUSINESS_ACCESS_SQL,
+            **upgrade.MEDIA_DOWNLOAD_SQL,
+        }
+        direct_target = {**from_v1517, **upgrade.LOGIN_ALLOWLIST_FIX_REVIEWED_SQL}
+        direct = upgrade.validate(upgrade.LOGIN_ALLOWLIST_FIX_RELEASE, from_v1517, direct_target, self.sql)
+        self.assertEqual([row[0] for row in direct], [
+            '255_recreate_ops_alert_silences.sql',
+            '272_login_ip_allowlist_manual_sync.sql',
+            '273_allow_8k_image_usage.sql',
+            '274_login_allowlist_permissions_and_firewall_ack.sql',
+        ])
+
     def test_billing_migration_bound_to_reviewed_candidate(self):
         target = {**self.before, **upgrade.BILLING_SQL}
         files = upgrade.validate(upgrade.BILLING_RELEASE, self.before, target, self.sql)

@@ -264,15 +264,8 @@ func (s *Store) BanReservedLogin(ctx context.Context, ip netip.Addr) (bool, erro
 }
 
 func (s *Store) Blocked(ctx context.Context, ip netip.Addr) (bool, error) {
-	allowed, err := s.IsAllowlisted(ctx, ip)
-	if err != nil {
-		return false, err
-	}
-	if allowed {
-		return false, nil
-	}
 	var active bool
-	err = s.db.QueryRowContext(ctx, "SELECT active FROM login_ip_bans WHERE ip = $1::inet", ip.String()).Scan(&active)
+	err := s.db.QueryRowContext(ctx, "SELECT active FROM login_ip_bans WHERE ip = $1::inet", ip.String()).Scan(&active)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -361,8 +354,7 @@ func (s *Store) queryBans(ctx context.Context, query string, args ...any) ([]Ban
 }
 
 func (s *Store) Acknowledge(ctx context.Context, ban Ban, firewall, nginx string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE login_ip_bans SET firewall_status = $3, nginx_status = $4,
-		sync_requested = CASE WHEN NOT active AND $3 = 'applied' AND $4 = 'applied' THEN false ELSE sync_requested END
+	_, err := s.db.ExecContext(ctx, `UPDATE login_ip_bans SET firewall_status = $3, nginx_status = $4
 		WHERE ip = $1::inet AND revision = $2`, ban.IP, ban.Revision, firewall, nginx)
 	return err
 }

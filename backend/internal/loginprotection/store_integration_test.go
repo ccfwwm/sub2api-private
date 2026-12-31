@@ -36,6 +36,42 @@ func TestPostgresBanTransitions(t *testing.T) {
 			require.NoError(t, err)
 		}
 	}
+	_, err = db.ExecContext(ctx, `CREATE ROLE login_protection_test_app;
+		CREATE ROLE login_firewall_test_agent;
+		ALTER TABLE login_ip_bans OWNER TO login_protection_test_app;
+		INSERT INTO login_ip_bans
+		(ip, active, sync_requested, reason, firewall_status, nginx_status)
+		VALUES ('198.51.100.1'::inet, false, true, 'completed legacy unban', 'applied', 'applied'),
+		       ('198.51.100.2'::inet, false, true, 'pending legacy unban', 'applied', 'failed'),
+		       ('198.51.100.45'::inet, false, true, 'agent acknowledgement', 'pending', 'pending');`)
+	require.NoError(t, err)
+	migration, err := migrations.FS.ReadFile("274_login_allowlist_permissions_and_firewall_ack.sql")
+	require.NoError(t, err)
+	for i := 0; i < 2; i++ {
+		_, err = db.ExecContext(ctx, string(migration))
+		require.NoError(t, err)
+	}
+	_, err = db.ExecContext(ctx, `GRANT SELECT ON settings TO login_protection_test_app;
+		GRANT SELECT ON login_ip_bans TO login_firewall_test_agent;
+		GRANT UPDATE (firewall_status, nginx_status) ON login_ip_bans TO login_firewall_test_agent;`)
+	require.NoError(t, err)
+	var completedRequested, pendingRequested, allowlistPrivileges, sequenceUsage, agentCanUpdateSync bool
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT
+		(SELECT sync_requested FROM login_ip_bans WHERE ip = '198.51.100.1'),
+		(SELECT sync_requested FROM login_ip_bans WHERE ip = '198.51.100.2'),
+		(has_table_privilege('login_protection_test_app', 'login_ip_allowlist', 'SELECT') AND
+		 has_table_privilege('login_protection_test_app', 'login_ip_allowlist', 'INSERT') AND
+		 has_table_privilege('login_protection_test_app', 'login_ip_allowlist', 'DELETE')),
+		has_sequence_privilege('login_protection_test_app', 'login_ip_allowlist_id_seq', 'USAGE'),
+		has_column_privilege('login_firewall_test_agent', 'login_ip_bans', 'sync_requested', 'UPDATE')`).
+		Scan(&completedRequested, &pendingRequested, &allowlistPrivileges, &sequenceUsage, &agentCanUpdateSync))
+	require.False(t, completedRequested)
+	require.True(t, pendingRequested)
+	require.True(t, allowlistPrivileges)
+	require.True(t, sequenceUsage)
+	require.False(t, agentCanUpdateSync)
+	_, err = db.ExecContext(ctx, `DELETE FROM login_ip_bans WHERE ip IN ('198.51.100.1','198.51.100.2')`)
+	require.NoError(t, err)
 	store := NewStore(db)
 	settings := DefaultSettings()
 	settings.AutoBanEnabled = true
@@ -45,6 +81,47 @@ func TestPostgresBanTransitions(t *testing.T) {
 	_, err = db.ExecContext(ctx, "UPDATE users SET email='normal@example.net'")
 	require.NoError(t, err)
 	require.NoError(t, store.SaveSettings(ctx, settings))
+	db.SetMaxOpenConns(1)
+	_, err = db.ExecContext(ctx, `SET ROLE login_protection_test_app`)
+	require.NoError(t, err)
+	privilegedEntry, err := store.AddAllowlist(ctx, "198.51.100.0/24", "VIP network")
+	require.NoError(t, err)
+	blocked, err := store.BanReservedLogin(ctx, netip.MustParseAddr("198.51.100.42"))
+	require.NoError(t, err)
+	require.False(t, blocked)
+	require.NoError(t, store.DeleteAllowlist(ctx, privilegedEntry.ID))
+	blockedVIP, err := store.AddAllowlist(ctx, "198.51.100.44/32", "VIP address")
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `RESET ROLE`)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `INSERT INTO login_ip_bans
+		(ip, active, sync_requested, reason, firewall_status, nginx_status)
+		VALUES ('198.51.100.44'::inet, true, false, 'existing ban', 'not_requested', 'not_requested');
+		REVOKE SELECT ON login_ip_allowlist FROM login_protection_test_app`)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `SET ROLE login_protection_test_app`)
+	require.NoError(t, err)
+	blocked, err = store.Blocked(ctx, netip.MustParseAddr("198.51.100.44"))
+	require.NoError(t, err)
+	require.True(t, blocked)
+	_, err = db.ExecContext(ctx, `RESET ROLE`)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `GRANT SELECT ON login_ip_allowlist TO login_protection_test_app`)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `DELETE FROM login_ip_allowlist WHERE id = $1`, blockedVIP.ID)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `DELETE FROM login_ip_bans WHERE ip = '198.51.100.44'`)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `SET ROLE login_firewall_test_agent`)
+	require.NoError(t, err)
+	require.NoError(t, store.Acknowledge(ctx, Ban{IP: "198.51.100.45", Revision: 1}, "applied", "applied"))
+	_, err = db.ExecContext(ctx, `RESET ROLE`)
+	require.NoError(t, err)
+	db.SetMaxOpenConns(0)
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT sync_requested FROM login_ip_bans WHERE ip = '198.51.100.45'`).Scan(&completedRequested))
+	require.False(t, completedRequested)
+	_, err = db.ExecContext(ctx, `DELETE FROM login_ip_bans WHERE ip = '198.51.100.45'`)
+	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, "UPDATE users SET email='Admin-new@example.net'")
 	var pgErr *pq.Error
 	require.ErrorAs(t, err, &pgErr)
@@ -54,12 +131,12 @@ func TestPostgresBanTransitions(t *testing.T) {
 	defer func() { _ = listener.Close() }()
 	require.NoError(t, listener.Listen(NotifyChannel))
 	ip := netip.MustParseAddr("2001:db8:1234::10")
-	event := func() {
+	event := func(expected string) {
 		t.Helper()
 		select {
 		case notice := <-listener.Notify:
 			require.NotNil(t, notice)
-			require.Equal(t, ip.String(), notice.Extra)
+			require.Equal(t, expected, notice.Extra)
 		case <-time.After(3 * time.Second):
 			t.Fatal("no notification for login ban")
 		}
@@ -71,7 +148,7 @@ func TestPostgresBanTransitions(t *testing.T) {
 	allowlistedIPv4, err := store.AddAllowlist(ctx, "198.51.100.0/24", "test IPv4 range")
 	require.NoError(t, err)
 	require.Equal(t, "198.51.100.0/24", allowlistedIPv4.Network)
-	blocked, err := store.BanReservedLogin(ctx, netip.MustParseAddr("198.51.100.42"))
+	blocked, err = store.BanReservedLogin(ctx, netip.MustParseAddr("198.51.100.42"))
 	require.NoError(t, err)
 	require.False(t, blocked)
 	_, err = store.BanByIP(ctx, "198.51.100.42")
@@ -99,17 +176,20 @@ func TestPostgresBanTransitions(t *testing.T) {
 
 	allowlistedExisting, err = store.AddAllowlist(ctx, "203.0.113.0/24", "remove synchronized ban")
 	require.NoError(t, err)
-	event()
+	event("203.0.113.10")
 	removed, err := store.BanByIP(ctx, "203.0.113.10")
 	require.NoError(t, err)
 	require.False(t, removed.Active)
 	require.True(t, removed.SyncRequested)
 	require.Equal(t, "pending", removed.FirewallStatus)
 	require.Equal(t, "pending", removed.NginxStatus)
+	require.NoError(t, store.Acknowledge(ctx, removed, "applied", "applied"))
+	removed, err = store.BanByIP(ctx, "203.0.113.10")
+	require.NoError(t, err)
+	require.False(t, removed.SyncRequested)
 	require.NoError(t, store.DeleteAllowlist(ctx, allowlistedExisting.ID))
 
-	// A stored active ban is still ignored by application checks while its IP
-	// is allowlisted.
+	// An allowlist entry prevents creating a ban but does not bypass an active ban.
 	allowlistedSingle, err := store.AddAllowlist(ctx, "192.0.2.10", "single address")
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `ALTER TABLE login_ip_bans DISABLE TRIGGER login_ip_ban_notice;
@@ -120,7 +200,7 @@ func TestPostgresBanTransitions(t *testing.T) {
 	require.NoError(t, err)
 	blocked, err = store.Blocked(ctx, netip.MustParseAddr("192.0.2.10"))
 	require.NoError(t, err)
-	require.False(t, blocked)
+	require.True(t, blocked)
 	require.NoError(t, store.DeleteAllowlist(ctx, allowlistedSingle.ID))
 
 	yes, err := store.BanReservedLogin(ctx, ip)
@@ -139,13 +219,13 @@ func TestPostgresBanTransitions(t *testing.T) {
 	yes, err = store.Resync(ctx, ip, automatic.Revision)
 	require.NoError(t, err)
 	require.True(t, yes)
-	event()
+	event(ip.String())
 	yes, err = store.BanReservedLogin(ctx, ip)
 	require.NoError(t, err)
 	require.False(t, yes)
 	initial, err := store.BanByIP(ctx, ip.String())
 	require.NoError(t, err)
-	require.EqualValues(t, 1, initial.Revision)
+	require.EqualValues(t, 2, initial.Revision)
 	require.True(t, initial.Active)
 	require.NoError(t, store.Acknowledge(ctx, initial, "applied", "failed"))
 	outstanding, err := store.OutstandingAfter(ctx, "", 10)
@@ -154,7 +234,7 @@ func TestPostgresBanTransitions(t *testing.T) {
 	yes, err = store.Unban(ctx, ip, initial.Revision)
 	require.NoError(t, err)
 	require.True(t, yes)
-	event()
+	event(ip.String())
 	require.NoError(t, store.Acknowledge(ctx, initial, "applied", "applied"))
 	unban, err := store.BanByIP(ctx, ip.String())
 	require.NoError(t, err)
@@ -163,7 +243,7 @@ func TestPostgresBanTransitions(t *testing.T) {
 	yes, err = store.BanReservedLogin(ctx, ip)
 	require.NoError(t, err)
 	require.True(t, yes)
-	event()
+	event(ip.String())
 
 	_, err = db.ExecContext(ctx, `ALTER TABLE login_ip_bans DISABLE TRIGGER login_ip_ban_notice;
 		INSERT INTO login_ip_bans (ip, active, reason, firewall_status, nginx_status)
@@ -176,7 +256,7 @@ func TestPostgresBanTransitions(t *testing.T) {
 	require.Equal(t, ip.String(), outstanding[0].IP)
 	items, summary, err := store.List(ctx, 1, 20)
 	require.NoError(t, err)
-	require.Equal(t, BanSummary{Total: 5001, Outstanding: 1}, summary)
+	require.Equal(t, BanSummary{Total: 5003, Outstanding: 1}, summary)
 	require.Len(t, items, 20)
 	_, err = db.ExecContext(ctx, "UPDATE login_ip_bans SET updated_at = now()-interval '2 minutes' WHERE ip=$1", ip.String())
 	require.NoError(t, err)
@@ -188,18 +268,18 @@ func TestPostgresBanTransitions(t *testing.T) {
 	require.NoError(t, store.Acknowledge(ctx, current, "applied", "failed"))
 	_, summary, err = store.List(ctx, 2, 20)
 	require.NoError(t, err)
-	require.Equal(t, BanSummary{Total: 5001, Outstanding: 1, Failed: 1}, summary)
+	require.Equal(t, BanSummary{Total: 5003, Outstanding: 1, Failed: 1}, summary)
 	retried, err := store.RetryOutstanding(ctx)
 	require.NoError(t, err)
 	require.EqualValues(t, 1, retried)
-	event()
+	event(ip.String())
 	yes, err = store.Unban(ctx, ip, current.Revision)
 	require.NoError(t, err)
 	require.False(t, yes)
 	yes, err = store.Unban(ctx, ip, 0)
 	require.NoError(t, err)
 	require.True(t, yes)
-	event()
+	event(ip.String())
 	yes, err = store.Resync(ctx, ip, initial.Revision)
 	require.NoError(t, err)
 	require.False(t, yes)
@@ -208,12 +288,12 @@ func TestPostgresBanTransitions(t *testing.T) {
 	yes, err = store.Resync(ctx, ip, current.Revision)
 	require.NoError(t, err)
 	require.True(t, yes)
-	event()
+	event(ip.String())
 	current, err = store.BanByIP(ctx, ip.String())
 	require.NoError(t, err)
 	require.False(t, current.Active)
 	require.NoError(t, store.Acknowledge(ctx, current, "applied", "applied"))
 	_, summary, err = store.List(ctx, 1, 20)
 	require.NoError(t, err)
-	require.Equal(t, BanSummary{Total: 5001}, summary)
+	require.Equal(t, BanSummary{Total: 5003}, summary)
 }
