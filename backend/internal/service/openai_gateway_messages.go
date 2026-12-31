@@ -1109,20 +1109,6 @@ func (s *OpenAIGatewayService) readOpenAICompatBufferedTerminal(
 	}
 }
 
-// readOpenAICompatBufferedTerminalWithImages preserves the compatibility
-// helper used by buffered-response tests and older callers. Image accounting
-// for the active production path remains owned by its response handler.
-func (s *OpenAIGatewayService) readOpenAICompatBufferedTerminalWithImages(
-	resp *http.Response,
-	c *gin.Context,
-	account *Account,
-	logPrefix string,
-	requestID string,
-) (*apicompat.ResponsesResponse, OpenAIUsage, *apicompat.BufferedResponseAccumulator, openAICompatPriorModelAudit, string, []byte, *openAIImageOutputCounter, error) {
-	response, usage, acc, prior, eventType, rawPayload, err := s.readOpenAICompatBufferedTerminal(resp, c, account, logPrefix, requestID)
-	return response, usage, acc, prior, eventType, rawPayload, newOpenAIImageOutputCounter(), err
-}
-
 // handleAnthropicStreamingResponse reads Responses SSE events from upstream,
 // converts each to Anthropic SSE events, and writes them to the client.
 // When StreamKeepaliveInterval is configured, it uses a goroutine + channel
@@ -1638,15 +1624,16 @@ func writeAnthropicErrorWithCode(c *gin.Context, statusCode int, errType, messag
 		}
 		return
 	}
-	errorBody := gin.H{
-		"type": "error",
-		"error": gin.H{
-			"type":    errType,
-			"message": message,
-		},
+	anthropicError := gin.H{
+		"type":    errType,
+		"message": message,
 	}
 	if strings.TrimSpace(code) != "" {
-		errorBody["error"].(gin.H)["code"] = code
+		anthropicError["code"] = code
+	}
+	errorBody := gin.H{
+		"type":  "error",
+		"error": anthropicError,
 	}
 	c.JSON(statusCode, errorBody)
 }
@@ -1660,15 +1647,16 @@ func buildAnthropicStreamErrorSSE(errType, message string) string {
 }
 
 func buildAnthropicStreamErrorSSEWithCode(errType, message, code string) string {
-	errorBody := gin.H{
-		"type": "error",
-		"error": gin.H{
-			"type":    errType,
-			"message": message,
-		},
+	anthropicError := gin.H{
+		"type":    errType,
+		"message": message,
 	}
 	if strings.TrimSpace(code) != "" {
-		errorBody["error"].(gin.H)["code"] = code
+		anthropicError["code"] = code
+	}
+	errorBody := gin.H{
+		"type":  "error",
+		"error": anthropicError,
 	}
 	payload, err := json.Marshal(errorBody)
 	if err != nil {

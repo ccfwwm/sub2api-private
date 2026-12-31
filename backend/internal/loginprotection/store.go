@@ -162,7 +162,6 @@ type AllowlistEntry struct {
 const outstanding = "sync_requested AND (firewall_status <> 'applied' OR nginx_status <> 'applied')"
 const banFields = "host(ip), active, sync_requested, reason, banned_at, updated_at, revision, firewall_status, nginx_status"
 const enqueue = "revision = login_ip_bans.revision + 1, sync_requested = true, firewall_status = 'pending', nginx_status = 'pending', updated_at = now()"
-const notRequested = "firewall_status = 'not_requested', nginx_status = 'not_requested'"
 
 func scanBan(row interface{ Scan(...any) error }) (Ban, error) {
 	var b Ban

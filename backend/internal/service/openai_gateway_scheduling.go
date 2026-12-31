@@ -1444,7 +1444,8 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 						} else {
 							result, err := s.tryAcquireAccountSlot(ctx, accountID, account.Concurrency)
 							if err == nil && result != nil && result.Acquired {
-								selection, selectErr := s.newAcquiredSelectionResult(ctx, groupID, account, result.ReleaseFunc)
+								var selection *AccountSelectionResult
+								_, selectErr := s.newAcquiredSelectionResult(ctx, groupID, account, result.ReleaseFunc)
 								if selectErr != nil {
 									return nil, selectErr
 								}
