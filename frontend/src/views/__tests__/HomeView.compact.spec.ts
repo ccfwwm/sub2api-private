@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
 import HomeView from '../HomeView.vue'
+import zhLanding from '@/i18n/locales/zh/landing'
+import enLanding from '@/i18n/locales/en/landing'
 
 const { appStore, authStore } = vi.hoisted(() => ({
   appStore: {
@@ -194,19 +197,99 @@ describe('HomeView compact mode', () => {
     const wrapper = mountHome({ model_plaza_enabled: enabled, model_plaza_require_auth: requiresAuth })
     expect(Boolean(modelPlazaDestination(wrapper))).toBe(visible)
     const links = wrapper.get('.hero-map').findAllComponents(RouterLinkStub).map(link => link.props('to'))
-    expect(links.filter(link => link === '/model-plaza?embedded=1')).toHaveLength(visible ? 8 : 0)
-    expect(links).toContain('/media-capabilities')
+    expect(links).toEqual(visible ? Array(9).fill('/model-plaza?embedded=1') : [])
   })
 
-  it('groups the three product links after the hero and keeps the example expandable', async () => {
+  it('links to the canvas instead of a separate media directory in compact mode', () => {
+    const links = mountHome({ compact_home_enabled: true }).findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    expect(links).toContain('/creative-studio?application=canvas')
+    expect(links).not.toContain('/media-capabilities')
+  })
+
+  it.each([false, true])('gives all four products their own sections and working links for signed-in=%s', (signedIn) => {
+    authStore.isAuthenticated = signedIn
+    const wrapper = mountHome({})
+    const products = wrapper.get('.hero + #products')
+    const sections = products.findAll('section.product')
+    const jumps = products.findAll('nav a')
+    expect(sections.map(section => section.get('h2').text())).toEqual([
+      'home.orbit.creativeStudio', 'home.orbit.studio', 'home.orbit.science', 'home.orbit.coding',
+    ])
+    expect(jumps).toHaveLength(4)
+    sections.forEach((section, index) => {
+      expect(jumps[index].attributes('href')).toBe('#' + section.attributes('id'))
+      expect(jumps[index].text()).toBe(section.get('h2').text())
+      expect(section.attributes('aria-labelledby')).toBe(section.get('h2').attributes('id'))
+      expect(section.findAll('li')).toHaveLength(3)
+      expect(section.findAll('.product-action')).toHaveLength(1)
+      expect(section.get('img').attributes()).toMatchObject({
+        loading: 'lazy', fetchpriority: 'low', width: '1200', height: '800',
+      })
+    })
+    expect(products.get('#creative-studio').findAll('li').map(tool => tool.text())).toEqual([
+      'home.orbit.createImages', 'home.orbit.createVideo', 'home.orbit.createAudio',
+    ])
+    expect(products.get('#coding').findAll('li').map(tool => tool.text())).toEqual([
+      'home.orbit.claudeCode', 'home.orbit.codex', 'home.orbit.openCode',
+    ])
+    expect(products.findAllComponents(RouterLinkStub).map(link => link.props('to')))
+      .toEqual(['/creative-studio?application=canvas', '/presentations', '/keys'])
+    expect(products.get('#science .product-type').text()).toBe('home.orbit.scienceCategory')
+    expect(products.get('#science .product-description').text()).toBe('home.orbit.scienceSummary')
+    expect(products.get('#science .product-action').attributes('href')).toBe('https://zerowallscience.org/')
+    wrapper.unmount()
+  })
+
+  it('names ZeroWall Science consistently and describes its research workspace', () => {
+    expect(zhLanding.home.orbit.science).toBe('ZeroWall Science')
+    expect(enLanding.home.orbit.science).toBe('ZeroWall Science')
+    expect(zhLanding.home.orbit.scienceCategory).toContain('医学与生命科学')
+    expect(enLanding.home.orbit.scienceCategory).toContain('medicine and life sciences')
+  })
+
+  it('defers each illustration separately and keeps actions usable if an image fails', async () => {
+    const observers: ((visible: boolean) => void)[] = []
+    const disconnect = vi.fn()
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private callback: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe(element: Element) {
+        if (element.matches('.product-scene')) {
+          observers.push(visible => this.callback([{ isIntersecting: visible }]))
+        }
+      }
+      disconnect = disconnect
+    })
+    const wrapper = mountHome({})
+    try {
+      const scenes = wrapper.findAll('.product-scene')
+      expect(observers).toHaveLength(4)
+      observers.forEach(show => show(false))
+      await nextTick()
+      expect(wrapper.findAll('.product-scene img[src]')).toHaveLength(0)
+
+      observers[3](true)
+      await nextTick()
+      expect(wrapper.findAll('.product-scene img[src]')).toHaveLength(1)
+      await scenes[3].get('img').trigger('load')
+      expect(scenes[3].classes()).toContain('loaded')
+
+      observers[0](true)
+      await nextTick()
+      expect(scenes[0].get('img').attributes('src')).toBeTruthy()
+      expect(disconnect).toHaveBeenCalledTimes(2)
+      await scenes[0].get('img').trigger('error')
+      expect(scenes[0].classes()).toContain('failed')
+      expect(wrapper.get('#creative-studio .product-action').text()).toBe('home.orbit.enterStudio')
+      expect(scenes[3].classes()).toContain('loaded')
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps the API example expandable below the products', async () => {
     const wrapper = mountHome({ api_base_url: 'https://gateway.example.com/v1/' })
     const landing = wrapper.get('[data-testid="default-home"]')
-    expect(landing.findAll('.hero + #products .product h3').map(heading => heading.text())).toEqual([
-      'home.orbit.studio', 'home.orbit.science', 'home.orbit.media',
-    ])
-    expect(landing.get('#products').findAllComponents(RouterLinkStub).map(link => link.props('to')))
-      .toEqual(['/presentations', '/media-capabilities'])
-    expect(landing.get('#science').attributes('href')).toBe('https://zerowallscience.org/')
     expect(landing.get('#quickstart details').attributes('open')).toBeUndefined()
     await landing.get('#quickstart summary').trigger('click')
     expect(landing.get('#quickstart details').attributes('open')).toBeDefined()
@@ -218,7 +301,7 @@ describe('HomeView compact mode', () => {
   it.each(['', 'https://docs.example.com/'])('renders usable documentation links with doc_url=%s', async (docUrl) => {
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: ['/', '/home', '/dashboard', '/login', '/keys', '/presentations', '/media-capabilities', '/docs']
+      routes: ['/', '/home', '/dashboard', '/login', '/keys', '/creative-studio', '/presentations', '/docs']
         .map(path => ({ path, component: { template: '<div />' } })),
     })
     await router.push('/home')

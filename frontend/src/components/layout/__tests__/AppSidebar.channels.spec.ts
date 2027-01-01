@@ -49,6 +49,18 @@ describe('channel navigation', () => {
     vi.unstubAllGlobals()
   })
 
+  it.each([
+    [false, false], [false, true], [true, false], [true, true],
+  ])('keeps studio and task history without duplicate media navigation (admin=%s, simple=%s)', (admin, simple) => {
+    auth.isAdmin = admin
+    auth.isSimpleMode = simple
+    const paths = renderLinks()()
+    expect(paths).not.toContain('/media-capabilities')
+    expect(paths).toContain('/creative-studio?application=canvas')
+    expect(paths).toContain('/presentations')
+    expect(paths).toContain('/media-tasks')
+  })
+
   it.each([true, false])('honors both public switches independently in simple mode (admin=%s)', async (isAdmin) => {
     auth.isAdmin = isAdmin
     const links = renderLinks()

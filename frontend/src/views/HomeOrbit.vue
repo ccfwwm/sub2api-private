@@ -40,7 +40,7 @@
       <span class="orbit-moon orbit-moon-main" aria-hidden="true"></span>
       <span class="orbit-moon orbit-moon-inner" aria-hidden="true"></span>
       <component
-        :is="!compact && (model.id === 'seedance' || showModelPlazaEntry) ? RouterLink : 'span'"
+        :is="!compact && showModelPlazaEntry ? RouterLink : 'span'"
         v-for="model in models"
         :key="model.id"
         class="satellite"
@@ -49,7 +49,7 @@
         :title="model.name"
         :data-angle="model.angle"
         :style="model.position"
-        :to="compact ? undefined : model.id === 'seedance' ? '/media-capabilities' : showModelPlazaEntry ? '/model-plaza?embedded=1' : undefined"
+        :to="!compact && showModelPlazaEntry ? '/model-plaza?embedded=1' : undefined"
       >
         <span class="satellite-mark" aria-hidden="true"><span class="satellite-halo"></span><span class="satellite-glyph"></span></span>
         <span class="satellite-name">{{ model.name }}</span>
