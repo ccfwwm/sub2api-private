@@ -1,20 +1,21 @@
 <template>
   <AuthLayout portal>
-    <div class="space-y-6">
-      <!-- Title -->
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-          {{ t('auth.createAccount') }}
-        </h1>
-        <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-          {{ t('auth.signUpToStart', { siteName }) }}
+    <div class="auth-content">
+      <div class="auth-heading">
+        <h1>{{ t('auth.createAccount') }}</h1>
+        <p>
+          {{ t('auth.alreadyHaveAccount') }}
+          <router-link :to="registrationLink('/login', route.query.redirect)">
+            {{ t('auth.signIn') }}
+          </router-link>
         </p>
       </div>
-
-      <div v-if="settingsFailed" role="alert" class="space-y-2 text-sm text-red-600">
+      <div v-if="settingsFailed" role="alert" class="space-y-2 text-sm text-red-600 dark:text-red-300">
         <p>{{ t('recovery.settings') }}</p>
         <button type="button" class="btn btn-secondary" @click="loadAuthSettings(true)">{{ t('recovery.retry') }}</button>
       </div>
+
+      <p v-else-if="!settingsLoaded" role="status" class="text-sm text-gray-500">{{ t('common.loading') }}</p>
 
       <!-- Registration Disabled Message -->
       <div
@@ -32,7 +33,7 @@
       </div>
 
       <!-- Registration Form -->
-      <form v-else @submit.prevent="handleRegister" class="space-y-5">
+      <form v-else @submit.prevent="handleRegister" class="auth-form" :aria-busy="isLoading" @input="errorMessage = ''">
         <!-- Email Input -->
         <div>
           <label for="email" class="input-label">
@@ -47,15 +48,19 @@
               v-model="formData.email"
               type="email"
               required
-              autofocus
               autocomplete="email"
               :aria-invalid="Boolean(errors.email)"
+              :aria-describedby="errors.email ? 'email-error' : undefined"
+              @input="errors.email = ''"
               :disabled="registrationActionDisabled"
               class="input pl-11"
               :class="{ 'input-error': errors.email }"
               :placeholder="t('auth.emailPlaceholder')"
             />
           </div>
+          <p v-if="errors.email" id="email-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+            {{ errors.email }}
+          </p>
         </div>
 
         <!-- Password Input -->
@@ -74,7 +79,8 @@
               required
               autocomplete="new-password"
               :aria-invalid="Boolean(errors.password)"
-              aria-describedby="register-password-hint"
+              :aria-describedby="errors.password ? 'password-error register-password-hint' : 'register-password-hint'"
+              @input="errors.password = ''"
               :disabled="registrationActionDisabled"
               class="input pl-11 pr-11"
               :class="{ 'input-error': errors.password }"
@@ -92,6 +98,9 @@
               <Icon v-else name="eye" size="md" />
             </button>
           </div>
+          <p v-if="errors.password" id="password-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+            {{ errors.password }}
+          </p>
           <p id="register-password-hint" class="input-hint">
             {{ t('auth.passwordHint') }}
           </p>
@@ -113,6 +122,8 @@
               required
               autocomplete="new-password"
               :aria-invalid="Boolean(errors.confirmPassword)"
+              :aria-describedby="errors.confirmPassword ? 'confirmPassword-error' : undefined"
+              @input="errors.confirmPassword = ''"
               :disabled="registrationActionDisabled"
               class="input pl-11 pr-11"
               :class="{ 'input-error': errors.confirmPassword }"
@@ -130,6 +141,9 @@
               <Icon v-else name="eye" size="md" />
             </button>
           </div>
+          <p v-if="errors.confirmPassword" id="confirmPassword-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+            {{ errors.confirmPassword }}
+          </p>
         </div>
 
         <!-- Invitation Code Input (Required when enabled) -->
@@ -143,6 +157,9 @@
             </div>
             <input
               id="invitation_code"
+              aria-required="true"
+              :aria-invalid="Boolean(errors.invitation_code || invitationValidation.invalid)"
+              :aria-describedby="errors.invitation_code || invitationValidation.invalid ? 'invitation-error' : undefined"
               v-model="formData.invitation_code"
               type="text"
               :disabled="registrationActionDisabled"
@@ -168,6 +185,9 @@
               <Icon name="exclamationCircle" size="md" class="text-red-500" />
             </div>
           </div>
+          <p v-if="errors.invitation_code || invitationValidation.invalid" id="invitation-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+            {{ errors.invitation_code || invitationValidation.message }}
+          </p>
           <!-- Invitation code validation result -->
           <transition name="fade">
             <div v-if="invitationValidation.valid" class="mt-2 flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 dark:bg-green-900/20">
@@ -180,11 +200,15 @@
         </div>
 
         <!-- Affiliate Invitation Code Input (Optional) -->
-        <div v-else-if="affiliateEnabled" data-testid="affiliate-invitation-field">
-          <label for="affiliate_code" class="input-label">
-            {{ t('auth.invitationCodeLabel') }}
-            <span class="ml-1 text-xs font-normal text-gray-400 dark:text-dark-500">({{ t('common.optional') }})</span>
-          </label>
+        <details
+          v-else-if="affiliateEnabled"
+          data-testid="affiliate-invitation-field"
+          class="auth-option"
+          :open="affiliateExpanded"
+          @toggle="affiliateExpanded = ($event.target as HTMLDetailsElement).open"
+        >
+          <summary>{{ t('auth.portal.referral') }} ({{ t('common.optional') }})</summary>
+          <label for="affiliate_code" class="sr-only">{{ t('auth.portal.referral') }}</label>
           <div class="relative">
             <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
               <Icon name="key" size="md" class="text-gray-400 dark:text-dark-500" />
@@ -195,23 +219,28 @@
               type="text"
               :disabled="registrationActionDisabled"
               class="input pl-11"
-              :placeholder="t('auth.invitationCodePlaceholder')"
+              :placeholder="t('auth.portal.referral')"
             />
           </div>
-        </div>
+        </details>
 
         <!-- Promo Code Input (Optional) -->
-        <div v-if="promoCodeEnabled">
-          <label for="promo_code" class="input-label">
-            {{ t('auth.promoCodeLabel') }}
-            <span class="ml-1 text-xs font-normal text-gray-400 dark:text-dark-500">({{ t('common.optional') }})</span>
-          </label>
+        <details
+          v-if="promoCodeEnabled"
+          class="auth-option"
+          :open="promoExpanded"
+          @toggle="promoExpanded = ($event.target as HTMLDetailsElement).open"
+        >
+          <summary>{{ t('auth.promoCodeLabel') }} ({{ t('common.optional') }})</summary>
+          <label for="promo_code" class="sr-only">{{ t('auth.promoCodeLabel') }}</label>
           <div class="relative">
             <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
               <Icon name="gift" size="md" :class="promoValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'" />
             </div>
             <input
               id="promo_code"
+              :aria-invalid="promoValidation.invalid"
+              :aria-describedby="promoValidation.invalid ? 'promo-error' : undefined"
               v-model="formData.promo_code"
               type="text"
               :disabled="registrationActionDisabled"
@@ -237,6 +266,9 @@
               <Icon name="exclamationCircle" size="md" class="text-red-500" />
             </div>
           </div>
+          <p v-if="promoValidation.invalid" id="promo-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+            {{ promoValidation.message }}
+          </p>
           <!-- Promo code validation result -->
           <transition name="fade">
             <div v-if="promoValidation.valid" class="mt-2 flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 dark:bg-green-900/20">
@@ -246,7 +278,7 @@
               </span>
             </div>
           </transition>
-        </div>
+        </details>
 
         <!-- Turnstile Widget -->
         <div v-if="captchaEnabled" data-testid="registration-turnstile">
@@ -279,15 +311,20 @@
           @open="showAgreementModal = true"
         />
 
+        <p v-if="errors.turnstile" role="alert" class="text-sm text-red-600 dark:text-red-300">{{ errors.turnstile }}</p>
+        <p v-else-if="errorMessage" role="alert" class="text-sm text-red-600 dark:text-red-300">{{ errorMessage }}</p>
+        <p v-if="promoValidating || invitationValidating" class="text-sm text-gray-500 dark:text-dark-300" role="status">
+          {{ t(promoValidating ? 'auth.promoCodeValidating' : 'auth.invitationCodeValidating') }}
+        </p>
         <!-- Submit Button -->
         <button
           type="submit"
-          :disabled="registrationActionDisabled || (turnstileEnabled && !turnstileToken)"
+          :disabled="registrationActionDisabled || promoValidating || invitationValidating || (turnstileEnabled && !turnstileToken)"
           class="btn btn-primary w-full"
         >
           <svg
             v-if="isLoading"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin text-white"
+            class="-ml-1 mr-2 h-4 w-4 animate-spin"
             fill="none"
             viewBox="0 0 24 24"
           >
@@ -310,40 +347,43 @@
             isLoading
               ? t('auth.processing')
               : emailVerifyEnabled
-                ? t('auth.continue')
+                ? t('auth.portal.verifyEmail')
                 : t('auth.createAccount')
           }}
         </button>
-
       </form>
 
-      <div v-if="showOAuthLogin" class="space-y-3 pt-1">
+      <div v-if="registrationEnabled && showOAuthLogin" class="space-y-3 pt-1">
         <div class="flex items-center gap-3">
           <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-          <span class="text-xs text-gray-500 dark:text-dark-400">
+          <span class="auth-divider">
             {{ t('auth.oauthOrContinue') }}
           </span>
           <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
         </div>
 
-        <EmailOAuthButtons
-          :disabled="registrationActionDisabled"
-          :aff-code="formData.aff_code"
-          :promo-code="formData.promo_code"
-          :github-enabled="githubOAuthEnabled"
-          :google-enabled="googleOAuthEnabled"
-          :show-divider="false"
-          @start="handleOAuthStart"
-        />
+        <div v-if="showOAuthLogin && (githubOAuthEnabled || googleOAuthEnabled || linuxdoOAuthEnabled)" class="auth-providers">
+          <EmailOAuthButtons
+            compact
+            :disabled="registrationActionDisabled"
+            :aff-code="formData.aff_code"
+            :promo-code="formData.promo_code"
+            :github-enabled="githubOAuthEnabled"
+            :google-enabled="googleOAuthEnabled"
+            :show-divider="false"
+            @start="handleOAuthStart"
+          />
 
-        <LinuxDoOAuthSection
-          v-if="linuxdoOAuthEnabled"
-          :disabled="registrationActionDisabled"
-          :aff-code="formData.aff_code"
-          :promo-code="formData.promo_code"
-          :show-divider="false"
-          @start="handleOAuthStart"
-        />
+          <LinuxDoOAuthSection
+            compact
+            v-if="linuxdoOAuthEnabled"
+            :disabled="registrationActionDisabled"
+            :aff-code="formData.aff_code"
+            :promo-code="formData.promo_code"
+            :show-divider="false"
+            @start="handleOAuthStart"
+          />
+        </div>
         <WechatOAuthSection
           v-if="wechatOAuthEnabled"
           :disabled="registrationActionDisabled"
@@ -361,29 +401,16 @@
         />
       </div>
     </div>
-
-    <!-- Footer -->
-    <template #footer>
-      <p class="text-gray-500 dark:text-dark-400">
-        {{ t('auth.alreadyHaveAccount') }}
-        <router-link
-          :to="studioAuthLink('/login', route.query.redirect)"
-          class="font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-        >
-          {{ t('auth.signIn') }}
-        </router-link>
-      </p>
-    </template>
   </AuthLayout>
 </template>
 
 <script setup lang="ts">
-import { readAuthSettings } from './publicSettings'
+import { readAuthSettings, usableRegistrationSettings } from './publicSettings'
 import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { studioAuthLink, studioRedirect } from './studioRedirect'
+import { registrationLink, registrationRedirect } from '@/utils/authRedirect'
 import { useI18n } from 'vue-i18n'
-import { AuthLayout } from '@/components/layout'
+import AuthLayout from '@/components/layout/AuthLayout.vue'
 import LinuxDoOAuthSection from '@/components/auth/LinuxDoOAuthSection.vue'
 import OidcOAuthSection from '@/components/auth/OidcOAuthSection.vue'
 import WechatOAuthSection from '@/components/auth/WechatOAuthSection.vue'
@@ -494,6 +521,8 @@ const captchaEnabled = computed(
 )
 
 // Promo code validation
+const promoExpanded = ref(false)
+const affiliateExpanded = ref(false)
 const promoValidating = ref<boolean>(false)
 const promoValidation = reactive({
   valid: false,
@@ -501,6 +530,7 @@ const promoValidation = reactive({
   bonusAmount: null as number | null,
   message: ''
 })
+let promoRevision = 0
 let promoValidateTimeout: ReturnType<typeof setTimeout> | null = null
 
 // Invitation code validation
@@ -510,6 +540,7 @@ const invitationValidation = reactive({
   invalid: false,
   message: ''
 })
+let invitationRevision = 0
 let invitationValidateTimeout: ReturnType<typeof setTimeout> | null = null
 
 const formData = reactive({
@@ -556,6 +587,10 @@ const registrationActionDisabled = computed(
   () => isLoading.value || !settingsLoaded.value || agreementGateActive.value
 )
 
+watch(() => promoValidation.invalid, (invalid) => {
+  if (invalid) promoExpanded.value = true
+})
+
 watch(validationToastMessage, (value, previousValue) => {
   if (value && value !== previousValue) {
     appStore.showError(value)
@@ -565,6 +600,7 @@ watch(validationToastMessage, (value, previousValue) => {
 function syncAffiliateReferralCode(): string {
   const code = resolveAffiliateReferralCode(route.query.aff, route.query.aff_code)
   if (code) {
+    affiliateExpanded.value = true
     formData.aff_code = code
   }
   return code
@@ -579,6 +615,10 @@ async function loadAuthSettings(retry = false) {
   syncAffiliateReferralCode()
   try {
     const settings = await readAuthSettings(appStore, retry)
+    if (!usableRegistrationSettings(settings)) {
+      settingsFailed.value = true
+      return
+    }
     registrationEnabled.value = settings.registration_enabled
     emailVerifyEnabled.value = settings.email_verify_enabled
     promoCodeEnabled.value = settings.promo_code_enabled
@@ -608,11 +648,11 @@ async function loadAuthSettings(retry = false) {
 
     // Read promo code from URL parameter only if promo code is enabled
     if (promoCodeEnabled.value) {
-      const promoParam = route.query.promo as string
-      if (promoParam) {
-        formData.promo_code = promoParam
-        // Validate the promo code from URL
-        await validatePromoCodeDebounced(promoParam)
+      const promoParam = route.query.promo
+      if (typeof promoParam === 'string' && promoParam.trim()) {
+        formData.promo_code = promoParam.trim()
+        promoExpanded.value = true
+        void checkPromoCode(formData.promo_code)
       }
     }
     syncAffiliateReferralCode()
@@ -713,28 +753,19 @@ function handlePromoCodeInput(): void {
   promoValidation.bonusAmount = null
   promoValidation.message = ''
 
-  if (!code) {
-    promoValidating.value = false
-    return
-  }
-
-  // Debounce validation
-  if (promoValidateTimeout) {
-    clearTimeout(promoValidateTimeout)
-  }
-
-  promoValidateTimeout = setTimeout(() => {
-    validatePromoCodeDebounced(code)
-  }, 500)
+  promoRevision++
+  promoValidating.value = false
+  if (promoValidateTimeout) clearTimeout(promoValidateTimeout)
+  if (!code) return
+  promoValidateTimeout = setTimeout(() => checkPromoCode(code), 500)
 }
 
-async function validatePromoCodeDebounced(code: string): Promise<void> {
-  if (!code.trim()) return
-
+async function checkPromoCode(code: string): Promise<void> {
+  const revision = promoRevision
   promoValidating.value = true
-
   try {
     const result = await validatePromoCode(code)
+    if (revision !== promoRevision) return
 
     if (result.valid) {
       promoValidation.valid = true
@@ -749,12 +780,13 @@ async function validatePromoCodeDebounced(code: string): Promise<void> {
       promoValidation.message = getPromoErrorMessage(result.error_code)
     }
   } catch (error) {
+    if (revision !== promoRevision) return
     console.error('Failed to validate promo code:', error)
     promoValidation.valid = false
     promoValidation.invalid = true
     promoValidation.message = t('auth.promoCodeInvalid')
   } finally {
-    promoValidating.value = false
+    if (revision === promoRevision) promoValidating.value = false
   }
 }
 
@@ -786,25 +818,19 @@ function handleInvitationCodeInput(): void {
   invitationValidation.message = ''
   errors.invitation_code = ''
 
-  if (!code) {
-    return
-  }
-
-  // Debounce validation
-  if (invitationValidateTimeout) {
-    clearTimeout(invitationValidateTimeout)
-  }
-
-  invitationValidateTimeout = setTimeout(() => {
-    validateInvitationCodeDebounced(code)
-  }, 500)
+  invitationRevision++
+  invitationValidating.value = false
+  if (invitationValidateTimeout) clearTimeout(invitationValidateTimeout)
+  if (!code) return
+  invitationValidateTimeout = setTimeout(() => checkInvitationCode(code), 500)
 }
 
-async function validateInvitationCodeDebounced(code: string): Promise<void> {
+async function checkInvitationCode(code: string): Promise<void> {
+  const revision = invitationRevision
   invitationValidating.value = true
-
   try {
     const result = await validateInvitationCode(code)
+    if (revision !== invitationRevision) return
 
     if (result.valid) {
       invitationValidation.valid = true
@@ -816,11 +842,12 @@ async function validateInvitationCodeDebounced(code: string): Promise<void> {
       invitationValidation.message = getInvitationErrorMessage(result.error_code)
     }
   } catch {
+    if (revision !== invitationRevision) return
     invitationValidation.valid = false
     invitationValidation.invalid = true
     invitationValidation.message = t('auth.invitationCodeInvalid')
   } finally {
-    invitationValidating.value = false
+    if (revision === invitationRevision) invitationValidating.value = false
   }
 }
 
@@ -878,7 +905,7 @@ async function acquireActionProof(): Promise<boolean> {
 }
 
 async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
-  if (registrationActionDisabled.value) return
+  if (!registrationEnabled.value || registrationActionDisabled.value) return
 
   if (!actionCaptchaEnabled.value) {
     window.location.href = buildOAuthLoginStartURL(request)
@@ -1009,7 +1036,7 @@ function validateForm(): boolean {
 // ==================== Form Handlers ====================
 
 async function handleRegister(): Promise<void> {
-  if (!settingsLoaded.value || !registrationEnabled.value) return
+  if (isLoading.value || !settingsLoaded.value || !registrationEnabled.value) return
   // Clear previous error
   errorMessage.value = ''
 
@@ -1018,57 +1045,34 @@ async function handleRegister(): Promise<void> {
     return
   }
 
-  // Check promo code validation status
-  if (formData.promo_code.trim()) {
-    // If promo code is being validated, wait
-    if (promoValidating.value) {
-      errorMessage.value = t('auth.promoCodeValidating')
-      return
-    }
-    // If promo code is invalid, block submission
-    if (promoValidation.invalid) {
-      errorMessage.value = t('auth.promoCodeInvalidCannotRegister')
-      return
-    }
-  }
+  if (promoValidating.value || invitationValidating.value) return
 
-  // Check invitation code validation status (if enabled and code provided)
-  if (invitationCodeEnabled.value) {
-    // If still validating, wait
-    if (invitationValidating.value) {
-      errorMessage.value = t('auth.invitationCodeValidating')
-      return
-    }
-    // If invitation code is invalid, block submission
-    if (invitationValidation.invalid) {
-      errorMessage.value = t('auth.invitationCodeInvalidCannotRegister')
-      return
-    }
-    // If invitation code is required but not validated yet
-    if (formData.invitation_code.trim() && !invitationValidation.valid) {
-      errorMessage.value = t('auth.invitationCodeValidating')
-      // Trigger validation
-      await validateInvitationCodeDebounced(formData.invitation_code.trim())
-      if (!invitationValidation.valid) {
-        errorMessage.value = t('auth.invitationCodeInvalidCannotRegister')
+  isLoading.value = true
+  let proofRequested = false
+  try {
+    // Flush pending input validation before requesting a captcha or creating an account.
+    if (promoCodeEnabled.value && formData.promo_code.trim() && !promoValidation.valid) {
+      if (promoValidateTimeout) clearTimeout(promoValidateTimeout)
+      if (!promoValidation.invalid) await checkPromoCode(formData.promo_code.trim())
+      if (!promoValidation.valid) {
+        promoExpanded.value = true
         return
       }
     }
-  }
+    if (invitationCodeEnabled.value && !invitationValidation.valid) {
+      if (invitationValidateTimeout) clearTimeout(invitationValidateTimeout)
+      if (!invitationValidation.invalid) await checkInvitationCode(formData.invitation_code.trim())
+      if (!invitationValidation.valid) return
+    }
+    proofRequested = true
+    if (!(await acquireActionProof())) return
 
-  if (!(await acquireActionProof())) {
-    return
-  }
-
-  isLoading.value = true
-
-  try {
     const affCode = formData.aff_code.trim() || loadAffiliateReferralCode()
     if (affCode) {
       formData.aff_code = affCode
     }
 
-    const redirect = studioRedirect(route.query.redirect)
+    const redirect = registrationRedirect(route.query.redirect)
     // If email verification is enabled, redirect to verification page
     if (emailVerifyEnabled.value) {
       // Store registration data in sessionStorage
@@ -1118,7 +1122,7 @@ async function handleRegister(): Promise<void> {
     // Also show error toast
     appStore.showError(errorMessage.value)
   } finally {
-    if (captchaEnabled.value) {
+    if (captchaEnabled.value && proofRequested) {
       resetCaptchaProof()
     }
     isLoading.value = false

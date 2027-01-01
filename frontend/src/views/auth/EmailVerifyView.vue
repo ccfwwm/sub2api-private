@@ -186,7 +186,7 @@
 import { readAuthSettings } from './publicSettings'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { studioAuthLink } from './studioRedirect'
+import { loginRedirect, registrationLink } from '@/utils/authRedirect'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
 import Icon from '@/components/icons/Icon.vue'
@@ -760,8 +760,7 @@ async function handleVerify(): Promise<void> {
     // Show success toast
     appStore.showSuccess(t('auth.accountCreatedSuccess', { siteName: siteName.value }))
 
-    // Redirect to dashboard
-    await router.push(pendingRedirect.value || '/dashboard')
+    await router.push(loginRedirect(pendingRedirect.value))
   } catch (error: unknown) {
     errorMessage.value = buildRegistrationErrorMessage(error, t('auth.verifyFailed'))
 
@@ -781,7 +780,7 @@ function handleBack(): void {
   sessionStorage.removeItem('register_data')
 
   // Go back to registration
-  router.push(studioAuthLink('/register', pendingRedirect.value))
+  router.push(registrationLink('/register', pendingRedirect.value))
 }
 
 function buildEmailSuffixNotAllowedMessage(): string {

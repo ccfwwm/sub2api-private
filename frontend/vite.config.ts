@@ -86,6 +86,23 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       vue(),
+      {
+        name: 'paint-boot-before-styles',
+        apply: 'build',
+        transformIndexHtml: {
+          order: 'post',
+          handler(html) {
+            // Keep the normal stylesheet and its script ordering. In the body it
+            // only blocks following content, so the inline loader can paint first.
+            const sheets: string[] = []
+            const page = html.replace(/<link\b[^>]*\brel=["']stylesheet["'][^>]*>/gi, tag => {
+              sheets.push(tag)
+              return ''
+            })
+            return page.replace('</body>', () => sheets.join('\n') + '\n  </body>')
+          }
+        }
+      },
       checker({
         // pnpm build already runs vue-tsc -b before bundling.
         enableBuild: false,
@@ -112,6 +129,13 @@ export default defineConfig(({ mode }) => {
          */
         onlyExplicitManualChunks: true,
         manualChunks(id: string) {
+          // Keep the small shared sign-in and signup controls together.
+          // These files otherwise require several round trips on HTTP/1.1.
+          if (/\/components\/(CaptchaChallenge|TurnstileWidget|TencentCaptchaGate|AliyunCaptchaWidget)\.vue(\?|$)/.test(id)
+            || /\/components\/auth\/(LoginAgreementPrompt|EmailOAuthButtons|LinuxDoOAuthSection)\.vue(\?|$)/.test(id)
+            || /\/(views\/auth\/publicSettings|utils\/(authRedirect|oauthAffiliate|authError|tencentCaptcha|turnstile))\.ts$/.test(id)) {
+            return 'auth-entry'
+          }
           // Keep common list controls together without pulling their parent
           // views or Vue into this chunk. A cold list used to fan out into
           // over twenty small JS and CSS requests.

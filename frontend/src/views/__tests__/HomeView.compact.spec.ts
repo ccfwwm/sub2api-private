@@ -89,13 +89,16 @@ describe('HomeView compact mode', () => {
     expect(wrapper.find('[data-testid="compact-home"]').exists()).toBe(false)
   })
 
-  it('renders custom URL content ahead of compact mode', () => {
+  it('shows a loading globe until custom URL content is ready', async () => {
     const wrapper = mountHome({
       compact_home_enabled: true,
       home_content: ' https://example.com/home ',
     })
 
     expect(wrapper.get('iframe').attributes('src')).toBe('https://example.com/home')
+    expect(wrapper.find('.orbit-seed').exists()).toBe(true)
+    await wrapper.get('iframe').trigger('load')
+    expect(wrapper.find('.orbit-seed').exists()).toBe(false)
     expect(wrapper.find('[data-testid="compact-home"]').exists()).toBe(false)
   })
 
@@ -165,56 +168,65 @@ describe('HomeView compact mode', () => {
     expect(modelPlazaDestination(wrapper)).toBe('/model-plaza')
   })
 
-  it('uses the production navigation and sends the studio entry to its authenticated launcher', () => {
-    const wrapper = mountHome({
-      model_plaza_enabled: true,
-      model_plaza_require_auth: false,
-    })
-
-    const navigation = wrapper.get('#landing-nav')
-    expect(navigation.attributes('aria-label')).toBe('home.landing.navigation')
-    expect(navigation.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([
-      '/dashboard',
-      '/creative-studio',
-      '/docs',
-    ])
-    expect(wrapper.get('.hero-map').findAll('.satellite')).toHaveLength(9)
-    expect(wrapper.findAllComponents(RouterLinkStub).filter(link => link.props('to') === '/model-plaza?embedded=1')).toHaveLength(8)
-    expect(wrapper.findAllComponents(RouterLinkStub).filter(link => link.props('to') === '/creative-studio')).toHaveLength(2)
+  it.each([
+    [false, false, '/login'],
+    [true, false, '/dashboard'],
+    [true, true, '/admin/dashboard'],
+  ] as const)('keeps the key action primary regardless of auth=%s admin=%s', (signedIn, admin, target) => {
+    authStore.isAuthenticated = signedIn
+    authStore.isAdmin = admin
+    const wrapper = mountHome({ model_plaza_enabled: true, model_plaza_require_auth: false })
+    expect(wrapper.get('nav').attributes('aria-label')).toBe('home.landing.navigation')
+    expect(wrapper.get('header').findAllComponents(RouterLinkStub).map(link => link.props('to')))
+      .toEqual(['/', '/docs', target])
+    expect(wrapper.get('.hero-actions').findAllComponents(RouterLinkStub).map(link => link.props('to')))
+      .toEqual(['/keys', '/model-plaza'])
+    expect(wrapper.findAll('h1')).toHaveLength(1)
+    expect(appStore.fetchPublicSettings).not.toHaveBeenCalled()
   })
 
-  it('shows all three product sections and keeps the API example expandable', async () => {
-    const wrapper = mountHome()
-    const landing = wrapper.get('[data-testid="default-home"]')
+  it.each([
+    [false, false, false, false],
+    [true, true, false, false],
+    [true, true, true, true],
+  ])('honors plaza enabled=%s requireAuth=%s authenticated=%s', (enabled, requiresAuth, signedIn, visible) => {
+    authStore.isAuthenticated = signedIn
+    const wrapper = mountHome({ model_plaza_enabled: enabled, model_plaza_require_auth: requiresAuth })
+    expect(Boolean(modelPlazaDestination(wrapper))).toBe(visible)
+    const links = wrapper.get('.hero-map').findAllComponents(RouterLinkStub).map(link => link.props('to'))
+    expect(links.filter(link => link === '/model-plaza?embedded=1')).toHaveLength(visible ? 8 : 0)
+    expect(links).toContain('/media-capabilities')
+  })
 
-    expect(landing.get('.earth').attributes('aria-hidden')).toBe('true')
-    expect(landing.findAll('.product-chapter h2').map(heading => heading.text())).toEqual([
-      'home.orbit.gateway', 'home.orbit.studio', 'home.orbit.science',
+  it('groups the three product links after the hero and keeps the example expandable', async () => {
+    const wrapper = mountHome({ api_base_url: 'https://gateway.example.com/v1/' })
+    const landing = wrapper.get('[data-testid="default-home"]')
+    expect(landing.findAll('.hero + #products .product h3').map(heading => heading.text())).toEqual([
+      'home.orbit.studio', 'home.orbit.science', 'home.orbit.media',
     ])
-    expect(landing.findAll('.product-chapter img')).toHaveLength(3)
+    expect(landing.get('#products').findAllComponents(RouterLinkStub).map(link => link.props('to')))
+      .toEqual(['/presentations', '/media-capabilities'])
+    expect(landing.get('#science').attributes('href')).toBe('https://zerowallscience.org/')
     expect(landing.get('#quickstart details').attributes('open')).toBeUndefined()
     await landing.get('#quickstart summary').trigger('click')
     expect(landing.get('#quickstart details').attributes('open')).toBeDefined()
-    expect(landing.get('#quickstart pre').text()).toContain('/v1/models')
+    expect(landing.get('#quickstart pre').text()).toContain('https://gateway.example.com/v1/models')
+    expect(landing.get('#quickstart pre').text()).toContain('$SUB2API_KEY')
     wrapper.unmount()
   })
 
   it.each(['', 'https://docs.example.com/'])('renders usable documentation links with doc_url=%s', async (docUrl) => {
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: ['/home', '/dashboard', '/login', '/keys', '/creative-studio', '/media-capabilities', '/docs']
+      routes: ['/', '/home', '/dashboard', '/login', '/keys', '/presentations', '/media-capabilities', '/docs']
         .map(path => ({ path, component: { template: '<div />' } })),
     })
     await router.push('/home')
     const wrapper = mountHome({ doc_url: docUrl, model_plaza_enabled: false }, router)
 
-    const links = wrapper.findAll('a').filter(link => [
-      'home.orbit.docs',
-      'home.orbit.readDocs',
-      'home.orbit.footerDocs',
-    ].includes(link.text()))
-    expect(links.map(link => link.attributes('href'))).toEqual(Array(3).fill(docUrl || '/docs'))
-    expect(links.map(link => link.attributes('target'))).toEqual(Array(3).fill(docUrl ? '_blank' : undefined))
+    const links = wrapper.findAll('a').filter(link => link.text() === 'home.orbit.docs')
+    expect(links.map(link => link.attributes('href'))).toEqual([docUrl || '/docs'])
+    expect(links[0].attributes('target')).toBe(docUrl ? '_blank' : undefined)
     wrapper.unmount()
   })
 

@@ -1,4 +1,7 @@
-/* Run against a local Vite dist only, e.g. NODE_PATH=/tmp/bench/node_modules CHROME_PATH=... node tools/measure_web.cjs dist 20 weak */
+/* Run against a local Vite dist only, e.g. NODE_PATH=/tmp/bench/node_modules CHROME_PATH=... node tools/measure_web.cjs dist 20 weak
+ * Add guest-home, guest-login or guest-register to compare a single public entry point.
+ * Append motion to measure the auto-rotating WebGL experience including delayed textures.
+ * Use slow-style or missing-style to exercise the standalone boot screen. */
 const { chromium } = require('playwright-core')
 const fs = require('node:fs')
 const http = require('node:http')
@@ -16,6 +19,18 @@ const settings = {
   github_oauth_enabled: false, google_oauth_enabled: false, oidc_oauth_enabled: false, wechat_oauth_enabled: false,
   model_plaza_enabled: true, table_default_page_size: 20, table_page_size_options: [20, 100], custom_menu_items: []
 }
+const guest = new Map([
+  ['guest-home', ['/', 'a[href="/keys"]']],
+  ['guest-login', ['/login', '#email:enabled']],
+  ['guest-register', ['/register', '#email:enabled']],
+]).get(scenario)
+const motion = Boolean(guest && process.argv[6] === 'motion')
+if (guest) Object.assign(settings, {
+  site_name: '词元互联', registration_enabled: true, password_reset_enabled: true, email_verify_enabled: true,
+  github_oauth_enabled: true, google_oauth_enabled: true, linuxdo_oauth_enabled: true,
+  registration_email_domain_quota_enabled: false, promo_code_enabled: false, invitation_code_enabled: false,
+  affiliate_enabled: false, model_plaza_require_auth: false,
+})
 const fixture = { id: 1, email: 'test@example.invalid', username: 'Fixture', balance: 10, role: 'user', status: 'active', allowed_groups: [] }
 const key = { id: 1, name: 'KeyFixture', key: 'fixture', status: 'active', group_id: null, created_at: '2026-01-01T00:00:00Z' }
 const usage = { id: 2, model: 'UsageFixture', input_tokens: 10, output_tokens: 1, actual_cost: 0, total_cost: 0, created_at: key.created_at }
@@ -41,6 +56,7 @@ const server = http.createServer((req, res) => {
   const filename = entry ? 'index.html' : name.slice(1)
   const file = path.resolve(dir, filename)
   const fail = (scenario === 'boot' && entry === false && /^assets\/index-.*js$/.test(filename)) ||
+    (scenario === 'missing-style' && /^assets\/index-.*\.css$/.test(filename)) ||
     (scenario === 'locale' && /^assets\/public-.*js$/.test(filename)) ||
     (scenario === 'settings' && endpoint === '/settings/public' && !broken) ||
     (['upgrade', 'rollback'].includes(scenario) && broken && filename.startsWith('assets/KeysView-'))
@@ -69,7 +85,7 @@ const server = http.createServer((req, res) => {
       'Cache-Control': apiCall || entry ? 'no-store' : 'public,max-age=31536000,immutable',
       'Content-Encoding': 'gzip', 'Content-Length': body.length })
     res.end(body)
-  }, delay)
+  }, scenario === 'slow-style' && /^assets\/index-.*\.css$/.test(filename) ? 1600 : delay)
 })
 async function run() {
   const browser = await chromium.launch({
@@ -81,7 +97,7 @@ async function run() {
   try {
     for (let i = 0; i < Number(repetitions); i++) {
       broken = false
-      const ctx = await browser.newContext({ locale: 'zh-CN', isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce',
+      const ctx = await browser.newContext({ locale: 'zh-CN', isMobile: mobile, hasTouch: mobile, reducedMotion: motion ? 'no-preference' : 'reduce',
         colorScheme: mobile ? 'dark' : 'light', viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } })
       try {
         const p = await ctx.newPage()
@@ -90,6 +106,15 @@ async function run() {
         await cdp.send('Network.setBlockedURLs', { urls: ['https://*'] })
         await cdp.send('Network.emulateNetworkConditions', {
           offline: false, latency: hk ? 320 : weak ? 160 : 30, downloadThroughput: weak ? 220000 : 2500000, uploadThroughput: 750000
+        })
+        if (motion) await p.addInitScript(() => {
+          const observer = new MutationObserver(() => {
+            if (document.querySelector('.hero-map[data-running][data-ready]')) {
+              window.globeStarted = Math.round(performance.now())
+              observer.disconnect()
+            }
+          })
+          observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-running', 'data-ready'] })
         })
         await p.addInitScript(limited => {
           window.samples = { long: 0, cls: 0 }
@@ -100,7 +125,7 @@ async function run() {
             }
           }).observe({ type, buffered: true })
           if (limited) Object.defineProperty(navigator, 'connection', { value: { effectiveType: '3g', addEventListener() {}, removeEventListener() {} } })
-        }, weak || !['normal', 'settled', 'usage'].includes(scenario))
+        }, weak || (!guest && !['normal', 'settled', 'usage'].includes(scenario)))
         p.setDefaultTimeout(14000)
         p.on('pageerror', e => {
           console.error('browser', e.message.slice(0, 140))
@@ -116,9 +141,46 @@ async function run() {
           if (r.url().includes('/settings/public')) config++
           if (new URL(r.url()).pathname === '/api/v1/keys') lists++
         })
+        if (guest) {
+          const [url, selector] = guest
+          const measure = async () => {
+            await p.waitForFunction(s => document.querySelector(s)?.getClientRects().length, selector)
+            const ready = await metrics()
+            // Include deferred graphics and styles in the transfer budget.
+            await p.waitForLoadState('networkidle')
+            const globe = motion ? await p.evaluate(() => ({
+              rotation: window.globeStarted ?? null,
+              textureBytes: performance.getEntriesByType('resource')
+                .filter(r => /\/(day|cloud|home-orbit-renderer)-/.test(r.name))
+                .reduce((sum, r) => sum + r.transferSize, 0)
+            })) : {}
+            const settled = await metrics()
+            const action = await p.locator(url === '/' ? selector : 'button[type="submit"]').first().boundingBox()
+            return { fcp: settled.fcp, ready: ready.ms, ...globe, bytes: settled.bytes, requests: settled.requests, cls: settled.cls,
+              actionBottom: action && Math.round(action.y + action.height) }
+          }
+          await p.goto(origin + url, { waitUntil: 'commit' })
+          const cold = await measure()
+          await p.reload({ waitUntil: 'commit' })
+          console.log(JSON.stringify({ scenario, profile, cold, warm: await measure(), config }))
+          continue
+        }
         await p.goto(origin + '/login', { waitUntil: 'commit' })
-        if (['boot','locale'].includes(scenario)) {
+        if (scenario === 'slow-style') {
+          await p.waitForSelector('#boot .orbit-seed')
+          await p.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0)
+          if (!await p.locator('#boot').isVisible()) throw Error('Entry styles blocked the boot screen')
+          await p.waitForSelector('#email:enabled')
+          const css = await p.evaluate(() => performance.getEntriesByType('resource')
+            .filter(r => /\/assets\/index-.*\.css$/.test(r.name)).map(r => r.responseEnd))
+          const { fcp } = await metrics()
+          if (!css.length || css[0] <= fcp) throw Error('No paint before entry styles')
+          console.log(scenario, { fcp, styles: Math.round(css[0]), requests: css.length })
+          continue
+        }
+        if (['boot','locale','missing-style'].includes(scenario)) {
           await p.locator('#boot a').waitFor()
+          if (scenario === 'missing-style') await p.locator('#boot.failed .failure').waitFor()
           console.log(scenario, 'recovery visible')
           continue
         }

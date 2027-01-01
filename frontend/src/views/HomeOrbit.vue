@@ -1,6 +1,7 @@
 <template>
-  <figure ref="map" class="hero-map" :data-ready="ready ? '' : undefined" :aria-label="t('home.orbit.orbitLabel')">
+  <figure ref="map" class="hero-map" :class="{ compact, animated: motionAllowed }" :data-ready="ready ? '' : undefined" :aria-label="t('home.orbit.orbitLabel')">
     <div ref="stage" class="map-stage">
+      <span class="orbit-stars" aria-hidden="true"></span>
       <div
         class="earth"
         :data-dragging="dragging ? '' : undefined"
@@ -15,11 +16,14 @@
         @lostpointercapture="endDrag"
         @keydown="turnWithKeys"
       >
-        <picture>
-          <source media="(max-width: 660px)" :srcset="mobilePoster">
-          <img class="earth-poster" :src="poster" width="770" height="770" alt="" draggable="false" fetchpriority="high" decoding="async">
-        </picture>
+        <span class="orbit-seed" aria-hidden="true"></span>
+        <img
+          class="earth-poster" :class="{ loaded: posterReady }" :src="poster"
+          width="384" height="384" alt="" draggable="false" fetchpriority="low" decoding="async"
+          @load="posterReady = true" @error="posterReady = false"
+        >
         <canvas ref="canvas" class="earth-canvas" width="0" height="0" aria-hidden="true"></canvas>
+        <span class="earth-loader" aria-hidden="true"></span>
       </div>
       <svg class="map-orbits" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
         <ellipse cx="500" cy="192" rx="440" ry="140" class="orbit-main"/>
@@ -30,65 +34,62 @@
       </svg>
       <svg class="front-orbit" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
         <path d="M262 203a238 65 0 1 0 476 0" class="orbit-light"/>
+        <path d="M262 203a238 65 0 1 0 476 0" class="orbit-comet" pathLength="100"/>
         <path d="M60 192a440 140 0 1 0 880 0" class="dotted-orbit"/>
       </svg>
       <span class="orbit-moon orbit-moon-main" aria-hidden="true"></span>
       <span class="orbit-moon orbit-moon-inner" aria-hidden="true"></span>
       <component
-        :is="model.id === 'seedance' || showModelPlazaEntry ? RouterLink : 'span'"
+        :is="!compact && (model.id === 'seedance' || showModelPlazaEntry) ? RouterLink : 'span'"
         v-for="model in models"
         :key="model.id"
         class="satellite"
         :class="model.id"
+        :aria-label="model.name"
+        :title="model.name"
         :data-angle="model.angle"
         :style="model.position"
-        :to="model.id === 'seedance' ? '/media-capabilities' : showModelPlazaEntry ? '/model-plaza?embedded=1' : undefined"
+        :to="compact ? undefined : model.id === 'seedance' ? '/media-capabilities' : showModelPlazaEntry ? '/model-plaza?embedded=1' : undefined"
       >
         <span class="satellite-mark" aria-hidden="true"><span class="satellite-halo"></span><span class="satellite-glyph"></span></span>
         <span class="satellite-name">{{ model.name }}</span>
-        <span class="satellite-details">{{ t('home.orbit.models.' + model.id) }}</span>
       </component>
     </div>
-    <figcaption class="orbit-controls sr-only" :aria-hidden="ready ? undefined : true">
-      <span>{{ t('home.orbit.dragGlobe') }}</span>
-      <button v-if="ready && autoMotion" type="button" @click="toggleMotion">
-        {{ t(paused ? 'home.orbit.resumeMotion' : 'home.orbit.pauseMotion') }}
-      </button>
-    </figcaption>
-    <p class="sr-only" :aria-hidden="ready ? undefined : true">{{ t('home.orbit.globeKeyboard') }}</p>
+    <figcaption v-if="ready" class="sr-only">{{ t('home.orbit.dragGlobe') }}</figcaption>
   </figure>
 </template>
 <script setup lang="ts">
-import { limitedConnection } from '@/utils/network'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import poster from '@/assets/landing/orbit/globe-poster.webp'
-import mobilePoster from '@/assets/landing/orbit/globe-poster-mobile.webp'
+import poster from '@/assets/landing/orbit/globe-poster-mobile.webp'
 import type { Globe } from './home-orbit-renderer'
 
-defineProps<{ showModelPlazaEntry: boolean }>()
+defineProps<{ showModelPlazaEntry?: boolean; compact?: boolean }>()
 
 const { t } = useI18n()
 const map = ref<HTMLElement | null>(null)
 const stage = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const ready = ref(false)
+const posterReady = ref(false)
+const failed = ref(false)
 const dragging = ref(false)
 const paused = ref(false)
-const autoMotion = ref(false)
+const motionAllowed = ref(false)
 const modelList = [
   ['openai', 'OpenAI', 205], ['claude', 'Claude', 239], ['deepseek', 'DeepSeek', 276],
   ['gemini', 'Gemini', 314], ['kimi', 'Kimi', 354], ['glm', 'GLM', 34],
   ['seedance', 'Seedance', 72], ['grok', 'Grok', 116], ['qwen', 'Qwen', 161],
 ] as const
-const models = modelList.map(([id, name, angle]) => {
+const models = modelList.map(([id, name, angle], index) => {
   const radians = angle * Math.PI / 180
   const sine = Math.sin(radians)
   const depth = (sine + 1) / 2
   return {
     id, name, angle,
     position: {
+      '--arrival': index * 48 + 'ms',
       '--x': (50 + 44 * Math.cos(radians)) + '%',
       '--y': (48 + 35 * sine) + '%',
       '--depth': .86 + depth * .23,
@@ -99,54 +100,66 @@ const models = modelList.map(([id, name, angle]) => {
 })
 
 const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
-const connection = (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection
+const connection = (navigator as Navigator & {
+  connection?: EventTarget & { saveData?: boolean; effectiveType?: string }
+}).connection
 let globe: Globe | undefined
 let observer: IntersectionObserver | undefined
 let loading = false
-let failed = false
 let disposed = false
 let visible = false
 let cancelStart: (() => void) | undefined
 let pointer: { id: number; x: number; y: number; sensitivity: number } | undefined
 
 function sync() {
-  const available = visible && !disposed && !document.hidden && !limitedConnection()
-  autoMotion.value = !preference.matches && !limitedConnection()
-  const run = available && ready.value && autoMotion.value && !paused.value && !dragging.value
+  const saveData = connection?.saveData || ['2g', 'slow-2g'].includes(connection?.effectiveType ?? '')
+  motionAllowed.value = !preference.matches && !saveData
+  const visibleNow = visible && !disposed && !document.hidden
+  const animate = visibleNow && motionAllowed.value && !paused.value && !dragging.value
+  const run = animate && ready.value
+  const preparing = animate && !ready.value && !failed.value && navigator.onLine
+  map.value?.toggleAttribute('data-preparing', preparing)
   map.value?.toggleAttribute('data-running', run)
   globe?.setRunning(run)
-  if (!available || globe || loading || failed || cancelStart) return
-
-  const load = async () => {
+  if (!preparing) {
+    cancelStart?.()
     cancelStart = undefined
-    if (disposed || !visible || document.hidden || limitedConnection() || !canvas.value || !stage.value) return
-    const target = canvas.value
-    const container = stage.value
-    loading = true
-    try {
-      const { createGlobe } = await import('./home-orbit-renderer')
-      if (disposed) return
-      const instance = await createGlobe(target, container, (canRender) => {
-        if (disposed) return
-        ready.value = canRender
-        sync()
-      })
-      if (disposed) instance.dispose()
-      else globe = instance
-    } catch {
-      failed = true
-    } finally {
-      loading = false
-      if (!disposed) sync()
-    }
+    return
   }
+  if (globe || loading || cancelStart) return
 
-  if (typeof window.requestIdleCallback === 'function') {
-    const id = window.requestIdleCallback(load, { timeout: 700 })
-    cancelStart = () => window.cancelIdleCallback(id)
-  } else {
-    const id = window.setTimeout(load, 100)
-    cancelStart = () => window.clearTimeout(id)
+  // Let the form and the primary link paint before scheduling WebGL or texture downloads.
+  const frame = requestAnimationFrame(() => {
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(load, { timeout: 700 })
+      cancelStart = () => window.cancelIdleCallback(id)
+    } else {
+      const id = window.setTimeout(load, 80)
+      cancelStart = () => window.clearTimeout(id)
+    }
+  })
+  cancelStart = () => cancelAnimationFrame(frame)
+}
+
+async function load() {
+  cancelStart = undefined
+  loading = true
+  try {
+    const { createGlobe } = await import('./home-orbit-renderer')
+    if (disposed || !visible || document.hidden || paused.value || !motionAllowed.value || !navigator.onLine || !canvas.value || !stage.value) return
+    const instance = await createGlobe(canvas.value, stage.value, (available) => {
+      if (disposed) return
+      ready.value = available
+      failed.value = !available
+      sync()
+    })
+    if (disposed) instance.dispose()
+    else globe = instance
+  } catch {
+    failed.value = true
+  } finally {
+    loading = false
+    if (!disposed) sync()
   }
 }
 
@@ -159,7 +172,7 @@ function startDrag(event: PointerEvent) {
     // The browser may already have cancelled a touch gesture.
     return
   }
-  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, sensitivity: 3 / target.clientWidth }
+  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, sensitivity: 3 / Math.max(1, target.clientWidth) }
   dragging.value = true
   sync()
 }
@@ -190,16 +203,20 @@ function cancelDrag() {
 }
 
 function turnWithKeys(event: KeyboardEvent) {
+  if (!ready.value) return
+  if (event.key === ' ') {
+    event.preventDefault()
+    if (!event.repeat) {
+      paused.value = !paused.value
+      sync()
+    }
+    return
+  }
   const yaw = event.key === 'ArrowRight' ? .16 : event.key === 'ArrowLeft' ? -.16 : 0
   const pitch = event.key === 'ArrowDown' ? .16 : event.key === 'ArrowUp' ? -.16 : 0
   if (!yaw && !pitch) return
   event.preventDefault()
   globe?.turn(yaw, pitch)
-}
-
-function toggleMotion() {
-  paused.value = !paused.value
-  sync()
 }
 
 function onVisibilityChange() {
@@ -210,7 +227,9 @@ function onVisibilityChange() {
 onMounted(() => {
   visible = true
   preference.addEventListener?.('change', sync)
-  connection?.addEventListener('change', sync)
+  connection?.addEventListener?.('change', sync)
+  window.addEventListener('online', sync)
+  window.addEventListener('offline', sync)
   document.addEventListener('visibilitychange', onVisibilityChange)
   window.addEventListener('blur', cancelDrag)
   if (map.value && 'IntersectionObserver' in window) {
@@ -230,7 +249,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('blur', cancelDrag)
   globe?.dispose()
   preference.removeEventListener?.('change', sync)
-  connection?.removeEventListener('change', sync)
+  connection?.removeEventListener?.('change', sync)
+  window.removeEventListener('online', sync)
+  window.removeEventListener('offline', sync)
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>

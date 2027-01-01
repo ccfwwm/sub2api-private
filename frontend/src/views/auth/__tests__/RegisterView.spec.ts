@@ -5,6 +5,8 @@ import RegisterView from '@/views/auth/RegisterView.vue'
 const {
   getPublicSettingsMock,
   registerMock,
+  promoMock,
+  invitationMock,
   showErrorMock,
   pushMock,
   verifyActionMock,
@@ -12,6 +14,8 @@ const {
 } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
   registerMock: vi.fn(),
+  promoMock: vi.fn(),
+  invitationMock: vi.fn(),
   showErrorMock: vi.fn(),
   pushMock: vi.fn(),
   verifyActionMock: vi.fn(),
@@ -26,6 +30,14 @@ const {
 
 const publicSettings = {
   registration_enabled: true,
+  registration_email_domain_quota_enabled: false,
+  backend_mode_enabled: false,
+  password_reset_enabled: false,
+  login_agreement_enabled: false,
+  passkey_enabled: false,
+  tencent_captcha_enabled: false,
+  aliyun_captcha_enabled: false,
+  dingtalk_oauth_enabled: false,
   email_verify_enabled: false,
   promo_code_enabled: false,
   invitation_code_enabled: false,
@@ -41,7 +53,7 @@ const publicSettings = {
   google_oauth_enabled: false
 }
 
-const query = vi.hoisted(() => ({ redirect: undefined as string | undefined }))
+const query = vi.hoisted(() => ({ redirect: undefined as string | undefined, promo: '', aff: '' }))
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: pushMock }),
   useRoute: () => ({ query })
@@ -71,6 +83,8 @@ vi.mock('@/api/auth', async () => {
   const actual = await vi.importActual<typeof import('@/api/auth')>('@/api/auth')
   return {
     ...actual,
+    validatePromoCode: promoMock,
+    validateInvitationCode: invitationMock,
     getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args)
   }
 })
@@ -100,16 +114,99 @@ function mountRegister() {
 describe('RegisterView', () => {
   beforeEach(() => {
     query.redirect = undefined
+    query.promo = ''
+    query.aff = ''
+    promoMock.mockReset()
+    invitationMock.mockReset()
     getPublicSettingsMock.mockReset()
     registerMock.mockReset()
     showErrorMock.mockReset()
     pushMock.mockReset()
     verifyActionMock.mockReset()
     appStoreMock.cachedPublicSettings = null
+    localStorage.removeItem('affiliate_referral_code')
     sessionStorage.removeItem('register_data')
     verifyActionMock.mockResolvedValue({ token: 'ticket', randstr: 'randstr' })
     getPublicSettingsMock.mockResolvedValue(publicSettings)
     registerMock.mockResolvedValue({})
+  })
+
+  it('keeps an incomplete registration policy closed and retries with fresh settings', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, email_verify_enabled: undefined })
+    const wrapper = mountRegister()
+    await flushPromises()
+    expect(wrapper.get('#email').attributes('disabled')).toBeDefined()
+    await wrapper.get('[role=alert] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('#email').attributes('disabled')).toBeUndefined()
+  })
+
+  it('hides the form and provider starts when registration is closed', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, registration_enabled: false, google_oauth_enabled: true })
+    const wrapper = mountRegister()
+    await flushPromises()
+    expect(wrapper.text()).toContain('auth.registrationDisabled')
+    expect(wrapper.find('form, .auth-providers').exists()).toBe(false)
+  })
+
+  it('opens prefilled optional codes without blocking email or applying stale validation', async () => {
+    query.promo = 'OLD'
+    query.aff = 'REF123'
+    let finish!: (result: { valid: boolean }) => void
+    promoMock.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, promo_code_enabled: true, turnstile_enabled: false })
+    const wrapper = mountRegister()
+    await flushPromises()
+    expect(wrapper.get('#email').attributes('disabled')).toBeUndefined()
+    expect(wrapper.findAll('details[open]')).toHaveLength(2)
+    expect(promoMock).toHaveBeenCalledWith('OLD')
+    await wrapper.get('#promo_code').setValue('')
+    finish({ valid: false })
+    await flushPromises()
+    expect(wrapper.find('#promo-error').exists()).toBe(false)
+    expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('validates a freshly typed promo before signup and displays the error inline', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, promo_code_enabled: true, turnstile_enabled: false })
+    promoMock.mockResolvedValueOnce({ valid: false })
+    const wrapper = mountRegister()
+    await flushPromises()
+    expect(wrapper.findAll('details[open]')).toHaveLength(0)
+    await wrapper.get('#email').setValue('user@example.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('#promo_code').setValue('BAD')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(promoMock).toHaveBeenCalledOnce()
+    expect(wrapper.get('details[open] #promo-error').text()).toBe('auth.promoCodeInvalid')
+    expect(registerMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('keeps an invitation mandatory and submits only once while it is checked', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, invitation_code_enabled: true, turnstile_enabled: false })
+    let finish!: (result: { valid: boolean }) => void
+    invitationMock.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mountRegister()
+    await flushPromises()
+    await wrapper.get('#email').setValue('user@example.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.get('#invitation-error').text()).toBe('auth.invitationCodeRequired')
+    await wrapper.get('#invitation_code').setValue('INVITE')
+    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form').trigger('submit')
+    expect(invitationMock).toHaveBeenCalledOnce()
+    expect(registerMock).not.toHaveBeenCalled()
+    finish({ valid: true })
+    await flushPromises()
+    expect(registerMock).toHaveBeenCalledOnce()
+    expect(registerMock).toHaveBeenCalledWith(expect.objectContaining({ invitation_code: 'INVITE' }))
+    wrapper.unmount()
   })
 
   it('keeps registration gated until failed settings are retried', async () => {
@@ -171,6 +268,7 @@ describe('RegisterView', () => {
     await flushPromises()
 
     expect(showErrorMock).toHaveBeenCalledWith(error)
+    expect(wrapper.get('#confirmPassword-error').text()).toBe(error)
     expect(wrapper.get('#confirmPassword').classes()).toContain('input-error')
     expect(registerMock).not.toHaveBeenCalled()
     expect(verifyActionMock).not.toHaveBeenCalled()
@@ -225,10 +323,12 @@ describe('RegisterView', () => {
   })
 
   it.each([
+    [true, '/keys'],
+    [false, '/keys'],
     [true, '/creative-studio?application=presenton&state=abc'],
     [false, '/creative-studio?application=canvas&state=xyz'],
     [false, '//example.com/creative-studio?application=canvas']
-  ] as const)('handles studio registration with verification=%s and destination %s', async (verify, redirect) => {
+  ] as const)('handles registration redirects with verification=%s and destination %s', async (verify, redirect) => {
     query.redirect = redirect
     getPublicSettingsMock.mockResolvedValueOnce({
       ...publicSettings, turnstile_enabled: false, email_verify_enabled: verify
@@ -241,6 +341,7 @@ describe('RegisterView', () => {
     await wrapper.get('form').trigger('submit.prevent')
     await flushPromises()
     if (verify) {
+      expect(wrapper.get('button[type=submit]').text()).toContain('auth.portal.verifyEmail')
       expect(pushMock).toHaveBeenCalledWith('/email-verify')
       expect(JSON.parse(sessionStorage.getItem('register_data')!).pending_redirect).toBe(redirect)
     } else {

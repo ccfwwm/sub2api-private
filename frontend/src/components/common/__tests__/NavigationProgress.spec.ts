@@ -1,10 +1,14 @@
 /**
  * NavigationProgress 组件单元测试
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import NavigationProgress from '../../common/NavigationProgress.vue'
+
+enableAutoUnmount(afterEach)
+
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 
 // Mock useNavigationLoadingState
 const mockIsLoading = ref(false)
@@ -38,6 +42,28 @@ describe('NavigationProgress', () => {
     const progressBar = wrapper.find('.navigation-progress')
     expect(progressBar.exists()).toBe(true)
     expect(progressBar.isVisible()).toBe(true)
+  })
+
+  it('慢切页才出现地球提示，完成后清理提示与计时器', async () => {
+    vi.useFakeTimers()
+    const wrapper = mount(NavigationProgress, { global: { mocks: { $t: (key: string) => key } } })
+    try {
+      mockIsLoading.value = true
+      await wrapper.vm.$nextTick()
+      await vi.advanceTimersByTimeAsync(200)
+      expect(wrapper.find('.route-status').exists()).toBe(false)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(wrapper.get('.route-status .orbit-seed').exists()).toBe(true)
+      expect(wrapper.get('.route-status > span').text()).toBe('common.loading')
+      await vi.advanceTimersByTimeAsync(7700)
+      expect(wrapper.get('.route-status > span').text()).toBe('recovery.slow')
+      mockIsLoading.value = false
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('.route-status').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
   })
 
   it('应该有正确的 ARIA 属性', () => {

@@ -1,12 +1,18 @@
 <template>
   <!-- Custom Home Content: Full Page Mode -->
-  <div v-if="hasHomeContent" class="min-h-screen">
-    <iframe
-      v-if="isHomeContentUrl"
-      :src="homeContent.trim()"
-      class="h-screen w-full border-0"
-      allowfullscreen
-    ></iframe>
+  <div v-if="hasHomeContent" class="relative min-h-screen">
+    <template v-if="isHomeContentUrl">
+      <div v-if="!frameReady" class="pointer-events-none absolute inset-0 grid place-items-center">
+        <LoadingSpinner size="lg" />
+      </div>
+      <iframe
+        :key="homeContent.trim()"
+        :src="homeContent.trim()"
+        class="h-screen w-full border-0"
+        allowfullscreen
+        @load="frameReady = true"
+      ></iframe>
+    </template>
     <div v-else v-html="homeContent"></div>
   </div>
 
@@ -89,10 +95,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
 import HomeLanding from './HomeLanding.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -113,6 +120,8 @@ const landingApiBaseUrl = computed(() => appStore.cachedPublicSettings?.api_base
 const siteSubtitle = computed(() => appStore.cachedPublicSettings?.site_subtitle || 'AI API Gateway Platform')
 const docUrl = computed(() => sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl || ''))
 const homeContent = computed(() => appStore.cachedPublicSettings?.home_content || '')
+const frameReady = ref(false)
+watch(() => homeContent.value.trim(), () => { frameReady.value = false })
 const hasHomeContent = computed(() => homeContent.value.trim().length > 0)
 const compactHomeEnabled = computed(() => appStore.cachedPublicSettings?.compact_home_enabled === true)
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))

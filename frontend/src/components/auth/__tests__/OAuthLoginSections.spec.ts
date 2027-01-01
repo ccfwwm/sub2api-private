@@ -42,6 +42,14 @@ describe('OAuth login sections', () => {
     expect(window.location.href).toBe(originalHref)
   })
 
+  it('keeps the compact Linux.do button on the key handoff', async () => {
+    routeState.query = { redirect: '/keys' }
+    const wrapper = mount(LinuxDoOAuthSection, { props: { compact: true, showDivider: false } })
+    expect(wrapper.get('button').text()).toBe('Linux.do')
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('start')?.[0]?.[0]).toEqual({ provider: 'linuxdo', params: { redirect: '/keys' } })
+  })
+
   it('includes a trimmed promo code in the LinuxDo OAuth request', async () => {
     const wrapper = mount(LinuxDoOAuthSection, {
       props: {

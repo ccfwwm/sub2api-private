@@ -29,6 +29,15 @@ function initIOSViewportZoomFix() {
 }
 
 async function bootstrap() {
+  // A failed link can still have a sheet in Chromium. Verify the applied CSS,
+  // then restore the normal cascade order before Vite appends lazy route styles.
+  const initialStyles = document.querySelectorAll('body > link[rel="stylesheet"]')
+  if (initialStyles.length) {
+    if (!getComputedStyle(document.documentElement).getPropertyValue('--app-css-ready')) {
+      throw new Error('App stylesheet unavailable')
+    }
+    document.head.append(...initialStyles)
+  }
   // Apply theme class globally before app mount to keep all routes consistent.
   initTheme()
   initIOSViewportZoomFix()

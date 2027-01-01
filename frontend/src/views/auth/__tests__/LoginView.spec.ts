@@ -2,9 +2,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '@/views/auth/LoginView.vue'
 
-const { getPublicSettingsMock, pushMock, cache } = vi.hoisted(() => ({
+const { getPublicSettingsMock, loginMock, proofMock, pushMock, cache } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
   pushMock: vi.fn(),
+  loginMock: vi.fn(),
+  proofMock: vi.fn(),
   cache: { publicSettingsLoaded: false, cachedPublicSettings: {} }
 }))
 
@@ -31,11 +33,11 @@ const publicSettings = {
   login_agreement_documents: []
 }
 
-const redirect = '/creative-studio?application=presenton&state=abc'
+const query = vi.hoisted(() => ({ redirect: '' }))
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     push: pushMock,
-    currentRoute: { value: { query: { redirect } } }
+    currentRoute: { value: { query } }
   })
 }))
 
@@ -52,7 +54,7 @@ vi.mock('vue-i18n', () => ({
 
 vi.mock('@/stores', () => ({
   useAuthStore: () => ({
-    login: vi.fn(),
+    login: loginMock,
     loginWithPasskey: vi.fn(),
     login2FA: vi.fn()
   }),
@@ -87,7 +89,11 @@ function mountLogin() {
         OidcOAuthSection: true,
         RouterLink: { name: 'RouterLink', props: ['to'], template: '<a><slot /></a>' },
         TotpLoginModal: true,
-        TurnstileWidget: true,
+        TurnstileWidget: {
+          name: 'TurnstileWidget',
+          template: '<div />',
+          methods: { verifyAction: proofMock, reset: vi.fn() }
+        },
         WechatOAuthSection: true,
         transition: false
       }
@@ -97,11 +103,52 @@ function mountLogin() {
 
 describe('LoginView registration entry', () => {
   beforeEach(() => {
+    query.redirect = ''
     cache.publicSettingsLoaded = false
     cache.cachedPublicSettings = {}
     getPublicSettingsMock.mockReset()
     pushMock.mockReset()
+    loginMock.mockReset()
+    proofMock.mockReset()
     getPublicSettingsMock.mockResolvedValue(publicSettings)
+  })
+
+  it('locks submission during the challenge, then resumes the key page exactly once', async () => {
+    query.redirect = '/keys'
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings, tencent_captcha_enabled: true, tencent_captcha_app_id: 'test'
+    })
+    let finish!: (result: { token: string; randstr: string }) => void
+    proofMock.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mountLogin()
+    await flushPromises()
+    await wrapper.get('#email').setValue('test@example.com')
+    await wrapper.get('#password').setValue('test-password')
+    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form').trigger('submit')
+    expect(proofMock).toHaveBeenCalledOnce()
+    expect(loginMock).not.toHaveBeenCalled()
+    finish({ token: 'ticket', randstr: 'rand' })
+    await flushPromises()
+    expect(loginMock).toHaveBeenCalledOnce()
+    expect(pushMock).toHaveBeenCalledWith('/keys')
+    expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('shows an expired challenge and allows recovery on a new token', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, turnstile_enabled: true, turnstile_site_key: 'test' })
+    const wrapper = mountLogin()
+    await flushPromises()
+    const challenge = wrapper.getComponent({ name: 'TurnstileWidget' })
+    challenge.vm.$emit('verify', 'first')
+    challenge.vm.$emit('expire')
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain('auth.turnstileExpired')
+    expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined()
+    challenge.vm.$emit('verify', 'second')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeUndefined()
   })
 
   it('reuses complete injected settings without requesting them again', async () => {
@@ -136,7 +183,8 @@ describe('LoginView registration entry', () => {
     expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined()
   })
 
-  it('shows the registration entry when registration is enabled', async () => {
+  it.each(['/keys', '/creative-studio?application=presenton&state=abc'])('preserves %s when switching to registration', async (redirect) => {
+    query.redirect = redirect
     const wrapper = mountLogin()
     await flushPromises()
 

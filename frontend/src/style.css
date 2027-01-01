@@ -8,6 +8,7 @@
   }
 
   html {
+    --app-css-ready: 1;
     @apply scroll-smooth antialiased;
     color-scheme: light;
   }

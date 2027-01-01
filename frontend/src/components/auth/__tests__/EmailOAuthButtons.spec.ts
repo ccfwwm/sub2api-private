@@ -28,6 +28,16 @@ describe('EmailOAuthButtons', () => {
     window.sessionStorage.clear()
   })
 
+  it.each(['GitHub', 'Google'])('labels a single compact provider %s and keeps the key destination', async (name) => {
+    routeState.query = { redirect: '/keys' }
+    const wrapper = mount(EmailOAuthButtons, {
+      props: { compact: true, showDivider: false, githubEnabled: name === 'GitHub', googleEnabled: name === 'Google' }
+    })
+    expect(wrapper.get('button').text()).toBe(name)
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('start')?.[0]?.[0]).toEqual({ provider: name.toLowerCase(), params: { redirect: '/keys' } })
+  })
+
   it('emits the GitHub OAuth request with redirect and affiliate parameters', async () => {
     const wrapper = mount(EmailOAuthButtons, {
       props: {

@@ -155,6 +155,26 @@ describe('OAuthCallbackView', () => {
     expect(exchangePendingOAuthCompletionMock).not.toHaveBeenCalled()
   })
 
+  it.each([['/keys', '/keys'], ['//example.com/keys', '/dashboard']])(
+    'resumes a safe destination on OAuth completion for %s', async (redirect, expected) => {
+      routeState.path = '/auth/oauth/callback'
+      exchangePendingOAuthCompletionMock.mockResolvedValue({ access_token: 'test-only', redirect })
+      mount(OAuthCallbackView)
+      await vi.dynamicImportSettled()
+      expect(routerReplaceMock).toHaveBeenCalledWith(expected)
+    }
+  )
+
+  it('stays signed out when authorization is cancelled', async () => {
+    routeState.path = '/auth/oauth/callback'
+    locationState.current.hash = '#error=access_denied&redirect=%2Fkeys'
+    mount(OAuthCallbackView)
+    await vi.dynamicImportSettled()
+    expect(showErrorMock).toHaveBeenCalledWith('access_denied')
+    expect(setTokenMock).not.toHaveBeenCalled()
+    expect(routerReplaceMock).not.toHaveBeenCalled()
+  })
+
   it('submits stored affiliate code when completing invited email oauth registration', async () => {
     routeState.path = '/auth/oauth/callback'
     exchangePendingOAuthCompletionMock.mockResolvedValue({

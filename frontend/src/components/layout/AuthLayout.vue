@@ -1,16 +1,6 @@
 <template>
-  <div :class="portal ? 'auth-portal' : 'relative flex min-h-screen items-center justify-center overflow-hidden p-4'">
-    <header v-if="portal" class="auth-portal-header">
-      <router-link to="/" class="auth-portal-brand">
-        <img :src="portalLogo" alt="" width="36" height="36" />
-        <span>{{ portalSiteName }}</span>
-      </router-link>
-      <div class="auth-portal-tools">
-        <ThemeToggle />
-        <LocaleSwitcher :show-flags="false" />
-      </div>
-    </header>
-    <AuthNebula v-if="portal" :site-name="portalSiteName" :subtitle="customSubtitle" />
+  <div :class="portal ? 'public-entry auth-portal space-sky' : 'relative flex min-h-screen items-center justify-center overflow-hidden p-4'">
+    <PublicHeader v-if="portal" :name="portalSiteName" :logo="portalLogo" />
     <!-- Background -->
     <div
       v-if="!portal"
@@ -38,6 +28,7 @@
 
     <!-- Content Container -->
     <component :is="portal ? 'main' : 'div'" :class="portal ? 'auth-portal-form' : 'relative z-10 w-full max-w-md'">
+      <HomeOrbit v-if="portal" compact />
       <!-- Logo/Brand -->
       <div v-if="!portal" class="mb-8 text-center">
         <!-- Custom Logo or Default Logo -->
@@ -67,27 +58,26 @@
       </div>
 
       <!-- Copyright -->
-      <div class="mt-8 text-center text-xs text-gray-500 dark:text-dark-400">
-        &copy; {{ currentYear }} {{ portal ? portalSiteName : siteName }}
-        <template v-if="!portal">. All rights reserved.</template>
+      <div v-if="!portal" class="mt-8 text-center text-xs text-gray-500 dark:text-dark-400">
+        &copy; {{ currentYear }} {{ siteName }}. All rights reserved.
       </div>
     </component>
+    <footer v-if="portal">&copy; {{ currentYear }} {{ portalSiteName }}</footer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
-import ThemeToggle from '@/components/common/ThemeToggle.vue'
-import AuthNebula from './AuthNebula.vue'
+import PublicHeader from './PublicHeader.vue'
+import HomeOrbit from '@/views/HomeOrbit.vue'
 import { useAppStore } from '@/stores'
 import { sanitizeUrl } from '@/utils/url'
 import { gatewayBrandLogo } from '@/utils/branding'
 
 const appStore = useAppStore()
 const { t } = useI18n()
-defineProps<{ portal?: boolean }>()
+const props = defineProps<{ portal?: boolean }>()
 
 const siteName = computed(() => appStore.siteName || 'Sub2API')
 const portalSiteName = computed(() => siteName.value === 'Sub2API' ? t('home.landing.brand') : siteName.value)
@@ -100,7 +90,7 @@ const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 const currentYear = computed(() => new Date().getFullYear())
 
 onMounted(() => {
-  appStore.fetchPublicSettings()
+  if (!props.portal && !appStore.publicSettingsLoaded) appStore.fetchPublicSettings()
 })
 </script>
 
@@ -110,93 +100,116 @@ onMounted(() => {
 }
 
 .auth-portal {
-  --auth-ink: #f0f5fe;
-  --auth-surface: #fff;
-  --auth-border: #cfddf0;
-  --auth-text: #142b49;
-  --auth-muted: #536981;
-  --auth-accent: #125a9d;
-  --auth-hover: #104b82;
-  --auth-button-text: #fff;
-  --auth-shadow: #243b6020;
-  display: grid;
-  width: min(1460px, calc(100% - 64px));
-  min-height: 100vh;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
-  grid-template-rows: auto 1fr;
-  gap: 0 22px;
-  margin-inline: auto;
-  padding-bottom: 30px;
-  color: var(--auth-text);
-}
-
-:global(.dark .auth-portal) {
-  --auth-ink: #101d30;
-  --auth-surface: #0c1525;
-  --auth-border: #30425e;
-  --auth-text: #f0f5fc;
-  --auth-muted: #a2b3cb;
-  --auth-accent: #8cebe9;
-  --auth-hover: #b4faf7;
-  --auth-button-text: #0b2930;
-  --auth-shadow: #02071070;
-}
-
-.auth-portal-header,
-.auth-portal-brand,
-.auth-portal-tools {
   display: flex;
-  align-items: center;
+  flex-direction: column;
 }
-
-.auth-portal-header {
-  min-height: 72px;
-  grid-column: 1 / -1;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.auth-portal-brand { min-width: 0; gap: 12px; font-size: 17px; font-weight: 750; overflow-wrap: anywhere; }
-.auth-portal-brand img { flex-shrink: 0; object-fit: contain; border-radius: 9px; }
-.auth-portal-tools { gap: 6px; }
-
+.auth-portal > footer { color: #bdd1ea; }
 .auth-portal-form {
-  width: 100%;
-  max-width: 530px;
-  align-self: center;
-  justify-self: center;
-  padding: 25px 7px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(375px, 440px);
+  align-items: center;
+  gap: clamp(28px, 6vw, 90px);
+  width: min(1120px, 90%);
+  margin: auto;
+  padding-block: 20px;
 }
-
+@media (max-width: 860px) {
+  .auth-portal-form {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(440px, calc(100% - 32px));
+    padding-block: 0 12px;
+    gap: 9px;
+  }
+  .auth-portal > footer { padding-block: 10px 16px; }
+}
 .auth-portal-card {
-  padding: clamp(23px, 3.3vw, 46px);
-  border: 1px solid var(--auth-border);
-  border-radius: 22px;
-  background: var(--auth-surface);
-  box-shadow: 0 20px 62px var(--auth-shadow);
+  padding: 30px;
+  border-radius: 20px;
+  border: 1px solid var(--stroke);
+  background: var(--panel);
+  box-shadow: 0 14px 44px #183c7710;
+  overflow-wrap: anywhere;
 }
-
-.auth-portal-card :deep(h1) { font-size: clamp(27px, 3.2vw, 38px); letter-spacing: -.045em; line-height: 1.2; }
-.auth-portal-card :deep(.input) { min-height: 46px; border-color: var(--auth-border); background: var(--auth-ink); }
-.auth-portal-card :deep(.input::placeholder) { color: var(--auth-muted); }
-.auth-portal-card :deep(.input:focus) { border-color: var(--auth-accent); }
-.auth-portal-card :deep(.input.input-error) { border-color: #e46767; }
-.auth-portal-card :deep(.btn-primary) { min-height: 46px; color: var(--auth-button-text); background: var(--auth-accent); }
-.auth-portal-card :deep(.btn-primary:not(:disabled):hover) { background: var(--auth-hover); }
-.auth-portal-card :deep(.btn-primary:disabled) { opacity: .58; }
-.auth-portal-card :deep(.btn-primary .animate-spin) { color: inherit; }
-.auth-portal-form :deep(a.text-primary-600) { color: var(--auth-accent); }
-.auth-portal-form :deep(a.text-primary-600:hover) { color: var(--auth-hover); text-decoration: underline; }
-.auth-portal :deep(:is(a, button):focus-visible) { outline: 2px solid var(--auth-accent); outline-offset: 3px; }
-
-@media (max-width: 800px) {
-  .auth-portal { width: min(560px, calc(100% - 36px)); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
-  .auth-portal-header { min-height: 63px; }
-  .auth-portal-form { align-self: start; padding: 18px 0 0; }
-  .auth-portal-card { border-radius: 16px; }
+.auth-portal-card :deep(.auth-content),
+.auth-portal-card :deep(.auth-form) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
 }
-@media (max-width: 800px) and (max-height: 740px) {
-  .auth-portal-form { padding-top: 12px; }
-  .auth-portal-card { padding: 16px; }
+.auth-portal-card :deep(.auth-heading),
+.auth-portal-card :deep(.password-label) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.auth-portal-card :deep(.auth-heading h1) {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.auth-portal-card :deep(.auth-heading p),
+.auth-portal-card :deep(.input-hint),
+.auth-portal-card :deep(.auth-option summary),
+.auth-portal-card :deep(.auth-divider) {
+  font-size: .8125rem;
+  color: var(--subtle);
+}
+.auth-portal-card :deep(.auth-option summary) { cursor: pointer; }
+.auth-portal-card :deep(.auth-option[open] summary) { margin-bottom: 8px; }
+.auth-portal-card :deep(.auth-heading a),
+.auth-portal-card :deep(.password-label a) {
+  font-size: .875rem;
+  color: var(--brand);
+  font-weight: 600;
+}
+.auth-portal-card :deep(a:hover) { text-decoration: underline; }
+.auth-portal-card :deep(.input-label) { color: var(--ink); margin-bottom: 6px; }
+.auth-portal-card :deep(.input) {
+  min-height: 46px;
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.auth-portal-card :deep(.input:not([aria-invalid="true"])) { border-color: var(--stroke); }
+.auth-portal-card :deep(.input:focus) { outline: 2px solid var(--brand); outline-offset: 1px; }
+.auth-portal-card :deep(.input::placeholder) { color: var(--subtle); opacity: .82; }
+.auth-portal-card :deep(button[aria-controls]) { justify-content: center; width: 44px; padding: 0; color: var(--subtle); }
+.auth-portal-card :deep(.btn) {
+  border-radius: 10px;
+  min-height: 44px;
+  white-space: normal;
+  box-shadow: none;
+}
+.auth-portal-card :deep(.btn-primary) {
+  color: var(--inverse);
+  background: var(--brand);
+  font-weight: 600;
+}
+.auth-portal-card :deep(.btn-primary:enabled:hover) { filter: brightness(.93); }
+.auth-portal-card :deep(.btn-secondary) {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--stroke);
+}
+.auth-portal-card :deep(.btn-secondary:enabled:hover) { background: var(--wash); }
+.auth-portal-card :deep(.auth-providers) { display: flex; flex-wrap: wrap; gap: 8px; }
+.auth-portal-card :deep(.auth-providers button) {
+  flex: 1 1 auto;
+  width: auto;
+  padding: 6px;
+  gap: 6px;
+  font-size: .8125rem;
+}
+.auth-portal-card :deep(.auth-providers svg) { width: 16px; height: 16px; flex: none; margin: 0; }
+@media (max-width: 640px) {
+  .auth-portal-card { padding: 20px 16px; border-radius: 16px; }
+  .auth-portal-card :deep(.auth-heading h1) { font-size: 1.375rem; }
+  .auth-portal-card :deep(.auth-content),
+  .auth-portal-card :deep(.auth-form) { gap: 14px; }
+  .auth-portal-card :deep(.input) { font-size: 1rem; }
+  .auth-portal-card :deep(.auth-providers) { gap: 6px; }
+  .auth-portal-card :deep(.auth-providers button) { gap: 4px; padding-inline: 4px; }
 }
 </style>

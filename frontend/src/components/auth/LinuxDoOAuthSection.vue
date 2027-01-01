@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-4">
+  <div :class="compact ? 'contents' : 'space-y-4'">
     <button type="button" :disabled="disabled" class="btn btn-secondary w-full" @click="startLogin">
       <svg
         class="icon mr-2"
@@ -26,7 +26,7 @@
           ></path>
         </g>
       </svg>
-      {{ t('auth.linuxdo.signIn') }}
+      {{ compact ? 'Linux.do' : t('auth.linuxdo.signIn') }}
     </button>
 
     <div v-if="showDivider" class="flex items-center gap-3">
@@ -41,11 +41,13 @@
 
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
+import { loginRedirect } from '@/utils/authRedirect'
 import { useI18n } from 'vue-i18n'
 import type { OAuthLoginStart } from '@/api/auth'
 import { resolveAffiliateReferralCode, storeOAuthAffiliateCode } from '@/utils/oauthAffiliate'
 
 const props = withDefaults(defineProps<{
+  compact?: boolean
   disabled?: boolean
   affCode?: string
   promoCode?: string
@@ -61,7 +63,7 @@ const route = useRoute()
 const { t } = useI18n()
 
 function startLogin(): void {
-  const redirectTo = (route.query.redirect as string) || '/dashboard'
+  const redirectTo = loginRedirect(route.query.redirect)
   storeOAuthAffiliateCode(resolveAffiliateReferralCode(props.affCode, route.query.aff, route.query.aff_code))
   const params: Record<string, string> = { redirect: redirectTo }
   const promoCode = props.promoCode?.trim()

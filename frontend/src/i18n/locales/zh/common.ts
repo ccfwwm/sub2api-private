@@ -319,8 +319,8 @@ export default {
       loginFailed: '验证失败，请重试',
     },
     portal: {
-      headline: '让 AI 接入你的工作流',
-      caption: '管理 API Key、接入模型，并查看每次调用的用量。',
+      verifyEmail: '继续验证邮箱',
+      referral: '推荐码',
       showPassword: '显示密码',
       hidePassword: '隐藏密码',
     },
@@ -410,7 +410,7 @@ export default {
     invitationCodeInvalid: '邀请码无效或已被使用',
     invitationCodeValidating: '正在验证邀请码...',
     invitationCodeInvalidCannotRegister: '邀请码无效，请检查后重试',
-    oauthOrContinue: '或使用其他继续',
+    oauthOrContinue: '或使用以下账号继续',
     linuxdo: {
       signIn: '使用 Linux.do 登录',
       orContinue: '或使用邮箱密码继续',

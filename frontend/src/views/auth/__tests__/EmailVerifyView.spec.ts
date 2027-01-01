@@ -801,7 +801,7 @@ describe('EmailVerifyView', () => {
     expect(showSuccessMock).not.toHaveBeenCalled()
   })
 
-  it.each([undefined, '/creative-studio?application=presenton&state=abc'])('returns to the expected page after email verification for %s', async (redirect) => {
+  it.each([undefined, '/keys', '/creative-studio?application=presenton&state=abc'])('returns to the expected page after email verification for %s', async (redirect) => {
     sessionStorage.setItem(
       'register_data',
       JSON.stringify({

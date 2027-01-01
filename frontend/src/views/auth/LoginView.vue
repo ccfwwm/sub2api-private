@@ -1,13 +1,13 @@
 <template>
   <AuthLayout portal>
-    <div class="space-y-6">
-      <!-- Title -->
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-          {{ t('auth.welcomeBack') }}
-        </h1>
-        <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
-          {{ t('auth.signInToAccount') }}
+    <div class="auth-content">
+      <div class="auth-heading">
+        <h1>{{ t('auth.signIn') }}</h1>
+        <p v-if="!backendModeEnabled && publicSettingsLoaded && registrationEnabled">
+          {{ t('auth.dontHaveAccount') }}
+          <router-link :to="registrationLink('/register', router.currentRoute.value.query.redirect)">
+            {{ t('auth.signUp') }}
+          </router-link>
         </p>
       </div>
       <div v-if="settingsFailed" role="alert" class="flex items-center justify-between gap-3 text-sm text-red-600 dark:text-red-300">
@@ -16,7 +16,7 @@
       </div>
       <p v-else-if="!publicSettingsLoaded" role="status" class="text-sm text-gray-500">{{ t('common.loading') }}</p>
       <!-- Login Form -->
-      <form @submit.prevent="handleLogin" class="space-y-5">
+      <form @submit.prevent="handleLogin" class="auth-form" :aria-busy="isLoading" @input="errorMessage = ''">
         <!-- Email Input -->
         <div>
           <label for="email" class="input-label">
@@ -31,22 +31,29 @@
               v-model="formData.email"
               type="email"
               required
-              autofocus
               autocomplete="email"
               :aria-invalid="Boolean(errors.email)"
+              :aria-describedby="errors.email ? 'email-error' : undefined"
+              @input="errors.email = ''"
               :disabled="authActionDisabled"
               class="input pl-11"
               :class="{ 'input-error': errors.email }"
               :placeholder="t('auth.emailPlaceholder')"
             />
           </div>
+          <p v-if="errors.email" id="email-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+            {{ errors.email }}
+          </p>
         </div>
 
         <!-- Password Input -->
         <div>
-          <label for="password" class="input-label">
-            {{ t('auth.passwordLabel') }}
-          </label>
+          <div class="password-label">
+            <label for="password" class="input-label">{{ t('auth.passwordLabel') }}</label>
+            <router-link v-if="passwordResetEnabled && !backendModeEnabled" to="/forgot-password">
+              {{ t('auth.forgotPassword') }}
+            </router-link>
+          </div>
           <div class="relative">
             <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
               <Icon name="lock" size="md" class="text-gray-400 dark:text-dark-500" />
@@ -58,6 +65,8 @@
               required
               autocomplete="current-password"
               :aria-invalid="Boolean(errors.password)"
+              :aria-describedby="errors.password ? 'password-error' : undefined"
+              @input="errors.password = ''"
               :disabled="authActionDisabled"
               class="input pl-11 pr-11"
               :class="{ 'input-error': errors.password }"
@@ -75,16 +84,9 @@
               <Icon v-else name="eye" size="md" />
             </button>
           </div>
-          <div class="mt-1 flex items-center justify-between">
-            <span></span>
-            <router-link
-              v-if="passwordResetEnabled && !backendModeEnabled"
-              to="/forgot-password"
-              class="text-sm font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-            >
-              {{ t('auth.forgotPassword') }}
-            </router-link>
-          </div>
+          <p v-if="errors.password" id="password-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+            {{ errors.password }}
+          </p>
         </div>
 
         <!-- Turnstile Widget -->
@@ -106,6 +108,8 @@
           />
         </div>
 
+        <p v-if="errors.turnstile" role="alert" class="text-sm text-red-600 dark:text-red-300">{{ errors.turnstile }}</p>
+        <p v-else-if="errorMessage" role="alert" class="text-sm text-red-600 dark:text-red-300">{{ errorMessage }}</p>
         <!-- Submit Button -->
         <button
           type="submit"
@@ -114,7 +118,7 @@
         >
           <svg
             v-if="isLoading"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin text-white"
+            class="-ml-1 mr-2 h-4 w-4 animate-spin"
             fill="none"
             viewBox="0 0 24 24"
           >
@@ -154,7 +158,7 @@
         <div v-if="showPasskeyLogin || showOAuthLogin" class="space-y-3 pt-1">
           <div class="flex items-center gap-3">
             <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-            <span class="text-xs text-gray-500 dark:text-dark-400">
+            <span class="auth-divider">
               {{ t('auth.oauthOrContinue') }}
             </span>
             <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
@@ -171,20 +175,24 @@
             {{ passkeyLoading ? t('auth.passkeySigningIn') : t('auth.passkeySignIn') }}
           </button>
 
-          <EmailOAuthButtons
-            :disabled="authActionDisabled"
-            :github-enabled="githubOAuthEnabled"
-            :google-enabled="googleOAuthEnabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
+          <div v-if="showOAuthLogin && (githubOAuthEnabled || googleOAuthEnabled || linuxdoOAuthEnabled)" class="auth-providers">
+            <EmailOAuthButtons
+              compact
+              :disabled="authActionDisabled"
+              :github-enabled="githubOAuthEnabled"
+              :google-enabled="googleOAuthEnabled"
+              :show-divider="false"
+              @start="handleOAuthStart"
+            />
 
-          <LinuxDoOAuthSection
-            v-if="linuxdoOAuthEnabled"
-            :disabled="authActionDisabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
+            <LinuxDoOAuthSection
+              compact
+              v-if="linuxdoOAuthEnabled"
+              :disabled="authActionDisabled"
+              :show-divider="false"
+              @start="handleOAuthStart"
+            />
+          </div>
           <DingTalkOAuthSection
             v-if="dingtalkOAuthEnabled"
             :disabled="authActionDisabled"
@@ -207,19 +215,6 @@
         </div>
       </form>
     </div>
-
-    <!-- Footer -->
-    <template v-if="!backendModeEnabled && publicSettingsLoaded && registrationEnabled" #footer>
-      <p class="text-gray-500 dark:text-dark-400">
-        {{ t('auth.dontHaveAccount') }}
-        <router-link
-          :to="studioAuthLink('/register', router.currentRoute.value.query.redirect)"
-          class="font-medium text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-        >
-          {{ t('auth.signUp') }}
-        </router-link>
-      </p>
-    </template>
   </AuthLayout>
 
   <!-- 2FA Modal -->
@@ -236,9 +231,9 @@
 <script setup lang="ts">
 import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { studioAuthLink } from './studioRedirect'
+import { loginRedirect, registrationLink } from '@/utils/authRedirect'
 import { useI18n } from 'vue-i18n'
-import { AuthLayout } from '@/components/layout'
+import AuthLayout from '@/components/layout/AuthLayout.vue'
 import LinuxDoOAuthSection from '@/components/auth/LinuxDoOAuthSection.vue'
 import DingTalkOAuthSection from '@/components/auth/DingTalkOAuthSection.vue'
 import OidcOAuthSection from '@/components/auth/OidcOAuthSection.vue'
@@ -616,7 +611,7 @@ function validateForm(): boolean {
 // ==================== Form Handlers ====================
 
 async function handleLogin(): Promise<void> {
-  if (cooldownSeconds.value > 0) return
+  if (isLoading.value || passkeyLoading.value || cooldownSeconds.value > 0) return
   // Clear previous error
   errorMessage.value = ''
 
@@ -625,14 +620,11 @@ async function handleLogin(): Promise<void> {
     return
   }
 
-  if (!(await acquireActionProof())) {
-    return
-  }
-
   isLoading.value = true
   const email = normalizeEmail(formData.email)
 
   try {
+    if (!(await acquireActionProof())) return
     // Call auth store login（阿里云 captchaVerifyParam 复用 turnstile_token 字段）
     const response = await authStore.login({
       email,
@@ -659,9 +651,7 @@ async function handleLogin(): Promise<void> {
     clearAllAffiliateReferralCodes()
     appStore.showSuccess(t('auth.loginSuccess'))
 
-    // Redirect to dashboard or intended route
-    const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
-    await router.push(redirectTo)
+    await router.push(loginRedirect(router.currentRoute.value.query.redirect))
   } catch (error: unknown) {
     const details = error as { reason?: string; retryAfterSeconds?: number } | null
     const retryAfter = details?.retryAfterSeconds ?? 0
@@ -682,7 +672,7 @@ async function handleLogin(): Promise<void> {
 }
 
 async function handlePasskeyLogin(): Promise<void> {
-  if (!publicSettingsLoaded.value) return
+  if (passkeyLoading.value || isLoading.value || !publicSettingsLoaded.value) return
   if (agreementGateActive.value) {
     appStore.showWarning(t('legal.loginAgreementPrompt.loginRequiredWarning'))
     if (loginAgreementMode.value !== 'checkbox') {
@@ -708,8 +698,7 @@ async function handlePasskeyLogin(): Promise<void> {
     await authStore.loginWithPasskey(proof)
     clearAllAffiliateReferralCodes()
     appStore.showSuccess(t('auth.loginSuccess'))
-    const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
-    await router.push(redirectTo)
+    await router.push(loginRedirect(router.currentRoute.value.query.redirect))
   } catch (error: unknown) {
     const fallback = error instanceof DOMException && error.name === 'NotAllowedError'
       ? t('auth.passkeyCancelled')
@@ -776,9 +765,7 @@ async function handle2FAVerify(code: string): Promise<void> {
     clearAllAffiliateReferralCodes()
     appStore.showSuccess(t('auth.loginSuccess'))
 
-    // Redirect to dashboard or intended route
-    const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
-    await router.push(redirectTo)
+    await router.push(loginRedirect(router.currentRoute.value.query.redirect))
   } catch (error: unknown) {
     const err = error as { message?: string; response?: { data?: { message?: string } } }
     const message = err.response?.data?.message || err.message || t('auth.totp.loginFailed')

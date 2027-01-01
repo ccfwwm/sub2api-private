@@ -4,16 +4,25 @@
  * 在页面顶部显示加载进度，提供导航反馈
  */
 import { ref, watch } from 'vue'
+import LoadingSpinner from './LoadingSpinner.vue'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 
 const { isLoading: isVisible } = useNavigationLoadingState()
 
+const showStatus = ref(false)
 const delayed = ref(false)
 watch(isVisible, (visible, _previous, onCleanup) => {
+  showStatus.value = false
   delayed.value = false
   if (!visible) return
+  // The progress bar already covers brief route changes. Keep the old page
+  // usable and add a compact status only when the route takes longer.
+  const status = window.setTimeout(() => { showStatus.value = true }, 300)
   const timeout = window.setTimeout(() => { delayed.value = true }, 8000)
-  onCleanup(() => window.clearTimeout(timeout))
+  onCleanup(() => {
+    window.clearTimeout(status)
+    window.clearTimeout(timeout)
+  })
 }, { immediate: true })
 </script>
 
@@ -30,14 +39,36 @@ watch(isVisible, (visible, _previous, onCleanup) => {
       <div class="navigation-progress-bar" />
     </div>
   </Transition>
-  <div v-if="delayed" role="status"
-    class="pointer-events-none fixed inset-x-0 top-3 z-[9999] mx-auto w-fit rounded-lg bg-gray-900 px-4 py-2 text-sm text-white shadow">
-    {{ $t('recovery.slow') }}
+  <div v-if="showStatus" role="status" class="route-status">
+    <LoadingSpinner color="white" aria-hidden="true" />
+    <span>{{ delayed ? $t('recovery.slow') : $t('common.loading') }}</span>
   </div>
 </template>
 
 <style scoped>
+.route-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  inset-inline: 0;
+  z-index: 9999;
+  width: fit-content;
+  max-width: 92vw;
+  margin: auto;
+  padding: 8px 16px 8px 10px;
+  color: #e3f2ff;
+  font-size: 14px;
+  background: #0a1b32f5;
+  border: 1px solid #8cc7ff59;
+  border-radius: 22px;
+  box-shadow: 0 4px 20px #07132726;
+  pointer-events: none;
+}
+.route-status .spinner { width: 24px; height: 24px; flex: none; }
 .navigation-progress {
+  pointer-events: none;
   position: fixed;
   top: 0;
   left: 0;

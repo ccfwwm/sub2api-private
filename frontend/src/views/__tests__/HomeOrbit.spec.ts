@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HomeOrbit from '../HomeOrbit.vue'
 
 const { setRunning, turn, dispose, createGlobe } = vi.hoisted(() => ({
@@ -26,11 +26,11 @@ class VisibleObserver {
   unobserve() {}
   takeRecords() { return [] }
 
-  reveal(target: Element) {
+  reveal(target: Element, ratio = 1) {
     this.callback([{
       target,
-      isIntersecting: true,
-      intersectionRatio: 1,
+      isIntersecting: ratio > 0,
+      intersectionRatio: ratio,
       boundingClientRect: target.getBoundingClientRect(),
       intersectionRect: target.getBoundingClientRect(),
       rootBounds: null,
@@ -39,22 +39,24 @@ class VisibleObserver {
   }
 }
 
-function mountOrbit() {
+function mountOrbit(compact = false) {
   return mount(HomeOrbit, {
-    props: { showModelPlazaEntry: false },
+    props: { showModelPlazaEntry: true, compact },
     global: { stubs: { RouterLink: true } },
   })
 }
 
 async function loadGlobe(wrapper: ReturnType<typeof mountOrbit>) {
   VisibleObserver.instance.reveal(wrapper.get('.hero-map').element)
-  await new Promise(resolve => window.setTimeout(resolve, 120))
+  await vi.advanceTimersByTimeAsync(180)
   await flushPromises()
   await flushPromises()
 }
 
 describe('HomeOrbit globe interaction', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'] })
+    vi.stubGlobal('requestIdleCallback', undefined)
     setRunning.mockReset()
     turn.mockReset()
     dispose.mockReset()
@@ -67,7 +69,7 @@ describe('HomeOrbit globe interaction', () => {
       return { setRunning, turn, dispose }
     })
     vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
-      matches: query.includes('max-width: 660px') ? false : false,
+      matches: false,
       media: query,
       onchange: null,
       addListener: vi.fn(),
@@ -76,11 +78,13 @@ describe('HomeOrbit globe interaction', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }))
-    window.IntersectionObserver = VisibleObserver as unknown as typeof IntersectionObserver
-    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', {
-      configurable: true,
-      value: vi.fn(),
-    })
+    vi.stubGlobal('IntersectionObserver', VisibleObserver)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('rotates from pointer drag and keyboard input, then resumes auto-spin', async () => {
@@ -91,6 +95,10 @@ describe('HomeOrbit globe interaction', () => {
     expect(wrapper.get('.earth').attributes('aria-label')).toBe('home.orbit.globeKeyboard')
     expect(setRunning).toHaveBeenLastCalledWith(true)
 
+    Object.defineProperties(wrapper.get('.earth').element, {
+      clientWidth: { value: 300 },
+      setPointerCapture: { value: vi.fn() },
+    })
     await wrapper.get('.satellite').trigger('pointerover')
     await wrapper.get('.satellite').trigger('focus')
     expect(setRunning).toHaveBeenLastCalledWith(true)
@@ -132,34 +140,103 @@ describe('HomeOrbit globe interaction', () => {
     await wrapper.get('.earth').trigger('keydown', { key: 'ArrowLeft' })
     expect(turn).toHaveBeenLastCalledWith(-.16, 0)
 
-    await wrapper.get('.orbit-controls button').trigger('click')
+    await wrapper.get('.earth').trigger('keydown', { key: ' ' })
     expect(setRunning).toHaveBeenLastCalledWith(false)
-    await wrapper.get('.orbit-controls button').trigger('click')
+    await wrapper.get('.earth').trigger('keydown', { key: ' ' })
     expect(setRunning).toHaveBeenLastCalledWith(true)
 
     wrapper.unmount()
     expect(dispose).toHaveBeenCalledOnce()
   })
 
-  it('keeps the poster accessible and the globe still under reduced motion', async () => {
-    vi.mocked(window.matchMedia).mockImplementation((query) => ({
-      matches: query.includes('prefers-reduced-motion'),
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }))
+  it.each(['reduced-motion', 'saveData', '2g'])('uses the static Earth without playback controls under %s', async (policy) => {
+    if (policy === 'reduced-motion') {
+      vi.mocked(window.matchMedia).mockReturnValue({ matches: true } as MediaQueryList)
+    } else {
+      vi.stubGlobal('navigator', { onLine: true, connection: { saveData: policy === 'saveData', effectiveType: policy } })
+    }
     const wrapper = mountOrbit()
     await loadGlobe(wrapper)
+    expect(createGlobe).not.toHaveBeenCalled()
+    expect(wrapper.get('.earth-poster').attributes('fetchpriority')).toBe('low')
+    expect(wrapper.find('button, [role="button"]').exists()).toBe(false)
+    expect(wrapper.get('.hero-map').attributes('data-preparing')).toBeUndefined()
+    wrapper.unmount()
+  })
 
-    expect(wrapper.get('.earth').attributes('aria-hidden')).toBeUndefined()
-    expect(wrapper.get('.orbit-controls').text()).toContain('home.orbit.dragGlobe')
-    expect(wrapper.find('.orbit-controls button').exists()).toBe(false)
-    expect(setRunning).not.toHaveBeenCalledWith(true)
+  it('defers on 3G until visible, suspends off screen and reuses the renderer on return', async () => {
+    vi.stubGlobal('navigator', { onLine: true, connection: { effectiveType: '3g' } })
+    const wrapper = mountOrbit(true)
+    expect(wrapper.findAll('.satellite')).toHaveLength(9)
+    expect(wrapper.find('router-link-stub').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(800)
+    expect(createGlobe).not.toHaveBeenCalled()
+    await loadGlobe(wrapper)
+    const target = wrapper.get('.hero-map').element
+    expect(setRunning).toHaveBeenLastCalledWith(true)
+    VisibleObserver.instance.reveal(target, 0)
+    expect(setRunning).toHaveBeenLastCalledWith(false)
+    VisibleObserver.instance.reveal(target)
+    expect(setRunning).toHaveBeenLastCalledWith(true)
+    expect(createGlobe).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
 
+  it.each([false, true])('keeps the Earth visible without playback buttons before and after loading (compact=%s)', async (compact) => {
+    const wrapper = mountOrbit(compact)
+    const controls = 'button, [role="button"], .orbit-controls'
+    expect(wrapper.find(controls).exists()).toBe(false)
+    const map = wrapper.get('.hero-map')
+    expect(wrapper.get('.earth .orbit-seed').exists()).toBe(true)
+    VisibleObserver.instance.reveal(map.element)
+    expect(map.attributes('data-preparing')).toBe('')
+    await wrapper.get('.earth-poster').trigger('error')
+    expect(wrapper.get('.earth-poster').classes()).not.toContain('loaded')
+    expect(wrapper.find(controls).exists()).toBe(false)
+    await loadGlobe(wrapper)
+    expect(wrapper.find(controls).exists()).toBe(false)
+    expect(map.attributes('data-preparing')).toBeUndefined()
+    expect(map.attributes('data-running')).toBe('')
+    wrapper.unmount()
+  })
+
+  it('suspends the loading animation offline and resumes when connected', async () => {
+    const network = { onLine: true }
+    vi.stubGlobal('navigator', network)
+    const wrapper = mountOrbit()
+    const map = wrapper.get('.hero-map')
+    VisibleObserver.instance.reveal(map.element)
+    network.onLine = false
+    window.dispatchEvent(new Event('offline'))
+    await vi.advanceTimersByTimeAsync(500)
+    expect(createGlobe).not.toHaveBeenCalled()
+    expect(map.attributes('data-preparing')).toBeUndefined()
+    network.onLine = true
+    window.dispatchEvent(new Event('online'))
+    expect(map.attributes('data-preparing')).toBe('')
+    await vi.advanceTimersByTimeAsync(500)
+    await flushPromises()
+    expect(map.attributes('data-ready')).toBe('')
+    wrapper.unmount()
+  })
+
+  it('cancels deferred work when switching routes before the first paint', async () => {
+    const wrapper = mountOrbit()
+    VisibleObserver.instance.reveal(wrapper.get('.hero-map').element)
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(createGlobe).not.toHaveBeenCalled()
+  })
+
+  it('keeps a static earth without broken controls when the renderer cannot load', async () => {
+    createGlobe.mockRejectedValueOnce(new Error('no WebGL'))
+    const wrapper = mountOrbit()
+    await loadGlobe(wrapper)
+    expect(wrapper.find('.earth-poster').exists()).toBe(true)
+    expect(wrapper.get('.hero-map').attributes('data-preparing')).toBeUndefined()
+    expect(wrapper.get('.earth').attributes('tabindex')).toBeUndefined()
+    expect(wrapper.find('button').exists()).toBe(false)
+    expect(setRunning).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 })

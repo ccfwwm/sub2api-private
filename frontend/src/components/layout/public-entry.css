@@ -1,0 +1,70 @@
+.public-entry {
+  --header-height: 76px;
+  --paper: #f6f9ff;
+  --panel: #fff;
+  --ink: #112643;
+  --subtle: #4b607c;
+  --stroke: #d7e1ef;
+  --brand: #1754c4;
+  --inverse: #fff;
+  --wash: #e7efff;
+  min-height: 100vh;
+  min-height: 100svh;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+.dark .public-entry {
+  color-scheme: dark;
+  --paper: #0a1425;
+  --panel: #101f34;
+  --ink: #eff5ff;
+  --subtle: #b3c4dd;
+  --stroke: #2b405d;
+  --brand: #90beff;
+  --inverse: #081f40;
+  --wash: #183252;
+}
+.public-entry :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+.public-entry > footer {
+  font-size: 13px;
+  color: var(--subtle);
+  text-align: center;
+  padding: 24px 16px;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-entry *, .public-entry *::before, .public-entry *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .public-entry { --header-height: 62px; }
+}
+
+/* This background never participates in layout or blocks interaction. */
+.public-entry.space-sky, .public-entry .space-sky {
+  --stars: url('../../assets/landing/orbit/starfield.webp');
+  background-color: #071427;
+  background-size: cover, cover, cover, var(--dust-size);
+  background-position: center;
+  background-image:
+    linear-gradient(110deg, #030c1ea1, transparent 68%),
+    radial-gradient(ellipse at 72% 52%, #18519047, transparent 51%),
+    var(--stars), var(--sky-dust);
+}
+@media (max-width: 740px) {
+  .public-entry.space-sky, .public-entry .space-sky {
+    --stars: url('../../assets/landing/orbit/starfield-mobile.webp');
+    background-image:
+      linear-gradient(#040e2091, transparent 64%),
+      radial-gradient(ellipse at 50% 68%, #15548e3b, transparent 52%),
+      var(--stars), var(--sky-dust);
+  }
+}

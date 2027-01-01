@@ -319,8 +319,8 @@ export default {
       loginFailed: 'Verification failed, please try again',
     },
     portal: {
-      headline: 'Bring AI into your workflow',
-      caption: 'Manage API keys, connect to models and track usage for every request.',
+      verifyEmail: 'Continue to email verification',
+      referral: 'Referral code',
       showPassword: 'Show password',
       hidePassword: 'Hide password',
     },
@@ -411,7 +411,7 @@ export default {
     invitationCodeInvalid: 'Invalid or used invitation code',
     invitationCodeValidating: 'Validating invitation code...',
     invitationCodeInvalidCannotRegister: 'Invalid invitation code. Please check and try again',
-    oauthOrContinue: 'or continue with others',
+    oauthOrContinue: 'Or continue with',
     linuxdo: {
       signIn: 'Continue with Linux.do',
       orContinue: 'or continue with email',

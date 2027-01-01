@@ -16,14 +16,18 @@ export function usableLoginSettings(settings?: PublicSettings | null): settings 
     (!settings.aliyun_captcha_enabled || !!(settings.aliyun_captcha_scene_id?.trim() && settings.aliyun_captcha_prefix?.trim()))
 }
 
+export function usableRegistrationSettings(settings?: PublicSettings | null): settings is PublicSettings {
+  return usableLoginSettings(settings) && [
+    settings.email_verify_enabled, settings.promo_code_enabled, settings.invitation_code_enabled,
+    settings.affiliate_enabled, settings.registration_email_domain_quota_enabled
+  ].every(value => typeof value === 'boolean')
+}
+
 // The settings embedded by older servers may omit captcha or registration
 // fields. Force one shared refresh before using such a configuration.
 export async function readAuthSettings(store: ReturnType<typeof useAppStore>, retry = false) {
   const cached = store.cachedPublicSettings
-  const complete = usableLoginSettings(cached) && [
-    cached.email_verify_enabled, cached.promo_code_enabled, cached.invitation_code_enabled,
-    cached.affiliate_enabled, cached.registration_email_domain_quota_enabled
-  ].every(value => typeof value === 'boolean')
+  const complete = usableRegistrationSettings(cached)
   const settings = await store.fetchPublicSettings(retry || (store.publicSettingsLoaded && !complete))
   if (!settings) throw new Error('Public settings unavailable')
   return settings

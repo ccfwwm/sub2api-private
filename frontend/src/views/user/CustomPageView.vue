@@ -2,10 +2,8 @@
   <AppLayout>
     <div class="custom-page-layout">
       <div class="card flex-1 min-h-0 overflow-hidden">
-        <div v-if="loading || loadingSettings" class="flex h-full items-center justify-center py-12" role="status" :aria-label="t('common.loading')">
-          <div
-            class="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"
-          ></div>
+        <div v-if="loading || loadingSettings" class="flex h-full items-center justify-center py-12">
+          <LoadingSpinner size="lg" />
         </div>
 
         <div
@@ -95,6 +93,9 @@
 
         <!-- Iframe embed mode -->
         <div v-else ref="embedShell" class="custom-embed-shell">
+          <div v-if="!frameReady" class="pointer-events-none absolute inset-0 grid place-items-center">
+            <LoadingSpinner size="lg" />
+          </div>
           <a
             v-if="!menuItem?.hide_open_button"
             ref="openButton"
@@ -115,9 +116,11 @@
             {{ t('customPage.openInNewTab') }}
           </a>
           <iframe
+            :key="embeddedUrl"
             :src="embeddedUrl"
             class="custom-embed-frame"
             allowfullscreen
+            @load="frameReady = true"
           ></iframe>
         </div>
       </div>
@@ -130,6 +133,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { useAppStore } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
@@ -254,6 +258,9 @@ const embeddedUrl = computed(() => {
     locale.value,
   )
 })
+
+const frameReady = ref(false)
+watch(embeddedUrl, () => { frameReady.value = false })
 
 const isValidUrl = computed(() => {
   if (isMarkdownMode.value) return false

@@ -11,7 +11,7 @@ export interface Globe {
 
 const tau = Math.PI * 2;
 const radians = Math.PI / 180;
-const initialLongitude = -29 * radians;
+const initialLongitude = 98 * radians;
 const vertex = `
   attribute vec2 position;
   varying vec2 screen;
@@ -21,7 +21,11 @@ const vertex = `
   }
 `;
 const fragment = `
+  #ifdef GL_FRAGMENT_PRECISION_HIGH
+  precision highp float;
+  #else
   precision mediump float;
+  #endif
   varying vec2 screen;
   uniform sampler2D dayMap, cloudMap;
   uniform vec3 rotation;
@@ -42,19 +46,19 @@ const fragment = `
     float north = clamp(a.y * cosPitch + z * sinPitch, -1., 1.);
     float longitude = atan(a.x, cosPitch * z - sinPitch * a.y);
     vec2 uv = vec2(.5 + longitude / (2. * pi), .5 - asin(north) / pi);
-    vec3 sun = normalize(vec3(-.63, .46, .74));
+    vec3 sun = normalize(vec3(-.49, .37, .86));
     float irradiance = max(dot(n, sun), 0.);
     float shadow = smoothstep(-.24, .65, dot(n, sun));
-    vec3 surface = texture2D(dayMap, uv + vec2(rotation.x, 0.)).rgb;
-    float cloud = texture2D(cloudMap, uv + vec2(rotation.y, 0.)).r;
-    float opacity = smoothstep(.14, .85, cloud) * .78;
+    vec3 surface = texture2D(dayMap, uv + vec2(rotation.x, 0.), -.4).rgb;
+    float cloud = texture2D(cloudMap, uv + vec2(rotation.y, 0.), -.25).r;
+    float opacity = smoothstep(.07, .80, cloud) * .84;
     vec3 relief = mix(surface, vec3(.88, .94, 1.), opacity);
     float ocean = smoothstep(.04, .26, surface.b - surface.r) * (1. - opacity);
     float glint = pow(max(dot(n, normalize(sun + vec3(0., 0., 1.))), 0.), 27.) * ocean;
     vec3 dusk = vec3(.14, .18, .29) * relief;
-    vec3 lit = relief * (.48 + .57 * irradiance) + vec3(.30, .47, .62) * glint;
+    vec3 lit = relief * (.58 + .54 * irradiance) + vec3(.14, .18, .20) * glint;
     float fresnel = pow(1. - z, 3.3);
-    vec3 atmosphere = vec3(.27, .62, .94) * fresnel * (.21 + .38 * irradiance);
+    vec3 atmosphere = vec3(.40, .72, .98) * fresnel * (.28 + .50 * irradiance);
     float disk = 1. - smoothstep(1. - feather, 1. + feather, radius);
     vec3 rgb = mix(dusk, lit, shadow) + atmosphere;
     float glow = exp(-max(0., radius - 1.) * 27.) * (.17 + .38 * max(0., dot(normalize(v + .0001), sun.xy)));
@@ -67,8 +71,19 @@ const fragment = `
 
 function loadImage(url: string) {
   const image = new Image();
+  image.fetchPriority = 'low';
   image.src = url;
   return image.decode().then(() => image);
+}
+
+// The same two small textures are reused when switching between the three pages.
+// A failed fetch must not poison the next mount.
+let maps: Promise<HTMLImageElement[]> | undefined;
+function loadMaps() {
+  return maps ??= Promise.all([loadImage(dayMap), loadImage(cloudMap)]).catch(error => {
+    maps = undefined;
+    throw error;
+  });
 }
 
 function compile(gl: WebGLRenderingContext, type: number, source: string) {
@@ -86,7 +101,8 @@ async function createPlanet(canvas: HTMLCanvasElement) {
   const context = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!context) return null;
   const gl = context;
-  const assets = await Promise.all([loadImage(dayMap), loadImage(cloudMap)]);
+  const assets = await loadMaps();
+  if (!canvas.isConnected || gl.isContextLost()) return null;
   const program = gl.createProgram();
   if (!program) throw new Error('Could not allocate the globe program');
   const vertexShader = compile(gl, gl.VERTEX_SHADER, vertex);
@@ -120,6 +136,7 @@ async function createPlanet(canvas: HTMLCanvasElement) {
   function resize() {
     const cssSize = canvas.parentElement?.clientWidth ?? 0;
     const pixels = Math.min(770, Math.max(192, Math.round(cssSize * Math.min(devicePixelRatio, 1.65))));
+    if (canvas.width === pixels && canvas.height === pixels) return;
     canvas.width = pixels;
     canvas.height = pixels;
     gl.viewport(0, 0, pixels, pixels);
@@ -127,7 +144,7 @@ async function createPlanet(canvas: HTMLCanvasElement) {
   }
   const paint = (elapsed: number, yaw = 0, pitch = 0) => {
     const spin = ((initialLongitude - yaw) / tau + elapsed / 58000) % 1;
-    gl.uniform3f(rotation, spin, (spin + elapsed / 310000) % 1, 13.3 * radians + pitch);
+    gl.uniform3f(rotation, spin, (spin + elapsed / 310000) % 1, 19 * radians + pitch);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   resize();
@@ -155,26 +172,27 @@ function makeOrbit(stage: HTMLElement) {
     height = entry.contentRect.height;
   });
   resize?.observe(stage);
-  const offset = (element: HTMLElement, x: number, y: number) => {
-    element.style.setProperty('--dx', x.toFixed(2) + 'px');
-    element.style.setProperty('--dy', y.toFixed(2) + 'px');
-  };
   function draw(elapsed: number) {
     const phase = elapsed * tau / 112000;
     for (const { element, angle, x, y } of satellites) {
       const heading = angle + phase;
       const vertical = Math.sin(heading);
       const depth = (vertical + 1) * .5;
-      offset(element, (Math.cos(heading) - x) * width * .44, (vertical - y) * height * .35);
-      element.style.setProperty('--depth', (.86 + depth * .23).toFixed(3));
-      element.style.setProperty('--tone', (.70 + depth * .30).toFixed(3));
-        element.style.zIndex = vertical < 0 ? '1' : String(4 + Math.round(depth * 5));
+      const dx = (Math.cos(heading) - x) * width * .44;
+      const dy = (vertical - y) * height * .35;
+      // Transform the composited badge as a whole, without invalidating
+      // inherited custom properties in all of its descendants every frame.
+      element.style.transform = `translate3d(calc(-50% + ${dx.toFixed(2)}px),calc(-50% + ${dy.toFixed(2)}px),0) scale(${(.86 + depth * .23).toFixed(3)})`;
+      element.style.opacity = (.70 + depth * .30).toFixed(2);
+      element.style.zIndex = vertical < 0 ? '1' : '4';
     }
     moons.forEach((moon, index) => {
       const angle = elapsed * tau / (index ? 24000 : 34000) + (index ? 2.55 : .59);
-        const vertical = Math.sin(angle);
-        offset(moon, Math.cos(angle) * width * (index ? .238 : .44), vertical * height * (index ? .1625 : .35));
-        moon.style.zIndex = vertical < 0 ? '1' : '4';
+      const vertical = Math.sin(angle);
+      const dx = Math.cos(angle) * width * (index ? .238 : .44);
+      const dy = vertical * height * (index ? .1625 : .35);
+      moon.style.transform = `translate3d(calc(-50% + ${dx.toFixed(2)}px),calc(-50% + ${dy.toFixed(2)}px),0)`;
+      moon.style.zIndex = vertical < 0 ? '1' : '4';
     });
   }
   return { draw, dispose: () => resize?.disconnect() };
@@ -195,7 +213,7 @@ export async function createGlobe(
   let turnFrame = 0;
   let yaw = 0;
   let pitch = 0;
-  const rate = window.matchMedia('(max-width: 660px)');
+  const smallScreen = window.matchMedia('(max-width: 860px)');
   const container = canvas.parentElement;
   const resize = typeof ResizeObserver !== 'undefined' && container
     ? new ResizeObserver(() => {
@@ -218,7 +236,7 @@ export async function createGlobe(
     else nextDraw = time;
     last = time;
     if (time + .75 >= nextDraw) {
-      const framePeriod = 1000 / (rate.matches ? 30 : 60);
+      const framePeriod = 1000 / (smallScreen.matches ? 24 : 30);
       orbit.draw(elapsed);
       planet?.paint(elapsed, yaw, pitch);
       nextDraw = time - ((time - nextDraw) % framePeriod) + framePeriod;

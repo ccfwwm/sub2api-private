@@ -1,9 +1,10 @@
 <template>
   <div
-    :class="['spinner', sizeClasses, colorClass]"
+    :class="['spinner', { 'spinner-orbit': size !== 'sm' }, sizeClasses, colorClass]"
     role="status"
     :aria-label="t('common.loading')"
   >
+    <span v-if="size !== 'sm'" class="orbit-seed" aria-hidden="true"></span>
     <span class="sr-only">{{ t('common.loading') }}</span>
   </div>
 </template>
@@ -54,6 +55,26 @@ const colorClass = computed(() => {
   animation: spin 0.75s linear infinite;
 }
 
+.spinner-orbit {
+  position: relative;
+  vertical-align: middle;
+  border-color: transparent;
+  animation: none;
+}
+.spinner-orbit::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 1.1s linear infinite;
+}
+.spinner-orbit .orbit-seed {
+  position: absolute;
+  inset: 7%;
+  box-shadow: 0 0 5px #58b9ff66;
+}
 @keyframes spin {
   from {
     transform: rotate(0deg);
@@ -63,6 +84,6 @@ const colorClass = computed(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .spinner { animation: none; }
+  .spinner, .spinner-orbit::before { animation: none; }
 }
 </style>
