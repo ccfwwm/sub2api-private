@@ -35,6 +35,20 @@ describe('login ban synchronization', () => {
   })
   afterEach(() => vi.useRealTimers())
 
+  it('pauses polling when another settings tab is selected and keeps the policy draft', async () => {
+    api.listBans.mockResolvedValue(list(true, 'pending', 'pending'))
+    const wrapper = form()
+    await flushPromises()
+    await wrapper.setProps({ active: false })
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(api.listBans).toHaveBeenCalledTimes(1)
+    await wrapper.setProps({ active: true })
+    await flushPromises()
+    expect(api.getSettings).toHaveBeenCalledTimes(1)
+    expect(api.listBans).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
   it('waits for both layers on removal and resyncs the unblocked state', async () => {
     api.listBans.mockResolvedValueOnce(list(true, 'applied', 'applied'))
       .mockResolvedValueOnce(list(false, 'applied', 'pending'))

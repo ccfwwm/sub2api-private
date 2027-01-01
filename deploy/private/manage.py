@@ -18,7 +18,7 @@ import time
 import traceback
 import uuid
 
-from controller import Controller, IMAGE, VERSION, PROTECTED, atomic_json, file_hash, run, validate_manifest, manifest_images
+from controller import Controller, IMAGE, VERSION, PROTECTED, atomic_json, file_hash, run, validate_manifest, manifest_images, docs_revision
 
 BASE = Path('/root/sub2api-ops')
 STATE = BASE / 'state'
@@ -328,7 +328,7 @@ class Manager:
         if docs_image:
             docs_identity = read(folder / 'docs-image-inspect.json')[0]
             docs_actual = inspect(docs_image)
-            if docs_actual['RootFS'] != docs_identity['RootFS'] or docs_actual['Os'] != 'linux' or docs_actual['Architecture'] != 'amd64' or docs_actual['Config'].get('Labels', {}).get('org.opencontainers.image.revision') != manifest['commit']:
+            if docs_actual['RootFS'] != docs_identity['RootFS'] or docs_actual['Os'] != 'linux' or docs_actual['Architecture'] != 'amd64' or docs_actual['Config'].get('Labels', {}).get('org.opencontainers.image.revision') != docs_revision(manifest):
                 raise ValueError('staged documentation image identity mismatch')
         return actual['Id'], manifest
 

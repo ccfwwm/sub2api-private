@@ -1,17 +1,16 @@
 <template>
   <BaseDialog :show="show" :title="t('usage.errors.detail.title')" width="wide" @close="emit('update:show', false)">
     <!-- Loading -->
-    <div v-if="loading" class="flex justify-center py-10">
-      <svg class="h-7 w-7 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
+    <div v-if="loading" role="status" class="flex justify-center py-10">
+      <span class="sr-only">{{ t('common.loading') }}</span>
+      <svg class="h-7 w-7 animate-spin text-primary-500 motion-reduce:animate-none" fill="none" viewBox="0 0 24 24">
         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
       </svg>
     </div>
 
     <!-- Error state -->
-    <div v-else-if="loadError" class="py-8 text-center text-sm text-red-500">
-      {{ t('usage.errors.detail.loadFailed') }}
-    </div>
+    <UserReadError v-else-if="loadError" :message="t('usage.errors.detail.loadFailed')" @retry="retry++" />
 
     <!-- Detail content -->
     <div v-else-if="detail" class="space-y-4 text-sm">
@@ -73,6 +72,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UserReadError from './UserReadError.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { getMyErrorDetail } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
@@ -92,37 +92,29 @@ const { t } = useI18n()
 const loading = ref(false)
 const loadError = ref(false)
 const detail = ref<UserErrorRequestDetail | null>(null)
-let requestVersion = 0
+const retry = ref(0)
 
 watch(
-  () => [props.show, props.errorId] as const,
-  ([show, id], _, onCleanup) => {
-    onCleanup(() => { requestVersion++ })
-    if (show && id != null) {
-      fetchDetail(id)
-    } else if (!show) {
-      detail.value = null
-      loadError.value = false
+  () => [props.show, props.errorId, retry.value] as const,
+  async ([show, id], _, onCleanup) => {
+    detail.value = null
+    loadError.value = false
+    loading.value = false
+    if (!show || id === null) return
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    loading.value = true
+    try {
+      const result = await getMyErrorDetail(id, controller.signal)
+      if (!controller.signal.aborted) detail.value = result
+    } catch {
+      if (!controller.signal.aborted) loadError.value = true
+    } finally {
+      if (!controller.signal.aborted) loading.value = false
     }
-  }
+  },
+  { immediate: true }
 )
-
-async function fetchDetail(id: number) {
-  const version = ++requestVersion
-  loading.value = true
-  loadError.value = false
-  detail.value = null
-  try {
-    const result = await getMyErrorDetail(id)
-    if (version === requestVersion) detail.value = result
-  } catch (e) {
-    if (version !== requestVersion) return
-    console.error('[UserErrorDetailModal] Failed to load error detail:', e)
-    loadError.value = true
-  } finally {
-    if (version === requestVersion) loading.value = false
-  }
-}
 
 function statusClass(code: number) {
   if (code >= 500) return 'badge-danger'

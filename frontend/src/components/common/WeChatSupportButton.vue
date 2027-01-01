@@ -58,11 +58,16 @@ async function checkAvailability() {
   enabled.value = await wechatSupportAPI.enabled().catch(() => false)
   if (!enabled.value) show.value = false
 }
+let timer: ReturnType<typeof setTimeout>
 onMounted(() => {
-  void checkAvailability()
+  // Optional contact details can wait until the primary content is usable.
+  timer = setTimeout(checkAvailability, 1200)
   window.addEventListener('wechat-support-updated', checkAvailability)
 })
-onUnmounted(() => window.removeEventListener('wechat-support-updated', checkAvailability))
+onUnmounted(() => {
+  clearTimeout(timer)
+  window.removeEventListener('wechat-support-updated', checkAvailability)
+})
 watch(show, async (open, _, onCleanup) => {
   contact.value = undefined
   failed.value = false

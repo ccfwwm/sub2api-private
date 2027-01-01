@@ -101,6 +101,7 @@ const loadError = ref('')
 const revokeTarget = ref<MCPGrant | null>(null)
 const revoking = ref(false)
 const revokeError = ref('')
+const reads = new AbortController()
 let unmounted = false
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -114,7 +115,7 @@ async function loadConnection(): Promise<void> {
   connectionError.value = ''
   endpoint.value = ''
   try {
-    const result = await mcpAPI.getConnectionConfig()
+    const result = await mcpAPI.getConnectionConfig(reads.signal)
     if (!unmounted) endpoint.value = result.resource
   } catch (error) {
     if (!unmounted) connectionError.value = errorMessage(error, t('mcp.connectionLoadFailed'))
@@ -138,7 +139,7 @@ async function loadGrants(): Promise<void> {
   loading.value = true
   loadError.value = ''
   try {
-    const result = await mcpAPI.listGrants()
+    const result = await mcpAPI.listGrants(reads.signal)
     if (!unmounted) grants.value = result
   } catch (error) {
     if (!unmounted) loadError.value = errorMessage(error, t('mcp.loadFailed'))
@@ -175,5 +176,8 @@ onMounted(() => {
   void loadConnection()
   void loadGrants()
 })
-onBeforeUnmount(() => { unmounted = true })
+onBeforeUnmount(() => {
+  unmounted = true
+  reads.abort()
+})
 </script>

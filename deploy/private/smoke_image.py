@@ -2,6 +2,7 @@
 """CI-only fresh-stack smoke. Contains no production access or credentials."""
 import argparse
 import json
+import re
 import secrets
 import subprocess
 import time
@@ -49,6 +50,12 @@ try:
     assert settings['data']['version'].lstrip('v') == a.version.lstrip('v'), settings['data']['version']
     page = run(['docker', 'exec', names[0], 'wget', '-qO-', 'http://127.0.0.1:8080/'])
     assert '<html' in page.lower(), 'embedded frontend missing'
+    scripts = re.findall(r'<script[^>]+src="(/assets/[\w.-]+\.js)"', page)
+    styles = re.findall(r'<link[^>]+href="(/assets/[\w.-]+\.css)"', page)
+    assert scripts, 'embedded frontend entry missing'
+    for asset in set(scripts + styles):
+        body = run(['docker', 'exec', names[0], 'wget', '-qO-', 'http://127.0.0.1:8080' + asset])
+        assert body.strip() and not body.lstrip().startswith('<'), 'invalid frontend asset: ' + asset
     login = json.loads(run(['docker', 'exec', names[0], 'wget', '-qO-',
                            '--header=Content-Type: application/json',
                            '--post-data=' + json.dumps({'email': env['ADMIN_EMAIL'], 'password': env['ADMIN_PASSWORD']}),

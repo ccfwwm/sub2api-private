@@ -2,8 +2,9 @@
   <AppLayout>
     <div class="mx-auto max-w-4xl space-y-6">
       <div v-if="loading" class="flex items-center justify-center py-20">
-        <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-t-transparent"></div>
+        <LoadingSpinner />
       </div>
+      <UserReadError v-else-if="checkoutFailed" :message="t('userLoading.unavailable', { section: t('payment.title') })" @retry="checkoutFailed && loadCheckout()" />
       <template v-else>
         <!-- Tab Switcher (hide during payment and subscription confirm) -->
         <div v-if="tabs.length > 1 && paymentPhase === 'select' && !selectedPlan" class="flex space-x-1 rounded-xl bg-gray-100 p-1 dark:bg-dark-800">
@@ -279,8 +280,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UserReadError from '@/components/user/UserReadError.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import '@/styles/announcement-markdown.css'
@@ -1162,10 +1165,27 @@ async function resumeWechatPaymentFromQuery() {
   }
 }
 
-onMounted(async () => {
+const checkoutFailed = ref(false)
+let leftPage = false
+onBeforeUnmount(() => { leftPage = true })
+onMounted(loadCheckout)
+
+async function loadCheckout() {
+  loading.value = true
+  checkoutFailed.value = false
+  // Retry only a failed read. Once checkout succeeds, never replay payment recovery on retry.
   try {
     const res = await paymentAPI.getCheckoutInfo()
+    if (leftPage) return
     checkout.value = res.data
+  } catch (err: unknown) {
+    if (leftPage) return
+    checkoutFailed.value = true
+    loading.value = false
+    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+    return
+  }
+  try {
     if (enabledMethods.value.length) {
       const order: readonly string[] = METHOD_ORDER
       const sorted = [...enabledMethods.value].sort((a, b) => {
@@ -1222,5 +1242,5 @@ onMounted(async () => {
   if (subscriptionEnabled.value) {
     subscriptionStore.fetchActiveSubscriptions().catch(() => {})
   }
-})
+}
 </script>

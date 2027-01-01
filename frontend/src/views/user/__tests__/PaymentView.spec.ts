@@ -296,6 +296,25 @@ async function mountSubscriptionPlanList(planCount: number) {
   return wrapper
 }
 
+it('does not expose default checkout values on a failed read and retries just the checkout', async () => {
+  routeState.query = {}
+  createOrder.mockClear()
+  getCheckoutInfo.mockReset().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(checkoutInfoFixture())
+  const wrapper = shallowMount(PaymentView, {
+    global: { stubs: {
+      AppLayout: { template: '<div><slot /></div>' }, UserReadError: false, Teleport: true,
+    } },
+  })
+  await flushPromises()
+  expect(wrapper.findComponent(AmountInput).exists()).toBe(false)
+  await wrapper.get('[role="alert"] button').trigger('click')
+  await flushPromises()
+  expect(wrapper.findComponent(AmountInput).exists()).toBe(true)
+  expect(getCheckoutInfo).toHaveBeenCalledTimes(2)
+  expect(createOrder).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
 describe('PaymentView help text', () => {
   beforeEach(() => {
     vi.useRealTimers()

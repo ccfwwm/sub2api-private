@@ -159,12 +159,16 @@ interface Props {
   remote?: boolean
   /** 远程搜索模式下的加载态：options 为空时下拉显示 loading 文案 */
   loading?: boolean
+  /** 可选的末行操作。使用方向键和回车时保持菜单打开，不更改选中值。 */
+  moreLabel?: string
 }
 
 interface Emits {
   (e: 'update:modelValue', value: string | number | boolean | null): void
   (e: 'change', value: string | number | boolean | null, option: SelectOption | null): void
   (e: 'search', query: string): void
+  (e: 'open'): void
+  (e: 'loadMore'): void
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -288,6 +292,7 @@ const hasValue = computed(
   () => props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== ''
 )
 
+const moreAction = Symbol('load-more')
 const filteredOptions = computed(() => {
   let opts = props.options as any[]
   // 远程搜索模式不在本地过滤（选项即服务端搜索结果的一页）。
@@ -309,6 +314,13 @@ const filteredOptions = computed(() => {
       const prefix = props.creatablePrefix || t('common.search')
       opts = [{ [props.valueKey]: trimmed, [props.labelKey]: `${prefix} "${trimmed}"`, _creatable: true }, ...opts]
     }
+  }
+  if (props.remote && props.moreLabel) {
+    opts = [...opts, {
+      [props.valueKey]: moreAction,
+      [props.labelKey]: props.moreLabel,
+      disabled: props.loading
+    }]
   }
   return opts
 })
@@ -337,8 +349,11 @@ const findPrevEnabledIndex = (startIndex: number): number => {
   return -1
 }
 
-watch(filteredOptions, () => {
+watch(filteredOptions, (options, previous) => {
   if (!isOpen.value) return
+  const index = focusedIndex.value
+  // Keep focus at the first new row after loading another page.
+  if (getOptionValue(previous[index]) === moreAction && index < options.length) return
   focusedIndex.value = findNextEnabledIndex(0)
   if (focusedIndex.value >= 0) scrollToFocused()
 })
@@ -384,6 +399,7 @@ watch(() => props.disabled, (disabled) => {
 
 watch(isOpen, (open) => {
   if (open) {
+    emit('open')
     calculateDropdownPosition()
     // Reset focused index to current selection or first item
     if (filteredOptions.value.length === 0) {
@@ -429,6 +445,10 @@ watch(searchQuery, (query) => {
 
 const selectOption = (option: any) => {
   const value = getOptionValue(option) ?? null
+  if (value === moreAction) {
+    emit('loadMore')
+    return
+  }
   emit('update:modelValue', value)
   emit('change', value, option)
   isOpen.value = false

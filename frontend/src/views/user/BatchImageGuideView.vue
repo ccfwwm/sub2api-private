@@ -930,6 +930,12 @@ const promptPopover = reactive({
   style: {} as Record<string, string>,
 })
 let modelRequestSeq = 0
+let modelsForKey = 0
+let listVersion = 0
+let selectedVersion = 0
+let itemsVersion = 0
+let disposed = false
+let pollingActive = false
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let previewCacheDBPromise: Promise<IDBDatabase | null> | null = null
 let previewCacheCleanupTimer: ReturnType<typeof setInterval> | null = null
@@ -1239,9 +1245,11 @@ function readFileAsBase64(file: File): Promise<string> {
 }
 
 async function loadApiKeys() {
+  if (loadingKeys.value || disposed) return
   loadingKeys.value = true
   try {
     const response = await keysAPI.list(1, 100, { status: 'active', sort_by: 'created_at', sort_order: 'desc' })
+    if (disposed) return
     apiKeys.value = response.items || []
     if (!selectedApiKey.value && geminiApiKeys.value.length > 0) {
       form.apiKeyId = geminiApiKeys.value[0].id
@@ -1264,9 +1272,10 @@ async function loadAvailableModels() {
   const key = selectedApiKey.value
   const requestID = ++modelRequestSeq
   modelLoadError.value = ''
+  modelsForKey = 0
   availableBatchImageModels.value = []
   form.model = ''
-  if (!key) return
+  if (!key) { loadingModels.value = false; return }
 
   loadingModels.value = true
   try {
@@ -1281,6 +1290,7 @@ async function loadAvailableModels() {
         return true
       })
       .map(model => ({ value: model, label: model }))
+    modelsForKey = key.id
     form.model = availableBatchImageModels.value[0]?.value || ''
   } catch (error: any) {
     if (requestID !== modelRequestSeq) return
@@ -1294,7 +1304,7 @@ async function loadAvailableModels() {
 
 async function refreshPage() {
   await loadApiKeys()
-  await loadBatchJobs()
+  if (!disposed) await loadBatchJobs()
 }
 
 function applyFilters() {
@@ -1495,8 +1505,10 @@ function copyPromptPopover() {
 }
 
 async function loadBatchJobs() {
+  const version = ++listVersion
   const keys = filteredApiKeys.value
   if (!keys.length) {
+    loadingJobs.value = false
     batchJobs.value = []
     pagination.has_more = false
     return
@@ -1512,6 +1524,7 @@ async function loadBatchJobs() {
         rows: (result.data || []).map(job => toJobRow(job, key)),
       }
     }))
+    if (version !== listVersion) return
     batchJobs.value = applyChildCounts(results
       .flatMap(result => result.rows)
       .sort((a, b) => b.created_at - a.created_at)
@@ -1519,9 +1532,9 @@ async function loadBatchJobs() {
     pagination.has_more = results.some(result => result.hasMore)
     selectedJobIds.value = new Set([...selectedJobIds.value].filter(id => visibleBatchJobs.value.some(job => job.id === id)))
   } catch (error: any) {
-    appStore.showError(batchImageErrorMessage(error, batchImageText('loadJobsFailed')))
+    if (version === listVersion) appStore.showError(batchImageErrorMessage(error, batchImageText('loadJobsFailed')))
   } finally {
-    loadingJobs.value = false
+    if (version === listVersion) loadingJobs.value = false
   }
 }
 
@@ -1578,6 +1591,11 @@ function resetCreateDraft() {
 }
 
 function closeDetail() {
+  stopPolling()
+  selectedVersion++
+  itemsVersion++
+  refreshing.value = false
+  loadingItems.value = false
   closePromptPopover()
   currentJob.value = null
   selectedBatchId.value = ''
@@ -1664,16 +1682,19 @@ async function refreshSelected() {
   if (!selectedBatchId.value) return
   const key = keyForSelectedBatch() || requireApiKey()
   if (!key) return
+  const batchId = selectedBatchId.value
+  const version = ++selectedVersion
   refreshing.value = true
   try {
-    const job = await getBatchImageJob(key.key, selectedBatchId.value)
+    const job = await getBatchImageJob(key.key, batchId)
+    if (version !== selectedVersion || batchId !== selectedBatchId.value) return
     currentJob.value = job
     upsertJob(job)
     if (TERMINAL_STATUSES.has(job.status)) stopPolling()
   } catch (error: any) {
-    appStore.showError(batchImageErrorMessage(error, batchImageText('refreshFailed')))
+    if (version === selectedVersion && batchId === selectedBatchId.value) appStore.showError(batchImageErrorMessage(error, batchImageText('refreshFailed')))
   } finally {
-    refreshing.value = false
+    if (version === selectedVersion) refreshing.value = false
   }
 }
 
@@ -1699,9 +1720,20 @@ function selectJob(batchId: string) {
   void loadItems()
 }
 
+function onVisibilityChange() {
+  if (!pollingActive) return
+  startPolling()
+  if (!document.hidden && currentJob.value && !TERMINAL_STATUSES.has(currentJob.value.status) && !refreshing.value && !cancelling.value) {
+    void refreshSelected()
+  }
+}
 function startPolling() {
   stopPolling()
+  if (disposed) return
+  pollingActive = true
+  if (document.hidden) return
   pollTimer = setInterval(() => {
+    if (document.hidden || refreshing.value || cancelling.value) return
     if (!currentJob.value || TERMINAL_STATUSES.has(currentJob.value.status)) {
       stopPolling()
       return
@@ -1711,6 +1743,7 @@ function startPolling() {
 }
 
 function stopPolling() {
+  pollingActive = false
   if (pollTimer) {
     clearInterval(pollTimer)
     pollTimer = null
@@ -1773,9 +1806,11 @@ async function cancelSelected() {
   if (!key) return
   if (!window.confirm(batchImageText('cancelConfirm'))) return
   cancelling.value = true
+  selectedVersion++
+  refreshing.value = false
   try {
     const job = await cancelBatchImageJob(key.key, currentJob.value.id)
-    currentJob.value = job
+    if (selectedBatchId.value === job.id) currentJob.value = job
     upsertJob(job)
     appStore.showSuccess(batchImageText('cancelled'))
   } catch (error: any) {
@@ -2051,6 +2086,7 @@ async function getCachedPreviewBlob(cacheKey: string): Promise<Blob | null> {
 }
 
 async function hydrateCachedItemPreviews(detailItems: BatchImageDetailItem[]) {
+  const version = itemsVersion
   const previewableItems = detailItems.filter(item => canLoadItemPreview(item))
   if (!previewableItems.length || !previewCacheSupported()) return
 
@@ -2059,7 +2095,7 @@ async function hydrateCachedItemPreviews(detailItems: BatchImageDetailItem[]) {
     const previewKey = itemPreviewKey(item)
     if (!batchId || itemPreviewUrls[previewKey] || previewErrorIds.value.has(previewKey)) return
     const cached = await getCachedPreviewBlob(previewCacheKey(batchId, item.custom_id, 0)).catch(() => null)
-    if (!cached || itemPreviewUrls[previewKey]) return
+    if (version !== itemsVersion || !cached || itemPreviewUrls[previewKey]) return
     itemPreviewUrls[previewKey] = URL.createObjectURL(cached)
   }))
 }
@@ -2188,10 +2224,12 @@ async function loadPreviewImageSource(blob: Blob): Promise<{ image: PreviewImage
 }
 
 async function loadItems() {
+  if (disposed) return
   const batchId = selectedBatchId.value || currentJob.value?.id || ''
   if (!batchId) return
   const key = keyForSelectedBatch() || requireApiKey()
   if (!key) return
+  const version = ++itemsVersion
   loadingItems.value = true
   try {
     clearItemPreviews()
@@ -2204,13 +2242,14 @@ async function loadItems() {
         source_task_name: detailSourceName(job, batchId),
       }))
     }))
+    if (version !== itemsVersion || selectedBatchId.value !== batchId) return
     const detailItems = results.flat()
     items.value = detailItems
     void hydrateCachedItemPreviews(detailItems)
   } catch (error: any) {
-    appStore.showError(batchImageErrorMessage(error, batchImageText('loadItemsFailed')))
+    if (version === itemsVersion) appStore.showError(batchImageErrorMessage(error, batchImageText('loadItemsFailed')))
   } finally {
-    loadingItems.value = false
+    if (version === itemsVersion) loadingItems.value = false
   }
 }
 
@@ -2606,6 +2645,7 @@ onMounted(() => {
   previewCacheCleanupTimer = setInterval(() => {
     void cleanupPreviewCache()
   }, 60 * 60 * 1000)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   document.addEventListener('click', closeMoreMenu)
   window.addEventListener('resize', closeMoreMenu)
   window.addEventListener('scroll', closeMoreMenu, true)
@@ -2614,9 +2654,13 @@ onMounted(() => {
 })
 
 watch(
-  () => form.apiKeyId,
-  () => {
-    void loadAvailableModels()
+  () => showCreateModal.value ? selectedApiKey.value?.id : undefined,
+  (key) => {
+    if (key && (key !== modelsForKey || !availableBatchImageModels.value.length)) void loadAvailableModels()
+    else {
+      modelRequestSeq++
+      loadingModels.value = false
+    }
   },
 )
 
@@ -2635,6 +2679,12 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  disposed = true
+  listVersion++
+  selectedVersion++
+  itemsVersion++
+  modelRequestSeq++
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   stopPolling()
   if (previewCacheCleanupTimer) {
     clearInterval(previewCacheCleanupTimer)

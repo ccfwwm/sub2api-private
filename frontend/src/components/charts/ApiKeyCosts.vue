@@ -1,7 +1,7 @@
 <template>
   <div class="mt-4" aria-live="polite">
     <div v-if="loading" class="flex justify-center py-8"><LoadingSpinner /></div>
-    <p v-else-if="failed" class="py-6 text-center text-sm text-red-500">{{ t('usage.keyCosts.failed') }}</p>
+    <UserReadError v-else-if="failed" data-testid="costs-failed" :message="t('usage.keyCosts.failed')" @retry="retry++" />
     <p v-else-if="!points.length" class="py-6 text-center text-sm text-gray-500">{{ t('common.noData') }}</p>
     <template v-else>
       <dl class="grid gap-2 text-xs text-gray-500 dark:text-dark-300 sm:grid-cols-3 sm:gap-4">
@@ -59,6 +59,7 @@ import type { ApiKeyCostPoint } from '@/api/usage'
 import type { UsageQueryParams } from '@/types'
 import { useTheme } from '@/composables/useTheme'
 import { formatCompactNumber } from '@/utils/format'
+import UserReadError from '@/components/user/UserReadError.vue'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { summarizeKeyCosts } from './apiKeyCosts'
 
@@ -69,6 +70,7 @@ const { isDark } = useTheme()
 const points = ref<ApiKeyCostPoint[]>([])
 const loading = ref(false)
 const failed = ref(false)
+const retry = ref(0)
 const summary = computed(() => summarizeKeyCosts(
   points.value, t('usage.keyCosts.deleted'), t('usage.keyCosts.other'), props.filters.start_date, props.filters.end_date
 ))
@@ -116,10 +118,11 @@ const options = computed<ChartOptions<'bar'>>(() => {
   }
 })
 
-watch([() => props.filters, () => props.refreshId], async (_, __, onCleanup) => {
+watch([() => props.filters, () => props.refreshId, retry], async (_, __, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   loading.value = true
+  points.value = []
   failed.value = false
   try {
     const data = await usageAPI.getApiKeyCosts({ ...props.filters, granularity: 'day' }, controller.signal)

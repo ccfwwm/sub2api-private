@@ -6,6 +6,21 @@
 import { apiClient } from './client'
 import type { ApiKey, CreateApiKeyRequest, UpdateApiKeyRequest, PaginatedResponse } from '@/types'
 
+export type KeyOption = Pick<ApiKey, 'id' | 'name'>
+
+export async function listOptions(search: string, beforeId: number, signal: AbortSignal) {
+  const { data } = await apiClient.get<{ items: KeyOption[]; next_before_id: number }>('/keys/options', {
+    params: { search, before_id: beforeId },
+    signal
+  })
+  return data
+}
+
+export async function getBatchImageAccess(signal: AbortSignal): Promise<boolean> {
+  const { data } = await apiClient.get<{ allowed: boolean }>('/keys/batch-image-access', { signal })
+  return data.allowed === true
+}
+
 /**
  * List all API keys for current user
  * @param page - Page number (default: 1)
@@ -159,6 +174,8 @@ export async function toggleStatus(id: number, status: 'active' | 'inactive'): P
 
 export const keysAPI = {
   list,
+  listOptions,
+  getBatchImageAccess,
   getById,
   create,
   update,

@@ -173,6 +173,26 @@ describe('KeyUsageView daily detail', () => {
     vi.unstubAllGlobals()
   })
 
+  it('cancels a pending query and ignores results for the previous key', async () => {
+    let complete!: (response: Response) => void
+    vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { complete = resolve }))
+    const wrapper = mount(KeyUsageView, {
+      global: { stubs: { RouterLink: true, LocaleSwitcher: true, Icon: true } }
+    })
+    const input = wrapper.get('input')
+    await input.setValue('first-fixture')
+    await input.trigger('keydown.enter')
+    const options = vi.mocked(fetch).mock.calls[0][1]
+    expect(options?.cache).toBe('no-store')
+    await input.setValue('next-fixture')
+    expect(options?.signal?.aborted).toBe(true)
+    complete(new Response(JSON.stringify({})))
+    await flushPromises()
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(showError).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it.each([
     { phase: 'before the first frame', elapsed: 0 },
     { phase: 'during the start delay', elapsed: 16 },

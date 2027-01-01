@@ -9,8 +9,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Wei-Shaw/sub2api/internal/media"
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/media"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
@@ -24,7 +24,7 @@ func TestAttachModelPlazaMediaCatalogIsolatesFailedGroup(t *testing.T) {
 			return nil, &media.Error{Status: 409, Code: "parameter_rule_conflict", Message: "private binding details"}
 		}
 		return []media.CatalogEntry{{Model: "healthy-video", MediaType: "video"}}, nil
-	}, "request-123", "client-123")
+	}, "request-123", "client-123", false)
 	require.True(t, partial)
 	require.Empty(t, groups[0].MediaModels)
 	require.Len(t, groups[1].MediaModels, 1)
@@ -32,6 +32,17 @@ func TestAttachModelPlazaMediaCatalogIsolatesFailedGroup(t *testing.T) {
 	raw, err := json.Marshal(modelPlazaResponse{Groups: groups, Notices: []string{modelPlazaPartialMediaNotice}})
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "private binding details")
+}
+
+func TestModelPlazaUnifiedCatalogSkipsTextGroupLookups(t *testing.T) {
+	groups := []modelPlazaGroup{{ID: 1, Platform: service.PlatformOpenAI}, {ID: 2, Platform: service.PlatformComposite}, {ID: 3, Platform: service.PlatformImageVideo}}
+	var loaded []int64
+	_, partial := attachModelPlazaMediaCatalog(context.Background(), groups, func(_ context.Context, id int64) ([]media.CatalogEntry, error) {
+		loaded = append(loaded, id)
+		return nil, nil
+	}, "", "", true)
+	require.False(t, partial)
+	require.Equal(t, []int64{2, 3}, loaded)
 }
 
 func plazaGroups() []service.PlazaGroup {

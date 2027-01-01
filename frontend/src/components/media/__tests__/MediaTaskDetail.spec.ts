@@ -135,6 +135,24 @@ describe('Live task details and user artifacts', () => {
   await vi.advanceTimersByTimeAsync(9000); expect(api.detail).toHaveBeenCalledTimes(count)
   w.unmount()
  })
+ it('pauses user detail while hidden and resumes once without overlapping requests', async () => {
+  vi.useFakeTimers()
+  api.userDetail.mockClear()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const active = {...record, task:{...record.task,status:'in_progress'}}
+  api.userDetail.mockResolvedValue({record:active})
+  const w=create(false); await flushPromises()
+  hidden.mockReturnValue(true); document.dispatchEvent(new Event('visibilitychange'))
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(api.userDetail).toHaveBeenCalledTimes(1)
+  hidden.mockReturnValue(false); document.dispatchEvent(new Event('visibilitychange'))
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flushPromises()
+  expect(api.userDetail).toHaveBeenCalledTimes(2)
+  w.unmount()
+  document.dispatchEvent(new Event('visibilitychange'))
+  expect(api.userDetail).toHaveBeenCalledTimes(2)
+ })
  it('stops polling when closed and ignores late responses for the old task', async () => {
   vi.useFakeTimers()
   let resolve!: (v: unknown) => void

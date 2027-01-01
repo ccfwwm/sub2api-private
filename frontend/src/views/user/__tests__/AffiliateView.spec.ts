@@ -61,6 +61,19 @@ describe('AffiliateView', () => {
     })
   })
 
+  it('recovers an unavailable invite detail without reloading the page', async () => {
+    getAffiliateDetail.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mount(AffiliateView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } },
+    })
+    await flushPromises()
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain(affiliateCode)
+    expect(getAffiliateDetail).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
   it('stacks long values and copy controls on mobile while retaining desktop rows', async () => {
     const wrapper = mount(AffiliateView, {
       global: {

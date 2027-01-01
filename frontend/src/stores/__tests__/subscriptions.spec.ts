@@ -211,6 +211,24 @@ describe('useSubscriptionStore', () => {
   // --- polling ---
 
   describe('startPolling / stopPolling', () => {
+    it('refreshes once after a missed background poll', async () => {
+      const store = useSubscriptionStore()
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+      mockGetActiveSubscriptions.mockResolvedValue([])
+      try {
+        store.startPolling()
+        await vi.advanceTimersByTimeAsync(600000)
+        expect(mockGetActiveSubscriptions).not.toHaveBeenCalled()
+        hidden.mockReturnValue(false)
+        document.dispatchEvent(new Event('visibilitychange'))
+        document.dispatchEvent(new Event('visibilitychange'))
+        expect(mockGetActiveSubscriptions).toHaveBeenCalledOnce()
+      } finally {
+        store.stopPolling()
+        hidden.mockRestore()
+      }
+    })
+
     it('startPolling 不会创建重复 interval', () => {
       const store = useSubscriptionStore()
       mockGetActiveSubscriptions.mockResolvedValue([])

@@ -2,6 +2,7 @@
 import { RouterView, useRouter, useRoute } from 'vue-router'
 import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import Toast from '@/components/common/Toast.vue'
+import NavigationRecovery from '@/components/common/NavigationRecovery.vue'
 import NavigationProgress from '@/components/common/NavigationProgress.vue'
 import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
 import { resolveRouteDocumentTitle } from '@/router/title'
@@ -59,6 +60,8 @@ watch(
 )
 
 // Watch for authentication state and manage subscription data + announcements
+let announcementTimer: ReturnType<typeof setTimeout> | undefined
+
 function onVisibilityChange() {
   if (document.visibilityState === 'visible' && authStore.isAuthenticated) {
     announcementStore.fetchAnnouncements()
@@ -90,9 +93,16 @@ watch(subscriptionFeatureEnabled, (enabled) => {
 })
 
 watch(
-  () => authStore.isAuthenticated,
-  (isAuthenticated, oldValue) => {
-    if (isAuthenticated) {
+  () => authStore.isAuthenticated ? authStore.user?.id : null,
+  (userId, oldValue) => {
+    clearTimeout(announcementTimer)
+    announcementTimer = undefined
+    if (oldValue && userId !== oldValue) {
+      subscriptionStore.clear()
+      announcementStore.reset()
+      adminComplianceStore.reset()
+    }
+    if (userId) {
       if (authStore.isAdmin) {
         adminComplianceStore.fetchStatus().catch((error) => {
           console.error('Failed to fetch admin compliance status:', error)
@@ -106,9 +116,12 @@ watch(
       }
 
       // Announcements: new login vs page refresh restore
-      if (oldValue === false) {
+      if (oldValue === null) {
         // New login: delay 3s then force fetch
-        setTimeout(() => announcementStore.fetchAnnouncements(true), 3000)
+        announcementTimer = setTimeout(() => {
+          announcementTimer = undefined
+          if (!document.hidden) void announcementStore.fetchAnnouncements()
+        }, 3000)
       } else {
         // Page refresh restore (oldValue was undefined)
         announcementStore.fetchAnnouncements()
@@ -117,10 +130,6 @@ watch(
       // Register visibility change listener
       document.addEventListener('visibilitychange', onVisibilityChange)
     } else {
-      // User logged out: clear data and stop polling
-      subscriptionStore.clear()
-      announcementStore.reset()
-      adminComplianceStore.reset()
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   },
@@ -128,19 +137,23 @@ watch(
 )
 
 // Route change trigger (throttled by store)
-router.afterEach(() => {
-  if (authStore.isAuthenticated) {
+const removeAfterEach = router.afterEach(() => {
+  if (authStore.isAuthenticated && !document.hidden && !announcementTimer) {
     announcementStore.fetchAnnouncements()
   }
 })
 
 onBeforeUnmount(() => {
+  removeAfterEach?.()
+  clearTimeout(announcementTimer)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('admin-compliance-required', onAdminComplianceRequired)
 })
 
 onMounted(async () => {
   window.addEventListener('admin-compliance-required', onAdminComplianceRequired)
+
+  updateDocumentTitle()
 
   // Check if setup is needed
   try {
@@ -154,7 +167,7 @@ onMounted(async () => {
   }
 
   // Load public settings into appStore (will be cached for other components)
-  await appStore.fetchPublicSettings()
+  if (route.path !== '/login') await appStore.fetchPublicSettings()
 
   // Re-resolve document title now that site settings are available
   updateDocumentTitle()
@@ -163,7 +176,8 @@ onMounted(async () => {
 
 <template>
   <NavigationProgress />
-  <RouterView />
+  <NavigationRecovery />
+  <RouterView :key="route.meta.requiresAuth === false ? undefined : authStore.user?.id" />
   <Toast />
   <AnnouncementPopup />
   <AdminComplianceDialog />

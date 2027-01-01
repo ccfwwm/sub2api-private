@@ -234,7 +234,8 @@ describe('StripePaymentView', () => {
     const wrapper = mountView()
     await flushPromises()
     await flushPromises()
-    await vi.advanceTimersByTimeAsync(3000)
+    // A status read taking longer than two polling intervals stays single-flight.
+    await vi.advanceTimersByTimeAsync(9000)
     expect(paymentStore.pollOrderStatus).toHaveBeenCalledTimes(1)
     if (unmounted) wrapper.unmount()
     resolvePoll(orderFactory({ status: 'PAID' }))

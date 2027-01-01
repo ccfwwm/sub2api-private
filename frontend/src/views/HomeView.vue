@@ -128,7 +128,6 @@ const dashboardPath = computed(() => authStore.isAdmin ? '/admin/dashboard' : '/
 const currentYear = computed(() => new Date().getFullYear())
 
 onMounted(() => {
-  authStore.checkAuth()
   if (!appStore.publicSettingsLoaded) appStore.fetchPublicSettings()
 })
 </script>

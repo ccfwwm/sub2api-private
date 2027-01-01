@@ -20,6 +20,9 @@ permissions:
   contents: write
   packages: read
   actions: read
+concurrency:
+  group: sub2api-release-${{ inputs.version }}
+  cancel-in-progress: false
 jobs:
   finalize:
     runs-on: ubuntu-latest
@@ -32,6 +35,14 @@ jobs:
       - uses: actions/checkout@v6
         with:
           path: tooling
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tooling/deploy/private/requirements-test.txt
+      - run: python3 -m pip install -r tooling/deploy/private/requirements-test.txt
+      - run: python3 -m unittest discover -s tooling/deploy/private -p 'test_*.py' -v
+      - run: python3 -m unittest discover -s tooling/deploy/new-production -p 'test_*.py' -v
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -41,15 +52,19 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           DIGEST: ${{ inputs.digest }}
+          DOCS_DIGEST: ${{ inputs.docs_digest }}
           BUILD_RUN: ${{ inputs.build_run }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+$ ]]
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$DOCS_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           [[ "$BUILD_RUN" =~ ^[0-9]+$ ]]
           if gh release view "$VERSION" >/dev/null 2>&1; then exit 1; fi
           SHA=$(git rev-parse HEAD)
+          test "$(git rev-parse "refs/tags/$VERSION^{commit}")" = "$SHA"
+          git merge-base --is-ancestor "$SHA" origin/main
           gh api "repos/ccfwwm/sub2api-private/actions/runs/$BUILD_RUN" > build-run.json
           gh api "repos/ccfwwm/sub2api-private/actions/runs/$BUILD_RUN/jobs?per_page=100" > build-jobs.json
           python3 - "$SHA" <<'PY'
@@ -61,31 +76,16 @@ jobs:
           jobs=json.load(open('build-jobs.json'))['jobs']
           assert any(j['name']=='test' and j['conclusion']=='success' for j in jobs)
           PY
-          IMAGE="ghcr.io/ccfwwm/sub2api-private@$DIGEST"
-          DOCS_IMAGE="ghcr.io/ccfwwm/sub2api-private-docs@${{ inputs.docs_digest }}"
-          docker pull "$IMAGE"
-          docker pull "$DOCS_IMAGE"
-          test "$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$SHA"
-          test "$(docker image inspect "$DOCS_IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$SHA"
-          gh api repos/ccfwwm/sub2api-private --jq '.private' | grep -qx false
+          PREVIOUS_TAG=$(gh release view --json tagName --jq .tagName)
+          gh release download "$PREVIOUS_TAG" --pattern deployment.json --pattern checksums.txt --dir "$RUNNER_TEMP/previous"
+          python3 tooling/deploy/private/release_bundle.py check --version "$VERSION" \
+            --previous "$RUNNER_TEMP/previous" --previous-tag "$PREVIOUS_TAG"
           gh api users/ccfwwm/packages/container/sub2api-private --jq '.visibility' | grep -qx public
           gh api users/ccfwwm/packages/container/sub2api-private-docs --jq '.visibility' | grep -qx public
-          docker logout ghcr.io
-          docker pull "$IMAGE"
-          docker pull "$DOCS_IMAGE"
-          python3 tooling/deploy/private/smoke_image.py --image "$IMAGE" --version "$VERSION"
-          docker run -d --name sub2api-docs-finalize "$DOCS_IMAGE"
-          trap 'docker rm -f sub2api-docs-finalize >/dev/null 2>&1 || true' EXIT
-          DOCS_HEALTHY=false
-          for i in $(seq 1 30); do
-            if docker run --rm --network container:sub2api-docs-finalize curlimages/curl:8.12.1 -fsS http://127.0.0.1:8080/health; then DOCS_HEALTHY=true; break; fi
-            sleep 2
-          done
-          test "$DOCS_HEALTHY" = true
-          docker image inspect "$DOCS_IMAGE" > docs-image-inspect.json
-          docker rm -f sub2api-docs-finalize >/dev/null
-          python3 deploy/private/release_manifest.py --version "$VERSION" --digest "$DIGEST" --docs-digest "${{ inputs.docs_digest }}" --output deployment.json
-          python3 -m unittest discover -s tooling/deploy/private -p 'test_*.py' -v
+          TAG="$VERSION" bash tooling/deploy/private/verify_release_images.sh
+          python3 tooling/deploy/private/release_bundle.py bundle --version "$VERSION" --digest "$DIGEST" --docs-digest "$DOCS_DIGEST" \
+            --previous "$RUNNER_TEMP/previous" --previous-tag "$PREVIOUS_TAG"
+          (cd release-assets && sha256sum -c checksums.txt && sha256sum -c management-checksums.txt)
           sudo install -d -m 755 /run/sub2api-deployer
           echo 'Runner disk before rehearsal:'
           df -h /
@@ -95,47 +95,6 @@ jobs:
           sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
           echo 'Runner disk after cleanup:'
           df -h /
-          sudo env GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted SUB2API_REHEARSAL_MIN_FREE_BYTES=4294967296 SUB2API_REHEARSAL_DISK_MULTIPLIER=2 DOCKER_CONFIG="$HOME/.docker" python3 tooling/deploy/private/rehearse_fixture.py --manifest deployment.json
-          sudo env GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted SUB2API_REHEARSAL_MIN_FREE_BYTES=4294967296 SUB2API_REHEARSAL_DISK_MULTIPLIER=2 DOCKER_CONFIG="$HOME/.docker" python3 tooling/deploy/private/rehearse_fixture.py --manifest deployment.json --ops
-          git rev-parse HEAD > management-source.txt
-          python3 deploy/private/package_manager.py --output server-management.tar.gz
-          sha256sum deployment.json docs-image-inspect.json > checksums.txt
-          cp backend/migrations/242_group_i18n.sql ./242_group_i18n.sql
-          cp backend/migrations/24{3,4,5,6,7}_*.sql .
-          cp backend/migrations/248_public_imagevideo_docs.sql .
-          cp backend/migrations/249_media_protocol_templates.sql .
-          cp backend/migrations/250_migrate_legacy_media_template_refs.sql .
-          cp backend/migrations/251_media_group_availability.sql .
-          cp backend/migrations/252_media_account_concurrency_diagnostics.sql .
-          cp backend/migrations/253_scoped_admin_api_keys.sql .
-          cp backend/migrations/254_group_image_count_billing.sql .
-          cp backend/migrations/255_channel_monitor_probe_config.sql .
-          sha256sum 242_group_i18n.sql 243_gemini_cached_contents.sql 244_gemini_cached_contents_channel_usage.sql 245_gemini_cached_contents_mutation_lease.sql 246_enable_gemini_image_generation_groups.sql >> checksums.txt
-          sha256sum 243_media_tasks_and_pricing.sql 244_unified_media_model_pricing.sql 245_unified_media_account_cost.sql 246_channel_monitor_imagevideo.sql 247_media_task_list_indexes.sql 248_public_imagevideo_docs.sql 249_media_protocol_templates.sql 250_migrate_legacy_media_template_refs.sql >> checksums.txt
-          sha256sum 251_media_group_availability.sql 252_media_account_concurrency_diagnostics.sql >> checksums.txt
-          sha256sum 253_scoped_admin_api_keys.sql 254_group_image_count_billing.sql >> checksums.txt
-          sha256sum 255_channel_monitor_probe_config.sql >> checksums.txt
-          cp backend/migrations/257_add_usage_logs_api_key_cost_index_notx.sql ./257_add_usage_logs_api_key_cost_index_notx.sql
-          cp backend/migrations/258_mcp_oauth.sql ./258_mcp_oauth.sql
-          cp backend/migrations/259_openai_cache_write_ttl.sql ./259_openai_cache_write_ttl.sql
-          cp backend/migrations/260_group_force_openai_ultrafast.sql ./260_group_force_openai_ultrafast.sql
-          cp backend/migrations/261_group_usage_rollup_nonblocking_build.sql ./261_group_usage_rollup_nonblocking_build.sql
-          cp backend/migrations/262_channel_pricing_ultrafast_multiplier.sql ./262_channel_pricing_ultrafast_multiplier.sql
-          cp backend/migrations/263_media_artifact_delivery.sql .
-          sha256sum 263_media_artifact_delivery.sql >> checksums.txt
-          cp backend/migrations/266_gptimageweb_compatibility.sql .
-          sha256sum 266_gptimageweb_compatibility.sql >> checksums.txt
-          cp backend/migrations/267_service_billing.sql .
-          sha256sum 267_service_billing.sql >> checksums.txt
-          cp backend/migrations/268_group_image_price_8k.sql .
-          sha256sum 268_group_image_price_8k.sql >> checksums.txt
-          cp backend/migrations/269_add_group_user_concurrency_limit.sql .
-          cp backend/migrations/270_add_business_roles.sql .
-          cp backend/migrations/271_media_artifact_download_tracking.sql .
-          cp backend/migrations/272_login_ip_allowlist_manual_sync.sql .
-          cp backend/migrations/273_allow_8k_image_usage.sql .
-          cp backend/migrations/274_login_allowlist_permissions_and_firewall_ack.sql .
-          sha256sum 269_add_group_user_concurrency_limit.sql 270_add_business_roles.sql 271_media_artifact_download_tracking.sql 272_login_ip_allowlist_manual_sync.sql 273_allow_8k_image_usage.sql 274_login_allowlist_permissions_and_firewall_ack.sql >> checksums.txt
-          sha256sum 257_add_usage_logs_api_key_cost_index_notx.sql 258_mcp_oauth.sql 259_openai_cache_write_ttl.sql 260_group_force_openai_ultrafast.sql 261_group_usage_rollup_nonblocking_build.sql 262_channel_pricing_ultrafast_multiplier.sql >> checksums.txt
-          sha256sum server-management.tar.gz management-source.txt > management-checksums.txt
-          gh release create "$VERSION" deployment.json docs-image-inspect.json checksums.txt 242_group_i18n.sql 24{3,4,5,6,7,8,9}_*.sql 250_migrate_legacy_media_template_refs.sql 251_media_group_availability.sql 252_media_account_concurrency_diagnostics.sql 253_scoped_admin_api_keys.sql 254_group_image_count_billing.sql 255_channel_monitor_probe_config.sql 25{7,8,9}_*.sql 26{0,1,2,3,5,6,7,8,9}_*.sql 270_add_business_roles.sql 271_media_artifact_download_tracking.sql 272_login_ip_allowlist_manual_sync.sql 273_allow_8k_image_usage.sql 274_login_allowlist_permissions_and_firewall_ack.sql server-management.tar.gz management-source.txt management-checksums.txt --verify-tag --latest --target "$SHA" --title "Sub2API $VERSION" --notes "Public Sub2API release. Application and documentation images support anonymous pulls. Exact images were validated after source tests, application smoke, documentation health, backup/restore, cutover, rollback and emergency rescue. Production deployment is a separate operation through the host manager."
+          sudo env GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted SUB2API_REHEARSAL_MIN_FREE_BYTES=4294967296 SUB2API_REHEARSAL_DISK_MULTIPLIER=2 DOCKER_CONFIG="$HOME/.docker" python3 tooling/deploy/private/rehearse_fixture.py --manifest release-assets/deployment.json
+          sudo env GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted SUB2API_REHEARSAL_MIN_FREE_BYTES=4294967296 SUB2API_REHEARSAL_DISK_MULTIPLIER=2 DOCKER_CONFIG="$HOME/.docker" python3 tooling/deploy/private/rehearse_fixture.py --manifest release-assets/deployment.json --ops
+          gh release create "$VERSION" release-assets/* --verify-tag --latest --target "$SHA" --title "Sub2API $VERSION" --notes-file "docs/multimodal/RELEASE-$VERSION.md"

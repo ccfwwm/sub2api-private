@@ -219,6 +219,59 @@ describe('useRoutePrefetch', () => {
     })
   })
 
+  it('skips speculative traffic on limited connections and hidden tabs', async () => {
+    const { triggerPrefetch, prefetchedRoutes } = useRoutePrefetch(mockRouter)
+    const idle = vi.spyOn(window, 'requestIdleCallback')
+    const original = Object.getOwnPropertyDescriptor(navigator, 'connection')
+    try {
+      for (const value of [{ saveData: true }, { effectiveType: '3g' }, { rtt: 500 }]) {
+        Object.defineProperty(navigator, 'connection', { value, configurable: true })
+        triggerPrefetch(createMockRoute('/dashboard'))
+        expect(idle).not.toHaveBeenCalled()
+      }
+      Object.defineProperty(navigator, 'connection', { value: {}, configurable: true })
+      triggerPrefetch(createMockRoute('/dashboard'))
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(prefetchedRoutes.value.size).toBe(0)
+    } finally {
+      if (original) Object.defineProperty(navigator, 'connection', original)
+      else Reflect.deleteProperty(navigator, 'connection')
+    }
+  })
+
+  it('only warms the usage view from keys on 3G and respects data saver', async () => {
+    const { triggerPrefetch, prefetchedRoutes } = useRoutePrefetch(mockRouter)
+    const original = Object.getOwnPropertyDescriptor(navigator, 'connection')
+    try {
+      for (const value of [{ effectiveType: '2g' }, { effectiveType: '3g', saveData: true }, { rtt: 500 }]) {
+        Object.defineProperty(navigator, 'connection', { value, configurable: true })
+        triggerPrefetch(createMockRoute('/keys'))
+        await new Promise(resolve => setTimeout(resolve, 20))
+        expect(prefetchedRoutes.value.size).toBe(0)
+      }
+      Object.defineProperty(navigator, 'connection', { value: { effectiveType: '3g' }, configurable: true })
+      triggerPrefetch(createMockRoute('/keys'))
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(prefetchedRoutes.value.has('/keys')).toBe(true)
+    } finally {
+      if (original) Object.defineProperty(navigator, 'connection', original)
+      else Reflect.deleteProperty(navigator, 'connection')
+    }
+  })
+
+  it('does not record a failed idle import as a successful preload', async () => {
+    const { triggerPrefetch, prefetchedRoutes } = useRoutePrefetch(mockRouter)
+    const load = vi.mocked(mockRouter.getRoutes()[0].components!.default as () => Promise<unknown>)
+    load.mockRejectedValueOnce(new Error('offline'))
+    triggerPrefetch(createMockRoute('/dashboard'))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(prefetchedRoutes.value.size).toBe(0)
+    triggerPrefetch(createMockRoute('/dashboard'))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(prefetchedRoutes.value.has('/dashboard')).toBe(true)
+  })
+
   describe('预加载失败处理', () => {
     it('预加载失败时应该静默处理不影响页面功能', async () => {
       const { triggerPrefetch } = useRoutePrefetch(mockRouter)

@@ -5,142 +5,161 @@
         <router-link to="/keys"><Icon name="key" size="sm" />{{ t('dashboard.apiKeys') }}</router-link>
         <router-link v-if="modelPlazaEnabled" to="/model-plaza?embedded=1"><Icon name="grid" size="sm" />{{ t('nav.modelPlaza') }}</router-link>
       </DashboardHero>
-      <div v-if="loading" class="flex items-center justify-center py-12"><LoadingSpinner /></div>
-      <template v-else-if="stats">
-        <UserDashboardStats :stats="stats" :balance="user?.balance || 0" :is-simple="authStore.isSimpleMode" :platform-quotas="platformQuotas" />
-        <div class="console-chart-slot">
-          <UserDashboardCharts
-            v-model:start-date="startDate"
-            v-model:end-date="endDate"
-            v-model:granularity="granularity"
-            :loading="loadingCharts"
-            :trend="trendData"
-            :models="modelStats"
-            @date-range-change="loadCharts"
-            @granularity-change="loadCharts"
-            @refresh="refreshAll"
+      <DashboardFeedback :label="t('dashboard.userOverview')" :state="stats" @retry="stats.load()" />
+      <DashboardFeedback :label="t('dashboard.platformQuota.title')" :state="quotas" @retry="quotas.load()" />
+      <UserDashboardStats
+        :stats="stats.data" :balance="authStore.user?.balance || 0" :is-simple="authStore.isSimpleMode"
+        :platform-quotas="quotas.data" :loading="stats.loading && !stats.data"
+      />
+
+      <div ref="chartSlot" class="console-chart-slot">
+        <DashboardFeedback :label="t('dashboard.tokenUsageTrend')" :state="charts" @retry="charts.load()" />
+        <div v-if="!chartsVisible || !plotReady" aria-hidden="true" class="card h-64 bg-gray-100 dark:bg-dark-700" />
+        <UserDashboardCharts
+          v-else
+          v-model:start-date="startDate"
+          v-model:end-date="endDate"
+          v-model:granularity="granularity"
+          :loading="charts.loading && !charts.data"
+          :failed="charts.failed && !charts.data"
+          :trend="charts.data?.trend || []"
+          :models="charts.data?.models || []"
+          @date-range-change="charts.load()"
+          @granularity-change="charts.load()"
+          @refresh="refreshAll"
+        />
+      </div>
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div class="space-y-2 lg:col-span-2">
+          <DashboardFeedback :label="t('dashboard.recentUsage')" :state="recent" @retry="recent.load()" />
+          <UserDashboardRecentUsage
+            v-if="recent.data || !recent.failed"
+            :data="recent.data || []"
+            :loading="recent.loading && !recent.data"
           />
         </div>
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div class="lg:col-span-2"><UserDashboardRecentUsage :data="recentUsage" :loading="loadingUsage" /></div>
-          <div class="lg:col-span-1"><UserDashboardQuickActions /></div>
-        </div>
-      </template>
-      <div v-else class="card flex flex-wrap items-center justify-between gap-3 p-4" role="status">
-        <p class="text-sm text-gray-700 dark:text-gray-200">{{ t('dashboard.loadFailed') }}</p>
-        <button type="button" class="btn btn-secondary" @click="refreshAll">{{ t('common.refresh') }}</button>
+        <div class="lg:col-span-1"><UserDashboardQuickActions /></div>
       </div>
     </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
+import { limitedConnection } from '@/utils/network'
 import { useAuthStore } from '@/stores/auth'
-import { usageAPI, type UserDashboardStats as UserStatsType } from '@/api/usage'
+import { usageAPI } from '@/api/usage'
 import { getMyPlatformQuotas } from '@/api/user'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import DashboardHero from '@/components/layout/DashboardHero.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { useLazyPanel } from '@/components/user/useLazyPanel'
 import Icon from '@/components/icons/Icon.vue'
+import DashboardFeedback from '@/components/user/dashboard/DashboardFeedback.vue'
 import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.vue'
 import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'
 import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
-import type { ModelStat, PlatformQuotaItem, TrendDataPoint, UsageLog } from '@/types'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
-import { formatDateLocalInput } from '@/utils/format'
+import { initialRecent, recentParams } from '@/router/initialData'
 
-const UserDashboardCharts = defineAsyncComponent({
-  loader: () => import('@/components/user/dashboard/UserDashboardCharts.vue'),
-  loadingComponent: LoadingSpinner
+const chartSlot = ref<HTMLElement>()
+const chartsVisible = ref(!limitedConnection() || typeof IntersectionObserver === 'undefined')
+let chartObserver: IntersectionObserver | undefined
+onMounted(() => {
+  if (chartsVisible.value || !chartSlot.value) return
+  chartObserver = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      chartsVisible.value = true
+      chartObserver?.disconnect()
+    }
+  })
+  chartObserver.observe(chartSlot.value)
 })
+onBeforeUnmount(() => chartObserver?.disconnect())
+
+const UserDashboardCharts = useLazyPanel(() => import('@/components/user/dashboard/UserDashboardCharts.vue'))
 const { t } = useI18n()
 const authStore = useAuthStore()
-const user = computed(() => authStore.user)
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
-const stats = ref<UserStatsType | null>(null)
-const loading = ref(true)
-const loadingUsage = ref(true)
-const loadingCharts = ref(true)
-const trendData = ref<TrendDataPoint[]>([])
-const modelStats = ref<ModelStat[]>([])
-const recentUsage = ref<UsageLog[]>([])
-const platformQuotas = ref<PlatformQuotaItem[] | null>(null)
-
-const recentStart = formatDateLocalInput(new Date(Date.now() - 6 * 86400000))
-const recentEnd = formatDateLocalInput(new Date())
+const { start_date: recentStart, end_date: recentEnd } = recentParams()
 const startDate = ref(recentStart)
 const endDate = ref(recentEnd)
 const granularity = ref<'day' | 'hour'>('day')
-let chartRequest = 0
 
-async function loadStats() {
-  loading.value = !stats.value
-  try {
-    stats.value = await usageAPI.getDashboardStats()
-  } catch (error) {
-    console.error('Failed to load dashboard stats:', error)
-  } finally {
-    loading.value = false
+// Each panel owns its request. Only retain a previous result for the same user and filters.
+function useSection<T>(fetch: (signal: AbortSignal) => Promise<T>, filter = () => '') {
+  let active: AbortController | undefined
+  let lastFilter = ''
+  const section = shallowReactive({
+    data: null as T | null,
+    loading: false,
+    failed: false,
+    updatedAt: null as Date | null,
+    load,
+    reset
+  })
+  function reset() {
+    active?.abort()
+    section.data = null
+    section.updatedAt = null
+    section.failed = false
+    section.loading = false
   }
-}
-
-async function loadCharts() {
-  const request = ++chartRequest
-  loadingCharts.value = true
-  const range = { start_date: startDate.value, end_date: endDate.value }
-  try {
-    const snapshot = await usageAPI.getDashboardSnapshotV2({
-      ...range,
-      granularity: granularity.value,
-      include_trend: true,
-      include_model_stats: true,
-      include_group_stats: false
-    })
-    if (request === chartRequest) {
-      trendData.value = snapshot.trend || []
-      modelStats.value = snapshot.models || []
+  async function load() {
+    const user = authStore.user?.id
+    const currentFilter = filter()
+    if (!user || lastFilter !== currentFilter) reset()
+    if (!user) return
+    active?.abort()
+    active = new AbortController()
+    const { signal } = active
+    lastFilter = currentFilter
+    section.loading = true
+    section.failed = false
+    try {
+      const result = await fetch(signal)
+      if (signal.aborted || authStore.user?.id !== user || filter() !== currentFilter) return
+      section.data = result
+      section.updatedAt = new Date()
+    } catch {
+      if (!signal.aborted) section.failed = true
+    } finally {
+      if (!signal.aborted) section.loading = false
     }
-  } catch (error) {
-    if (request === chartRequest) console.error('Failed to load charts:', error)
-  } finally {
-    if (request === chartRequest) loadingCharts.value = false
   }
+  onBeforeUnmount(reset)
+  return section
 }
 
-async function loadRecent() {
-  loadingUsage.value = true
-  try {
-    const result = await usageAPI.query({
-      start_date: recentStart,
-      end_date: recentEnd,
-      page: 1,
-      page_size: 5
-    })
-    recentUsage.value = result.items || []
-  } catch (error) {
-    console.error('Failed to load recent usage:', error)
-  } finally {
-    loadingUsage.value = false
-  }
-}
-
-async function loadPlatformQuotas() {
-  try {
-    const data = await getMyPlatformQuotas()
-    platformQuotas.value = data.platform_quotas ?? []
-  } catch (error) {
-    console.warn('Failed to load platform quotas:', error)
-    platformQuotas.value = []
-  }
-}
+const stats = useSection(usageAPI.getDashboardStats)
+const charts = useSection(signal => usageAPI.getDashboardSnapshotV2({
+  start_date: startDate.value,
+  end_date: endDate.value,
+  granularity: granularity.value,
+  include_trend: true,
+  include_model_stats: true,
+  include_group_stats: false
+}, signal), () => [startDate.value, endDate.value, granularity.value].join('/'))
+// Delay Chart.js until data (or the error state) is available. Keep the
+// controls mounted during subsequent refreshes so keyboard focus survives.
+const plotReady = ref(false)
+const { isNavigating } = useNavigationLoadingState()
+watch(() => !isNavigating.value && (charts.data || charts.failed), ready => {
+  if (ready) plotReady.value = true
+})
+const recent = useSection(async signal => {
+  const params = recentParams()
+  const request = initialRecent.take(JSON.stringify(params), signal) ?? usageAPI.query(params, { signal })
+  return (await request).items || []
+})
+const quotas = useSection(async signal => (await getMyPlatformQuotas(signal)).platform_quotas ?? [])
 
 function loadDashboard() {
-  void loadStats()
-  void loadCharts()
-  void loadRecent()
-  void loadPlatformQuotas()
+  void stats.load()
+  void charts.load()
+  void recent.load()
+  if (!authStore.isSimpleMode) void quotas.load()
 }
 
 function refreshAll() {
@@ -148,5 +167,8 @@ function refreshAll() {
   loadDashboard()
 }
 
-onMounted(loadDashboard)
+watch(() => authStore.user?.id, id => {
+  for (const section of [stats, charts, recent, quotas]) section.reset()
+  if (id) loadDashboard()
+}, { immediate: true, flush: 'sync' })
 </script>

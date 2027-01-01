@@ -9,7 +9,7 @@ import type { MediaTaskQuery } from '@/api/media'
 const api = vi.hoisted(() => ({ user: vi.fn(), page: vi.fn(), artifactAccess: vi.fn(), searchKey: vi.fn(), searchUser: vi.fn(), groups: vi.fn(), keys: vi.fn(), saveAs: vi.fn(), xlsxWrite: vi.fn(() => new Uint8Array([1])) }))
 vi.mock('@/api/media', () => ({ mediaAPI: { taskPage: api.page, artifactAccess: api.artifactAccess } }))
 vi.mock('@/api/admin', () => ({ adminAPI: { users: { getById: api.user }, usage: { searchApiKeys: api.searchKey, searchUsers: api.searchUser }, groups: { list: api.groups } } }))
-vi.mock('@/api', () => ({ keysAPI: { list: api.keys }, userGroupsAPI: { getAvailable: async () => [{ id: 66, name: '图片音频视频分组' }] } }))
+vi.mock('@/api', () => ({ keysAPI: { listOptions: api.keys }, userGroupsAPI: { getAvailable: async () => [{ id: 66, name: '图片音频视频分组' }] } }))
 vi.mock('file-saver', () => ({ saveAs: api.saveAs }))
 vi.mock('xlsx', () => ({
   utils: {
@@ -21,14 +21,14 @@ vi.mock('xlsx', () => ({
   write: api.xlsxWrite,
 }))
 vi.mock('vue-i18n', async (importOriginal) => ({ ...await importOriginal<typeof import('vue-i18n')>(), useI18n: () => ({ locale: ref('zh'), t: (key: string) => key }) }))
-const create = (admin = false) => mount(MediaTaskHistory, { props: { admin, startDate: '2026-10-14', endDate: '2026-10-14' }, global: { stubs: { MediaTaskDetail: true, UserBalanceHistoryModal: true } } })
+const create = (admin = false) => mount(MediaTaskHistory, { props: { admin, startDate: '2026-10-14', endDate: '2026-10-14' }, global: { stubs: { MediaTaskDetail: true, UserBalanceHistoryModal: { name: 'UserBalanceHistoryModal', props: { user: Object, show: Boolean, hideActions: Boolean }, template: '<div />' } } } })
 
 describe('Media task table', () => {
   beforeEach(() => {
     vi.clearAllMocks(); localStorage.clear()
     api.artifactAccess.mockResolvedValue({ url: 'https://media.example.test/artifact', expires_at: 1890000000 })
     api.groups.mockResolvedValue({ items: [{ id: 66, name: '图片音频视频分组' }] })
-    api.keys.mockResolvedValue({ items: [{ id: 3, name: '自己的 Key' }] })
+    api.keys.mockResolvedValue({ items: [{ id: 3, name: '自己的 Key' }], next_before_id: 0 })
     api.searchKey.mockResolvedValue([])
     api.page.mockImplementation(async (_admin: boolean, query: MediaTaskQuery) => {
       const page = query.page || 1, size = query.page_size || 20
@@ -57,6 +57,9 @@ describe('Media task table', () => {
   })
   it('keeps user media history independent of the usage date range', async () => {
     const w = create(); await flushPromises()
+    expect(api.keys).not.toHaveBeenCalled()
+    await w.get('input[list="media-keys"]').trigger('focus'); await flushPromises()
+    expect(api.keys).toHaveBeenCalledWith('', 0, expect.any(AbortSignal))
     await w.get('input[list="media-keys"]').setValue('自己的 Key #3'); await flushPromises()
     expect(api.page.mock.lastCall?.[1].api_key_id).toBe(3)
     await w.get('input[list="media-keys"]').setValue('other key'); await flushPromises()
@@ -65,6 +68,15 @@ describe('Media task table', () => {
     const q = api.page.mock.lastCall?.[1]
     expect(q).not.toHaveProperty('start_time')
     expect(q).not.toHaveProperty('end_time')
+    w.unmount()
+  })
+  it('loads lightweight key options by cursor only when requested', async () => {
+    api.keys.mockResolvedValueOnce({ items: [{ id: 5, name: 'A' }], next_before_id: 5 })
+    const w = create(); await flushPromises()
+    await w.get('input[list="media-keys"]').trigger('focus'); await flushPromises()
+    await w.findAll('button').find(button => button.text() === '加载更多密钥')!.trigger('click'); await flushPromises()
+    expect(api.keys).toHaveBeenLastCalledWith('', 5, expect.any(AbortSignal))
+    expect(w.findAll('#media-keys option').map(option => option.attributes('value'))).toEqual(['A #5', '自己的 Key #3'])
     w.unmount()
   })
   it('keeps the administrator media task date filter inclusive of the selected end date', async () => {

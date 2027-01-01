@@ -103,7 +103,7 @@ async function renderQR() {
     errorCorrectionLevel: logoSrc ? 'M' : 'L',
   })
 
-  if (!logoSrc) return
+  if (!logoSrc || !qrCanvas.value) return
 
   // Draw logo in center of QR code
   const canvas = qrCanvas.value
@@ -208,7 +208,6 @@ onMounted(() => {
   }
   startCountdown(seconds)
   pollTimer = setInterval(pollStatus, 3000)
-  renderQR()
 })
 
 onUnmounted(() => cleanup())

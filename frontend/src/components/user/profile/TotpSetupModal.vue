@@ -174,7 +174,6 @@ import { useAppStore } from '@/stores/app'
 import { totpAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import type { TotpSetupResponse } from '@/types'
-import QRCode from 'qrcode'
 
 const emit = defineEmits<{
   close: []
@@ -229,6 +228,7 @@ watch(
   async (url) => {
     if (url) {
       try {
+        const { default: QRCode } = await import('qrcode')
         qrCodeDataUrl.value = await QRCode.toDataURL(url, {
           width: 200,
           margin: 2,

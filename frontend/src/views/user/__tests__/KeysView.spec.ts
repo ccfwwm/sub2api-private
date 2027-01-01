@@ -67,9 +67,6 @@ vi.mock('@/api', () => ({
     delete: vi.fn(),
     toggleStatus: vi.fn(),
   },
-  authAPI: {
-    getPublicSettings,
-  },
   usageAPI: {
     getDashboardApiKeysUsage,
   },
@@ -79,8 +76,14 @@ vi.mock('@/api', () => ({
   },
 }))
 
+const refreshBatchImageAccess = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useBatchImageAccess', () => ({
+  useBatchImageAccess: () => ({ refreshBatchImageAccess }),
+}))
+
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
+    fetchPublicSettings: getPublicSettings,
     showError,
     showSuccess,
   }),
@@ -285,6 +288,7 @@ describe('user KeysView column settings', () => {
     updateKey.mockReset()
     vi.mocked(keysAPI.create).mockReset()
     getPublicSettings.mockReset()
+    refreshBatchImageAccess.mockClear()
     getDashboardApiKeysUsage.mockReset()
     getAvailableGroups.mockReset()
     getUserGroupRates.mockReset()
@@ -301,7 +305,7 @@ describe('user KeysView column settings', () => {
       page_size: 20,
       pages: 1,
     })
-    getPublicSettings.mockResolvedValue({})
+    getPublicSettings.mockResolvedValue({ api_base_url: '', site_name: 'test', custom_endpoints: [], hide_ccs_import_button: false })
     getDashboardApiKeysUsage.mockResolvedValue({ stats: {} })
     getAvailableGroups.mockResolvedValue([])
     getUserGroupRates.mockResolvedValue({})
@@ -502,6 +506,7 @@ describe('user KeysView column settings', () => {
     wrapper.findComponent({ name: 'BulkEditKeysModal' }).vm.$emit('updated', [1])
     await flushPromises()
     expect(listKeys).toHaveBeenCalledTimes(2)
+    expect(refreshBatchImageAccess).toHaveBeenCalledWith(true)
     expect(table.props('selectedKeys')).toEqual([2])
     wrapper.unmount()
   })
@@ -718,6 +723,7 @@ describe('user KeysView column settings', () => {
       await wrapper.get('#key-form').trigger('submit')
       await flushPromises()
       expect(vi.mocked(keysAPI.create).mock.calls[0].slice(0, 2)).toEqual(['Media API', 13])
+      expect(refreshBatchImageAccess).toHaveBeenCalledWith(true)
       wrapper.unmount()
     })
 
@@ -806,6 +812,67 @@ describe('user KeysView column settings', () => {
       await flushPromises()
       expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(false)
       expect(wrapper.get('[data-test="usage"]').text()).toContain('$12.2500')
+    })
+
+    it('uses cached settings unless the injected settings lack endpoint fields', async () => {
+      const first = await mountView()
+      expect(getPublicSettings.mock.calls).toEqual([[]])
+      first.unmount()
+      getPublicSettings.mockClear().mockResolvedValueOnce({ site_name: 'test' })
+      const second = await mountView()
+      expect(getPublicSettings.mock.calls).toEqual([[], [true]])
+      second.unmount()
+    })
+
+    it('skips hidden usage and loads it only when made visible', async () => {
+      localStorage.setItem('api-key-hidden-columns', JSON.stringify(['usage']))
+      localStorage.setItem('api-key-column-settings-version', '3')
+      const wrapper = await mountView()
+      expect(getDashboardApiKeysUsage).not.toHaveBeenCalled()
+      await wrapper.get('button[title="Column Settings"]').trigger('click')
+      await getButtonByText(wrapper, 'Usage').trigger('click')
+      await flushPromises()
+      expect(getDashboardApiKeysUsage).toHaveBeenCalledTimes(1)
+      wrapper.unmount()
+    })
+
+    it('bounds aggregation to two 100-key requests and only retries failed batches', async () => {
+      const items = Array.from({ length: 201 }, (_, index) => ({ ...createApiKey(), id: index + 1 }))
+      listKeys.mockResolvedValueOnce({ items, total: 201, pages: 1 })
+      let finish!: (value: unknown) => void
+      let fail!: (error: Error) => void
+      getDashboardApiKeysUsage.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+        .mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
+      const wrapper = await mountView()
+      expect(getDashboardApiKeysUsage.mock.calls.map(([ids]) => ids.length)).toEqual([100, 100])
+      finish({ stats: { 1: { today_actual_cost: 2, total_actual_cost: 15 } } })
+      await flushPromises()
+      expect(wrapper.get('[data-test="usage"]').text()).toContain('$15.0000')
+      expect(getDashboardApiKeysUsage.mock.calls[2][0]).toEqual([201])
+      fail(new Error('unavailable'))
+      await flushPromises()
+      await wrapper.get('[data-test="retry-usage"]').trigger('click')
+      await flushPromises()
+      expect(getDashboardApiKeysUsage.mock.calls[3][0]).toEqual(items.slice(100, 200).map(key => key.id))
+      expect(wrapper.get('[data-test="usage"]').text()).toContain('$15.0000')
+      expect(wrapper.find('[data-test="retry-usage"]').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('cancels stale usage requests on refresh and on unmount', async () => {
+      let finish!: (value: unknown) => void
+      getDashboardApiKeysUsage.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+        .mockResolvedValueOnce({ stats: { 1: { today_actual_cost: 1, total_actual_cost: 2 } } })
+      const wrapper = await mountView()
+      await wrapper.get('button[title="Refresh"]').trigger('click')
+      await flushPromises()
+      expect(getDashboardApiKeysUsage.mock.calls[0][1].signal.aborted).toBe(true)
+      finish({ stats: { 1: { today_actual_cost: 8, total_actual_cost: 9 } } })
+      await flushPromises()
+      expect(wrapper.get('[data-test="usage"]').text()).toContain('$2.0000')
+      wrapper.unmount()
+      expect(getDashboardApiKeysUsage.mock.calls[1][1].signal.aborted).toBe(true)
+      expect(listKeys.mock.calls[1][3].signal.aborted).toBe(true)
     })
 
     it('stops showing usage placeholders when the usage request fails', async () => {

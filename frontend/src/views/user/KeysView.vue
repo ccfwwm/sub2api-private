@@ -23,6 +23,18 @@
               @update:model-value="onStatusFilterChange"
             />
           </div>
+          <div v-if="failedUsageIds.length" class="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400" role="status">
+            {{ t('userLoading.failedUsage') }}
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-test="retry-usage"
+              :disabled="usagePending.size > 0"
+              @click="loadUsageStats([...failedUsageIds])"
+            >
+              {{ t('userLoading.retry') }}
+            </button>
+          </div>
           <EndpointPopover
             v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
             :api-base-url="publicSettings?.api_base_url || ''"
@@ -216,9 +228,9 @@
               <div class="flex items-center gap-1.5">
                 <span class="text-gray-500 dark:text-gray-400">{{ t('keys.today') }}:</span>
                 <span
-                  v-if="usageLoading"
+                  v-if="usagePending.has(row.id)"
                   data-test="usage-pending"
-                  class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
+                  class="inline-block h-3 w-14 motion-safe:animate-pulse rounded bg-gray-200 dark:bg-dark-600"
                 />
                 <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
                   ${{ usageStats[row.id].today_actual_cost.toFixed(4) }}
@@ -228,8 +240,8 @@
               <div class="mt-0.5 flex items-center gap-1.5">
                 <span class="text-gray-500 dark:text-gray-400">{{ t('keys.total') }}:</span>
                 <span
-                  v-if="usageLoading"
-                  class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
+                  v-if="usagePending.has(row.id)"
+                  class="inline-block h-3 w-14 motion-safe:animate-pulse rounded bg-gray-200 dark:bg-dark-600"
                 />
                 <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
                   ${{ usageStats[row.id].total_actual_cost.toFixed(4) }}
@@ -1210,12 +1222,14 @@ import { useRoute, useRouter } from 'vue-router'
 	import { useAppStore } from '@/stores/app'
 	import { useOnboardingStore } from '@/stores/onboarding'
 	import { useClipboard } from '@/composables/useClipboard'
+import { initialKeys } from '@/router/initialData'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
+import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
+import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
@@ -1267,6 +1281,7 @@ interface GroupOption {
 }
 
 const appStore = useAppStore()
+const { refreshBatchImageAccess } = useBatchImageAccess()
 const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
@@ -1377,7 +1392,7 @@ const handleSelectionChange = (ids: Array<string | number>) => {
 const handleBulkUpdated = (succeededIds: number[]) => {
   const succeeded = new Set(succeededIds)
   selectedIds.value = selectedIds.value.filter((id) => !succeeded.has(id))
-  loadApiKeys()
+  reloadAfterMutation()
 }
 
 const groups = ref<Group[]>([])
@@ -1386,7 +1401,10 @@ const submitting = ref(false)
 const now = ref(new Date())
 let resetTimer: ReturnType<typeof setInterval> | null = null
 const usageStats = ref<Record<string, BatchApiKeyUsageStats>>({})
-const usageLoading = ref(false)
+const usagePending = ref(new Set<number>())
+const failedUsageIds = ref<number[]>([])
+let usageController: AbortController | undefined
+const lifetime = new AbortController()
 const userGroupRates = ref<Record<number, number>>({})
 
 const pagination = ref({
@@ -1619,14 +1637,21 @@ const isAbortError = (error: unknown) => {
   return name === 'AbortError' || code === 'ERR_CANCELED'
 }
 
+const reloadAfterMutation = () => {
+  if (lifetime.signal.aborted) return
+  void refreshBatchImageAccess(true)
+  void loadApiKeys()
+}
+
 const loadApiKeys = async () => {
+  if (lifetime.signal.aborted) return
   abortController?.abort()
   const controller = new AbortController()
   abortController = controller
   const { signal } = controller
   loading.value = true
   usageStats.value = {}
-  usageLoading.value = false
+  stopUsageStats()
   try {
     // Build filters
     const filters: {
@@ -1642,9 +1667,12 @@ const loadApiKeys = async () => {
     filters.sort_by = sortState.value.sort_by
     filters.sort_order = sortState.value.sort_order
 
-    const response = await keysAPI.list(pagination.value.page, pagination.value.page_size, filters, {
-      signal
-    })
+    const { page, page_size: size } = pagination.value
+    const defaultQuery = page === 1 && !filters.search && !filters.status && filters.group_id === undefined &&
+      filters.sort_by === 'created_at' && filters.sort_order === 'desc'
+    const firstPage = defaultQuery ? initialKeys.take(String(size), signal) : undefined
+    if (!defaultQuery) initialKeys.clear()
+    const response = await (firstPage ?? keysAPI.list(page, size, filters, { signal }))
     if (signal.aborted) return
     apiKeys.value = response.items
     handleSelectionChange(selectedIds.value)
@@ -1652,12 +1680,9 @@ const loadApiKeys = async () => {
     pagination.value.pages = response.pages
 
     // 用量统计要聚合 30 天的 usage_logs，可能比列表慢很多：不阻塞表格渲染，单独加载
-    usageLoading.value = response.items.length > 0
-    if (response.items.length > 0) {
-      void loadUsageStats(response.items.map((k) => k.id), signal)
-    }
+    void loadUsageStats(response.items.map((k) => k.id))
   } catch (error) {
-    if (isAbortError(error)) {
+    if (signal.aborted || isAbortError(error)) {
       return
     }
     appStore.showError(t('keys.failedToLoad'))
@@ -1668,41 +1693,74 @@ const loadApiKeys = async () => {
   }
 }
 
-const loadUsageStats = async (keyIds: number[], signal: AbortSignal) => {
-  try {
-    const usageResponse = await usageAPI.getDashboardApiKeysUsage(keyIds, { signal })
-    if (signal.aborted) return
-    usageStats.value = usageResponse.stats
-  } catch (e) {
-    if (!isAbortError(e)) {
-      console.error('Failed to load usage stats:', e)
-    }
-  } finally {
-    if (!signal.aborted) {
-      usageLoading.value = false
+const stopUsageStats = () => {
+  usageController?.abort()
+  usageController = undefined
+  usagePending.value.clear()
+  failedUsageIds.value = []
+}
+
+const loadUsageStats = async (keyIds: number[]) => {
+  stopUsageStats()
+  if (!keyIds.length || !isColumnVisible('usage') || lifetime.signal.aborted) return
+  usageController = new AbortController()
+  const { signal } = usageController
+  usagePending.value = new Set(keyIds)
+  let next = 0
+  // The server accepts 100 IDs per aggregation. Keep at most two requests in flight.
+  const worker = async () => {
+    while (!signal.aborted && next < keyIds.length) {
+      const batch = keyIds.slice(next, next + 100)
+      next += 100
+      try {
+        const { stats } = await usageAPI.getDashboardApiKeysUsage(batch, { signal })
+        if (!signal.aborted) Object.assign(usageStats.value, stats)
+      } catch {
+        if (!signal.aborted) failedUsageIds.value.push(...batch)
+      } finally {
+        if (!signal.aborted) {
+          for (const id of batch) usagePending.value.delete(id)
+        }
+      }
     }
   }
+  await Promise.all([worker(), worker()])
 }
+
+watch(() => isColumnVisible('usage'), visible => {
+  if (!visible) stopUsageStats()
+  else if (!loading.value) void loadUsageStats(apiKeys.value.map(key => key.id))
+})
 
 const loadGroups = async () => {
   try {
-    groups.value = await userGroupsAPI.getAvailable()
+    const available = await userGroupsAPI.getAvailable(lifetime.signal)
+    if (!lifetime.signal.aborted) groups.value = available
   } catch (error) {
-    console.error('Failed to load groups:', error)
+    if (!lifetime.signal.aborted) console.error('Failed to load groups:', error)
   }
 }
 
 const loadUserGroupRates = async () => {
   try {
-    userGroupRates.value = await userGroupsAPI.getUserGroupRates()
+    const rates = await userGroupsAPI.getUserGroupRates(lifetime.signal)
+    if (!lifetime.signal.aborted) userGroupRates.value = rates
   } catch (error) {
-    console.error('Failed to load user group rates:', error)
+    if (!lifetime.signal.aborted) console.error('Failed to load user group rates:', error)
   }
 }
 
 const loadPublicSettings = async () => {
   try {
-    publicSettings.value = await authAPI.getPublicSettings()
+    const settings = await appStore.fetchPublicSettings()
+    if (lifetime.signal.aborted) return
+    publicSettings.value = settings
+    if (settings && (
+      typeof settings.api_base_url !== 'string' || typeof settings.site_name !== 'string' ||
+      typeof settings.hide_ccs_import_button !== 'boolean' || !Array.isArray(settings.custom_endpoints)
+    )) {
+      publicSettings.value = await appStore.fetchPublicSettings(true) ?? settings
+    }
   } catch (error) {
     console.error('Failed to load public settings:', error)
   }
@@ -1772,7 +1830,7 @@ const toggleKeyStatus = async (key: ApiKey) => {
     appStore.showSuccess(
       newStatus === 'active' ? t('keys.keyEnabledSuccess') : t('keys.keyDisabledSuccess')
     )
-    loadApiKeys()
+    reloadAfterMutation()
   } catch (error) {
     appStore.showError(t('keys.failedToUpdateStatus'))
   }
@@ -1820,7 +1878,7 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   try {
     await keysAPI.update(key.id, { group_id: newGroupId })
     appStore.showSuccess(t('keys.groupChangedSuccess'))
-    loadApiKeys()
+    reloadAfterMutation()
   } catch (error) {
     appStore.showError(t('keys.failedToChangeGroup'))
   }
@@ -1935,7 +1993,7 @@ const handleSubmit = async () => {
       }
     }
     closeModals()
-    loadApiKeys()
+    reloadAfterMutation()
   } catch (error: any) {
     const errorMsg = error.response?.data?.detail || t('keys.failedToSave')
     appStore.showError(errorMsg)
@@ -1957,7 +2015,7 @@ const handleDelete = async () => {
     await keysAPI.delete(selectedKey.value.id)
     appStore.showSuccess(t('keys.keyDeletedSuccess'))
     showDeleteDialog.value = false
-    loadApiKeys()
+    reloadAfterMutation()
   } catch (error: any) {
     // 优先使用后端返回的错误消息，提供更具体的错误信息给用户
     const errorMsg = error?.message || t('keys.failedToDelete')
@@ -2140,6 +2198,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  lifetime.abort()
+  abortController?.abort()
+  stopUsageStats()
   document.removeEventListener('click', closeGroupSelector)
   if (resetTimer) clearInterval(resetTimer)
 })

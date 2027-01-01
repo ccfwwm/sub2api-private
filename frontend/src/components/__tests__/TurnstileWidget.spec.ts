@@ -63,6 +63,13 @@ describe('TurnstileWidget', () => {
 
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
     expect(wrapper.emitted('error')).toEqual([[]])
+    expect(document.querySelector(scriptSelector)).toBeNull()
+    await wrapper.get('[role=alert] button').trigger('click')
+    const render = installSDK()
+    window.onTurnstileLoad?.()
+    await flushPromises()
+    expect(render).toHaveBeenCalledOnce()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
   })
 
   it('does not show a placeholder or load the SDK without a site key', async () => {

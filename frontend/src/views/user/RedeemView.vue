@@ -208,25 +208,16 @@
         <div class="p-6">
           <!-- Loading State -->
           <div v-if="loadingHistory" class="flex items-center justify-center py-8">
-            <svg class="h-6 w-6 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
+            <LoadingSpinner />
           </div>
+          <UserReadError
+            v-else-if="historyFailed"
+            :message="t('redeem.historyLoadFailed')"
+            @retry="fetchHistory(historyPage)"
+          />
 
           <!-- History List -->
-          <div v-else-if="history.length > 0" class="space-y-3">
+          <div v-if="history.length > 0" class="space-y-3">
             <div
               v-for="item in history"
               :key="item.id"
@@ -325,7 +316,7 @@
           </div>
 
           <!-- Empty State -->
-          <div v-else class="empty-state py-8">
+          <div v-else-if="!loadingHistory && !historyFailed" class="empty-state py-8">
             <div
               class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-100 dark:bg-dark-800"
             >
@@ -368,10 +359,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UserReadError from '@/components/user/UserReadError.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
-import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
+import { redeemAPI, type RedeemHistoryItem } from '@/api/redeem'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
@@ -399,12 +392,13 @@ const errorMessage = ref('')
 // History data
 const history = ref<RedeemHistoryItem[]>([])
 const loadingHistory = ref(false)
+const historyFailed = ref(false)
 const historyPage = ref(1)
 const historyPageSize = ref(20)
 const historyTotal = ref(0)
 let historyRequest = 0
 let loadedHistoryPageSize = 20
-const contactInfo = ref('')
+const contactInfo = computed(() => appStore.contactInfo)
 
 // Helper functions for history display
 const isBalanceType = (type: string) => {
@@ -453,6 +447,7 @@ const fetchHistory = async (page = 1) => {
   const request = ++historyRequest
   const pageSize = historyPageSize.value
   loadingHistory.value = true
+  historyFailed.value = false
   try {
     const result = await redeemAPI.getHistory(page, pageSize)
     if (request !== historyRequest) return
@@ -464,6 +459,7 @@ const fetchHistory = async (page = 1) => {
   } catch (error) {
     if (request !== historyRequest) return
     historyPageSize.value = loadedHistoryPageSize
+    historyFailed.value = true
     appStore.showError(t('redeem.historyLoadFailed'))
     console.error('Failed to fetch history:', error)
   } finally {
@@ -486,29 +482,15 @@ const handleRedeem = async () => {
 
     redeemResult.value = result
 
-    // Refresh user data to get updated balance/concurrency
-    try {
-      await authStore.refreshUser()
-    } catch (error) {
-      console.error('Failed to refresh user after redeem:', error)
-      appStore.showWarning(t('redeem.userRefreshFailed'))
-    }
-
-    // If subscription type, immediately refresh subscription status
-    if (result.type === 'subscription') {
-      try {
-        await subscriptionStore.fetchActiveSubscriptions(true) // force refresh
-      } catch (error) {
-        console.error('Failed to refresh subscriptions after redeem:', error)
-        appStore.showWarning(t('redeem.subscriptionRefreshFailed'))
-      }
-    }
-
-    // Clear the input
     redeemCode.value = ''
-
-    // Refresh history
-    await fetchHistory()
+    // Independent reads after a successful redemption must not serialize or replay it.
+    await Promise.all([
+      fetchHistory(),
+      authStore.refreshUser().catch(() => appStore.showWarning(t('redeem.userRefreshFailed'))),
+      result.type === 'subscription'
+        ? subscriptionStore.fetchActiveSubscriptions(true).catch(() => appStore.showWarning(t('redeem.subscriptionRefreshFailed')))
+        : undefined,
+    ])
 
     // Show success toast
     appStore.showSuccess(t('redeem.codeRedeemSuccess'))
@@ -521,15 +503,7 @@ const handleRedeem = async () => {
   }
 }
 
-onMounted(async () => {
-  fetchHistory()
-  try {
-    const settings = await authAPI.getPublicSettings()
-    contactInfo.value = settings.contact_info || ''
-  } catch (error) {
-    console.error('Failed to load contact info:', error)
-  }
-})
+onMounted(() => { void fetchHistory() })
 </script>
 
 <style scoped>

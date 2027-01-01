@@ -31,6 +31,7 @@ describe('user error detail requests', () => {
     getDetail.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise)
     const wrapper = await open()
     await wrapper.setProps({ show: false })
+    expect(getDetail.mock.calls[0][1].aborted).toBe(true)
     await wrapper.setProps({ show: true, errorId: 2 })
     current.resolve(detail('current-model')); await flushPromises()
     old.resolve(detail('old-model')); await flushPromises()
@@ -61,10 +62,17 @@ describe('user error detail requests', () => {
     expect(wrapper.text()).not.toContain('usage.errors.detail.loadFailed')
   })
 
-  it('still reports a failure for the current record', async () => {
+  it('retries the current record and cancels on unmount', async () => {
     getDetail.mockRejectedValueOnce(new Error('current failure'))
     const wrapper = await open(); await flushPromises()
     expect(wrapper.text()).toContain('usage.errors.detail.loadFailed')
     expect(wrapper.find('.animate-spin').exists()).toBe(false)
+    getDetail.mockResolvedValueOnce(detail('retry-model'))
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(getDetail.mock.calls[1][0]).toBe(1)
+    expect(wrapper.text()).toContain('retry-model')
+    wrapper.unmount()
+    expect(getDetail.mock.calls[1][1].aborted).toBe(true)
   })
 })

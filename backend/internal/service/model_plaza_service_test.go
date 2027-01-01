@@ -57,6 +57,34 @@ func TestListPlazaGroups_GroupCentricAggregation(t *testing.T) {
 	require.Equal(t, "claude-sonnet", out[0].Models[1].Name)
 }
 
+type countingPlazaGroups struct {
+	GroupRepository
+	calls int
+}
+
+func (repo *countingPlazaGroups) ListActive(ctx context.Context) ([]Group, error) {
+	repo.calls++
+	return repo.GroupRepository.ListActive(ctx)
+}
+
+func TestListPlazaGroups_SingleSnapshotForMedia(t *testing.T) {
+	svc := newPlazaService([]Channel{plazaPricedChannel(1, "text", []int64{10}, "openai", "gpt-4")}, []Group{
+		{ID: 10, Platform: "openai", RateMultiplier: 1},
+		{ID: 20, Platform: "openai", RateMultiplier: 0.5, IsExclusive: true, VideoRateIndependent: true},
+	}, nil)
+	repo := &countingPlazaGroups{GroupRepository: svc.groupRepo}
+	svc.groupRepo = repo
+	groups, err := svc.ListCatalogGroups(context.Background(), true)
+	require.NoError(t, err)
+	require.Equal(t, 1, repo.calls)
+	require.Len(t, groups, 2)
+	require.True(t, groups[0].IsExclusive)
+	require.True(t, groups[0].VideoRateIndependent)
+	require.Equal(t, []PlazaModel{}, groups[0].Models)
+	require.Len(t, groups[1].Models, 1)
+	require.Equal(t, "gpt-4", groups[1].Models[0].Name)
+}
+
 func TestActivePlazaGroupsRetainMediaOnlyGroupMetadata(t *testing.T) {
 	svc := newPlazaService(nil, []Group{
 		{ID: 10, Name: "media-only", Platform: "openai", RateMultiplier: 2, VideoRateIndependent: true, VideoRateMultiplier: 0.5},

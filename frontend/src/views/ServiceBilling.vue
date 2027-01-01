@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, computed } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -75,18 +75,38 @@ const metrics = computed(() =>
         [t('serviceBilling.today'), account.value?.today],
       ],
 )
+const lifetime = new AbortController()
+onBeforeUnmount(() => lifetime.abort())
+const readOptions = { signal: lifetime.signal }
+
+function readOrders() {
+  return apiClient.get<Row[]>(base + '/orders', {
+    ...readOptions, params: { offset: offset.value, debt: debt.value }
+  })
+}
 async function loadOrders() {
-  orders.value = (
-    await apiClient.get<Row[]>(base + '/orders', { params: { offset: offset.value, debt: debt.value } })
-  ).data
+  orders.value = (await readOrders()).data
 }
 async function load() {
-  products.value = (await apiClient.get<Row[]>(base + '/products')).data
+  const catalog = apiClient.get<Row[]>(base + '/products', readOptions)
+  const history = readOrders()
+  // Publish a consistent snapshot so a failed refresh can't mix new products
+  // with old authorizations or let a delayed read overwrite a subsequent save.
   if (admin) {
-    services.value = (await apiClient.get<Row[]>(base + '/services')).data
-    summary.value = (await apiClient.get(base + '/overview')).data
+    const [items, rows, list, overview] = await Promise.all([
+      catalog, history, apiClient.get<Row[]>(base + '/services', readOptions),
+      apiClient.get<Record<string, number>>(base + '/overview', readOptions)
+    ])
+    products.value = items.data
+    orders.value = rows.data
+    services.value = list.data
+    summary.value = overview.data
   } else {
-    const data = (await apiClient.get<Account>(base + '/account')).data
+    const [items, rows, { data }] = await Promise.all([
+      catalog, history, apiClient.get<Account>(base + '/account', readOptions)
+    ])
+    products.value = items.data
+    orders.value = rows.data
     account.value = data
     const all = new Set([...products.value.map((p) => p.id), ...data.authorizations.map((a) => a.product)])
     auth.value = [...all].map((product) => ({
@@ -100,7 +120,6 @@ async function load() {
       ...data.authorizations.find((a) => a.product === product),
     }))
   }
-  await loadOrders()
 }
 async function run(fn: () => Promise<void>) {
   if (busy.value) return

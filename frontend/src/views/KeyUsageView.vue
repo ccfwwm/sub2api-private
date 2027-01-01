@@ -417,7 +417,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useTheme } from '@/composables/useTheme'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
@@ -569,6 +569,11 @@ function getRingOffset(ring: RingItem): number {
 function triggerRingAnimation(items: RingItem[]) {
   if (disposed) return
   stopRingAnimation()
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    displayPcts.value = items.map(item => item.isBalance ? 0 : item.pct)
+    ringAnimated.value = true
+    return
+  }
   ringAnimated.value = false
   displayPcts.value = items.map(() => 0)
 
@@ -877,10 +882,32 @@ function getBrowserTimezone(): string {
 
 // ==================== API Query ====================
 
-async function fetchUsage(key: string) {
+let activeQuery: AbortController | undefined
+
+function cancelQuery() {
+  activeQuery?.abort()
+  activeQuery = undefined
+  isQuerying.value = false
+  showLoading.value = false
+  showResults.value = false
+  resultData.value = null
+  stopRingAnimation()
+}
+
+watch(apiKey, () => {
+  cancelQuery()
+  showDatePicker.value = false
+}, { flush: 'sync' })
+watch([currentRange, customStartDate, customEndDate, dailyUsageDays], () => {
+  if (activeQuery) cancelQuery()
+}, { flush: 'sync' })
+
+async function fetchUsage(key: string, signal: AbortSignal) {
   const dateParams = getDateParams()
   const url = buildGatewayUrl('/v1/usage') + (dateParams ? '?' + dateParams : '')
   const res = await fetch(url, {
+    cache: 'no-store',
+    signal,
     headers: { 'Authorization': 'Bearer ' + key },
   })
   if (!res.ok) {
@@ -899,29 +926,39 @@ async function queryKey() {
     return
   }
 
+  const request = new AbortController()
+  activeQuery = request
+  const timeout = window.setTimeout(() => request.abort(), 30_000)
   isQuerying.value = true
   showResults.value = true
   showLoading.value = true
   resultData.value = null
 
   try {
-    const data = await fetchUsage(key)
+    const data = await fetchUsage(key, request.signal)
+    if (request !== activeQuery) return
+    if (request.signal.aborted) throw new Error(t('keyUsage.queryFailedRetry'))
     resultData.value = data
     showLoading.value = false
     showDatePicker.value = true
 
     // Trigger ring animations after DOM update
     nextTick(() => {
-      if (!unmounted) triggerRingAnimation(ringItems.value)
+      if (!unmounted && showResults.value && !showLoading.value) triggerRingAnimation(ringItems.value)
     })
 
     appStore.showSuccess(t('keyUsage.querySuccess'))
   } catch (err) {
+    if (request !== activeQuery) return
     showResults.value = false
     showLoading.value = false
-    appStore.showError((err as Error).message || t('keyUsage.queryFailedRetry'))
+    appStore.showError(request.signal.aborted ? t('keyUsage.queryFailedRetry') : (err as Error).message || t('keyUsage.queryFailedRetry'))
   } finally {
-    isQuerying.value = false
+    window.clearTimeout(timeout)
+    if (request === activeQuery) {
+      activeQuery = undefined
+      isQuerying.value = false
+    }
   }
 }
 
@@ -952,7 +989,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   disposed = true
-  stopRingAnimation()
+  cancelQuery()
   unmounted = true
   if (resetTimer) clearInterval(resetTimer)
 })
@@ -974,6 +1011,10 @@ onUnmounted(() => {
   transition: stroke-dashoffset 1.2s cubic-bezier(0.4, 0, 0.2, 1);
   transform: rotate(-90deg);
   transform-origin: 50% 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-ring { transition: none; }
 }
 
 /* Skeleton loading */

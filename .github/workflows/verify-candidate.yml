@@ -6,10 +6,13 @@ on:
         description: 'Digest of an existing candidate image (no release or production operation)'
         required: true
         type: string
+      docs_digest:
+        description: 'Digest of the candidate documentation image, including a reused public digest'
+        required: true
+        type: string
       version:
         description: 'Embedded image version'
         required: true
-        default: v1.3.20
         type: string
       operations:
         description: 'Also test server management backup/restore/upgrade scripts'
@@ -24,29 +27,41 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
       - name: Exercise controller with disposable data
         env:
+          DOCS_DIGEST: ${{ inputs.docs_digest }}
           DIGEST: ${{ inputs.digest }}
           VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPS: ${{ inputs.operations }}
         run: |
+          set -euo pipefail
+          [[ "$DOCS_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.[0-9]+\.[0-9]+$ ]]
           IMAGE="ghcr.io/ccfwwm/sub2api-private@$DIGEST"
           docker pull "$IMAGE"
-          gh api users/ccfwwm/packages/container/sub2api-private --jq '.visibility' | grep -qx private
-          python3 deploy/private/smoke_image.py --image "$IMAGE" --version "$VERSION"
-          python3 deploy/private/release_manifest.py --version "$VERSION" --digest "$DIGEST" --output deployment.json
-          # This workflow verifies new host-controller code against an existing
-          # image. It never publishes a Release or claims the image uses HEAD.
-          docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' > image-commit.txt
-          python3 -c 'import json,pathlib; p=pathlib.Path("deployment.json"); m=json.loads(p.read_text()); m["commit"]=pathlib.Path("image-commit.txt").read_text().strip(); p.write_text(json.dumps(m))'
+          # Derive all release inputs from the exact image revision. The
+          # verifier and the disposable rehearsal still use this workflow's tools.
+          SHA=$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$SHA" origin/main
+          PREVIOUS_TAG=$(gh release view --json tagName --jq .tagName)
+          gh release download "$PREVIOUS_TAG" --pattern deployment.json --pattern checksums.txt --dir "$RUNNER_TEMP/previous"
+          git worktree add --detach "$RUNNER_TEMP/source" "$SHA"
+          (
+            cd "$RUNNER_TEMP/source"
+            tools="$GITHUB_WORKSPACE/deploy/private"
+            prev=(--previous "$RUNNER_TEMP/previous" --previous-tag "$PREVIOUS_TAG")
+            python3 "$tools/release_bundle.py" check --candidate --version "$VERSION" "${prev[@]}"
+            TAG="$VERSION" bash "$tools/verify_release_images.sh"
+            python3 "$tools/release_bundle.py" bundle --candidate --version "$VERSION" --digest "$DIGEST" \
+              --docs-digest "$DOCS_DIGEST" "${prev[@]}"
+            (cd release-assets && sha256sum -c checksums.txt && sha256sum -c management-checksums.txt)
+            cp release-assets/deployment.json "$GITHUB_WORKSPACE/deployment.json"
+          )
           sudo install -d -m 755 /run/sub2api-deployer
           echo 'Runner disk before rehearsal:'
           df -h /

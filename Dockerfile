@@ -14,6 +14,7 @@ ARG POSTGRES_IMAGE=postgres:18-alpine
 ARG GOPROXY=https://goproxy.cn,direct
 ARG GOSUMDB=sum.golang.google.cn
 ARG NPM_CONFIG_REGISTRY=
+ARG FRONTEND_STAGE=frontend-builder
 
 # -----------------------------------------------------------------------------
 # Stage 1: Frontend Builder
@@ -45,8 +46,15 @@ COPY docs/legal/ /app/docs/legal/
 # authenticated frontend editor. Keep the JSON source beside /app/frontend so
 # the relative import in src/data/imagevideoDocs.ts resolves in container builds.
 COPY docs/multimodal/imagevideo-content.json /app/docs/multimodal/imagevideo-content.json
-COPY docs-web/ /app/docs-web/
+COPY docs-web/index.html docs-web/app.mjs docs-web/styles.css docs-web/general-content.json docs-web/knowledge-content.json /app/docs-web/
 RUN pnpm run build
+
+# BuildKit evaluates only the selected stage. Local builds use the source
+# builder. Release verifies the archive from this run's frontend job first.
+FROM scratch AS frontend-verified
+ADD release-frontend.tar /app/backend/internal/web/dist/
+
+FROM ${FRONTEND_STAGE} AS frontend-assets
 
 # -----------------------------------------------------------------------------
 # Stage 2: Backend Builder
@@ -57,10 +65,6 @@ RUN pnpm run build
 # build (emulated networking here was dropping module fetches with EOF).
 FROM --platform=${BUILDPLATFORM} ${GOLANG_IMAGE} AS backend-builder
 
-# Build arguments for version info (set by CI)
-ARG VERSION=
-ARG COMMIT=docker
-ARG DATE
 ARG GOPROXY
 ARG GOSUMDB
 # Populated by buildx from the --platform target (e.g. linux/amd64).
@@ -86,8 +90,12 @@ RUN --mount=type=cache,id=sub2api-gomod,target=/go/pkg/mod \
 COPY backend/ ./
 
 # Copy frontend dist from previous stage (must be after backend copy to avoid being overwritten)
-COPY --from=frontend-builder /app/backend/internal/web/dist ./internal/web/dist
+COPY --from=frontend-assets /app/backend/internal/web/dist ./internal/web/dist
 
+# Keep frequently changing arguments outside dependency cache keys.
+ARG VERSION=
+ARG COMMIT=docker
+ARG DATE
 # Build the binary (BuildType=release for CI builds, embed frontend)
 # Version precedence: build arg VERSION > exact git tag > cmd/server/VERSION
 RUN --mount=type=cache,id=sub2api-gomod,target=/go/pkg/mod \

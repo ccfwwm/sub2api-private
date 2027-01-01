@@ -81,12 +81,22 @@ describe('custom Markdown page request ordering', () => {
     expect(wrapper.get('.markdown-page-content h1').text()).toBe('New page')
   })
 
+  it('defers offscreen media and sanitizes image attributes', async () => {
+    fetchPage.mockResolvedValueOnce(response('<img src="/local.png" onerror="alert(1)"><iframe src="https://example.com"></iframe>'))
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.get('img').attributes()).toMatchObject({ loading: 'lazy', decoding: 'async' })
+    expect(wrapper.get('img').attributes('onerror')).toBeUndefined()
+    expect(wrapper.get('iframe').attributes('loading')).toBe('lazy')
+  })
+
   it('shows an embedded page immediately after leaving a pending Markdown page', async () => {
     const old = deferred<Response>()
     fetchPage.mockReturnValueOnce(old.promise)
     const wrapper = mountPage()
     route.params.id = 'external'
     await nextTick()
+    expect(fetchPage.mock.calls[0][1].signal.aborted).toBe(true)
     expect(wrapper.get('iframe').attributes('src')).toContain('https://example.com/docs')
     old.resolve(response('# Old page'))
     await flushPromises()

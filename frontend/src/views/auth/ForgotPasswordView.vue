@@ -11,6 +11,11 @@
         </p>
       </div>
 
+      <div v-if="settingsFailed" role="alert" class="space-y-2 text-sm text-red-600">
+        <p>{{ t('recovery.settings') }}</p>
+        <button type="button" class="btn btn-secondary" @click="loadAuthSettings(true)">{{ t('recovery.retry') }}</button>
+      </div>
+
       <!-- Success State -->
       <div v-if="isSubmitted" class="space-y-6">
         <div class="rounded-xl border border-green-200 bg-green-50 p-6 dark:border-green-800/50 dark:bg-green-900/20">
@@ -88,7 +93,7 @@
         <!-- Submit Button -->
         <button
           type="submit"
-          :disabled="isLoading || (turnstileEnabled && !turnstileToken)"
+          :disabled="!settingsReady || isLoading || (turnstileEnabled && !turnstileToken)"
           class="btn btn-primary w-full"
         >
           <svg
@@ -133,13 +138,14 @@
 </template>
 
 <script setup lang="ts">
+import { readAuthSettings } from './publicSettings'
 import { computed, ref, reactive, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
 import Icon from '@/components/icons/Icon.vue'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAppStore } from '@/stores'
-import { getPublicSettings, forgotPassword } from '@/api/auth'
+import { forgotPassword } from '@/api/auth'
 
 const { t } = useI18n()
 
@@ -204,9 +210,13 @@ watch(validationToastMessage, (value, previousValue) => {
 
 // ==================== Lifecycle ====================
 
-onMounted(async () => {
+const settingsReady = ref(false)
+onMounted(() => loadAuthSettings())
+const settingsFailed = ref(false)
+async function loadAuthSettings(retry = false) {
+  settingsFailed.value = false
   try {
-    const settings = await getPublicSettings()
+    const settings = await readAuthSettings(appStore, retry)
     turnstileEnabled.value = settings.turnstile_enabled
     turnstileSiteKey.value = settings.turnstile_site_key || ''
     tencentCaptchaEnabled.value = settings.tencent_captcha_enabled === true
@@ -216,10 +226,12 @@ onMounted(async () => {
     aliyunCaptchaSceneId.value = settings.aliyun_captcha_scene_id || ''
     aliyunCaptchaPrefix.value = settings.aliyun_captcha_prefix || ''
     aliyunCaptchaRegion.value = settings.aliyun_captcha_region || 'cn'
+    settingsReady.value = true
   } catch (error) {
+    settingsFailed.value = true
     console.error('Failed to load public settings:', error)
   }
-})
+}
 
 // ==================== Turnstile Handlers ====================
 
@@ -288,6 +300,7 @@ function validateForm(): boolean {
 // ==================== Form Handlers ====================
 
 async function handleSubmit(): Promise<void> {
+  if (!settingsReady.value) return
   errorMessage.value = ''
 
   if (!validateForm()) {

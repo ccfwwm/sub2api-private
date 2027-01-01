@@ -3,13 +3,12 @@
     <div class="mx-auto max-w-6xl space-y-6">
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
-        <div
-          class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"
-        ></div>
+        <LoadingSpinner />
       </div>
+      <SettingsLoadError v-else-if="loadFailed" @retry="loadSettings" />
 
       <!-- Settings Form -->
-      <form v-else @submit.prevent="saveSettings" class="space-y-6" novalidate>
+      <form v-else @submit.prevent="activeTab !== 'backup' && saveSettings()" class="space-y-6" novalidate>
         <!-- Tab Navigation -->
         <div class="settings-tabs-shell">
           <nav
@@ -45,8 +44,9 @@
         </div>
 
         <!-- Tab: Security — Admin API Key -->
-        <div v-show="activeTab === 'security'" class="space-y-6">
+        <div v-if="visitedTabs.has('security')" v-show="activeTab === 'security'" class="space-y-6">
           <AdminAccessKeysSettings />
+          <SettingsLoadError v-if="sectionErrors.has('adminApiKey')" @retry="loadAdminApiKey" />
           <!-- 已有全权密钥只提供轮换和删除入口。 -->
           <details v-if="adminApiKeyExists" class="card">
             <summary class="cursor-pointer px-6 py-4 font-medium">{{ t("adminAccessKeys.legacy") }}</summary>
@@ -162,13 +162,13 @@
         <!-- /Tab: Security — Admin API Key -->
 
         <!-- Tab: IP security -->
-        <div v-show="activeTab === 'ipSecurity'" class="space-y-6">
-          <LoginProtectionSettings />
+        <div v-if="visitedTabs.has('ipSecurity')" v-show="activeTab === 'ipSecurity'" class="space-y-6">
+          <LoginProtectionSettings :active="activeTab === 'ipSecurity'" />
         </div>
         <!-- /Tab: IP security -->
 
         <!-- Tab: Gateway -->
-        <div v-show="activeTab === 'gateway'" class="space-y-6">
+        <div v-if="visitedTabs.has('gateway')" v-show="activeTab === 'gateway'" class="space-y-6">
           <!-- Overload Cooldown (529) Settings -->
           <div class="card">
             <div
@@ -192,6 +192,7 @@
                 {{ t("common.loading") }}
               </div>
 
+              <SettingsLoadError v-else-if="sectionErrors.has('overloadCooldown')" @retry="loadOverloadCooldownSettings" />
               <template v-else>
                 <div class="flex items-center justify-between">
                   <div>
@@ -293,6 +294,7 @@
                 {{ t("common.loading") }}
               </div>
 
+              <SettingsLoadError v-else-if="sectionErrors.has('rateLimit429Cooldown')" @retry="loadRateLimit429CooldownSettings" />
               <template v-else>
                 <div class="flex items-center justify-between">
                   <div>
@@ -401,6 +403,7 @@
                 {{ t("common.loading") }}
               </div>
 
+              <SettingsLoadError v-else-if="sectionErrors.has('streamTimeout')" @retry="loadStreamTimeoutSettings" />
               <template v-else>
                 <!-- Enable Stream Timeout -->
                 <div class="flex items-center justify-between">
@@ -581,6 +584,7 @@
                 {{ t("common.loading") }}
               </div>
 
+              <SettingsLoadError v-else-if="sectionErrors.has('rectifier')" @retry="loadRectifierSettings" />
               <template v-else>
                 <!-- Master Toggle -->
                 <div class="flex items-center justify-between">
@@ -780,6 +784,7 @@
                 {{ t("common.loading") }}
               </div>
 
+              <SettingsLoadError v-else-if="sectionErrors.has('betaPolicy')" @retry="loadBetaPolicySettings" />
               <template v-else>
                 <!-- Rule Cards -->
                 <div
@@ -1388,7 +1393,7 @@
         <!-- /Tab: Gateway -->
 
         <!-- Tab: Security — Registration, Turnstile, LinuxDo -->
-        <div v-show="activeTab === 'security'" class="space-y-6">
+        <div v-if="visitedTabs.has('security')" v-show="activeTab === 'security'" class="space-y-6">
           <!-- Registration Settings -->
           <div class="card">
             <div
@@ -1865,6 +1870,7 @@
                 {{ t("common.loading") }}
               </div>
 
+              <SettingsLoadError v-else-if="sectionErrors.has('panelRateLimit')" @retry="loadPanelRateLimitSettings" />
               <template v-else>
                 <!-- 计数维度说明：按账号计数，反代部署无误伤 -->
                 <div
@@ -3816,7 +3822,8 @@
         <!-- /Tab: Security — Registration, Turnstile, LinuxDo, OIDC -->
 
         <!-- Tab: Users -->
-        <div v-show="activeTab === 'users'" class="space-y-6">
+        <div v-if="visitedTabs.has('users')" v-show="activeTab === 'users'" class="space-y-6">
+          <SettingsLoadError v-if="sectionErrors.has('subscriptionGroups')" @retry="loadSubscriptionGroups" />
           <!-- Default Settings -->
           <div class="card">
             <div
@@ -4432,7 +4439,7 @@
         <!-- /Tab: Users -->
 
         <!-- Tab: Gateway — Claude Code, Scheduling -->
-        <div v-show="activeTab === 'gateway'" class="space-y-6">
+        <div v-if="visitedTabs.has('gateway')" v-show="activeTab === 'gateway'" class="space-y-6">
           <!-- Claude Code Settings -->
           <div class="card">
             <div
@@ -4756,6 +4763,7 @@
                 {{ t("common.loading") }}
               </div>
 
+              <SettingsLoadError v-else-if="sectionErrors.has('upstreamBillingProbe')" @retry="loadUpstreamBillingProbeSettings" />
               <template v-else>
                 <div class="flex items-center justify-between gap-4">
                   <div>
@@ -4834,6 +4842,7 @@
                 <div class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                 {{ t("common.loading") }}
               </div>
+              <SettingsLoadError v-else-if="sectionErrors.has('ollamaCloudUsage')" @retry="loadOllamaCloudUsageSettings" />
               <template v-else>
                 <div class="flex items-center justify-between gap-4">
                   <div>
@@ -4918,6 +4927,7 @@
                 <div class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
                 {{ t("common.loading") }}
               </div>
+              <SettingsLoadError v-else-if="sectionErrors.has('opencodeGoUsage')" @retry="loadOpenCodeGoUsageSettings" />
               <template v-else>
                 <div class="flex items-center justify-between gap-4">
                   <div>
@@ -5911,7 +5921,7 @@
           </div>
 
           <!-- Web Search Emulation -->
-          <div class="card">
+          <div class="card" data-testid="web-search-settings">
             <div
               class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
             >
@@ -5922,7 +5932,11 @@
                 {{ t("admin.settings.webSearchEmulation.description") }}
               </p>
             </div>
-            <div class="space-y-5 p-6">
+            <div v-if="webSearchSnapshot === undefined" class="p-6">
+              <SettingsLoadError v-if="sectionErrors.has('webSearch')" @retry="loadWebSearchConfig" />
+              <LoadingSpinner v-else size="sm" />
+            </div>
+            <div v-else class="space-y-5 p-6">
               <!-- Global Toggle -->
               <div class="flex items-center justify-between">
                 <div>
@@ -6246,9 +6260,12 @@
                         <label class="text-xs text-gray-500">{{
                           t("admin.settings.webSearchEmulation.proxy")
                         }}</label>
+                        <SettingsLoadError v-if="sectionErrors.has('proxies')" @retry="loadWebSearchProxies" />
                         <ProxySelector
+                          v-else
+                          :disabled="!webSearchProxies"
                           v-model="provider.proxy_id"
-                          :proxies="webSearchProxies"
+                          :proxies="webSearchProxies ?? []"
                         />
                       </div>
                       <button
@@ -6380,7 +6397,7 @@
         <!-- /Tab: Gateway — Claude Code, Scheduling -->
 
         <!-- Tab: General -->
-        <div v-show="activeTab === 'general'" class="space-y-6">
+        <div v-if="visitedTabs.has('general')" v-show="activeTab === 'general'" class="space-y-6">
           <!-- Site Settings -->
           <div class="card">
             <div
@@ -6661,7 +6678,7 @@
                 </p>
               </div>
 
-              <WeChatSupportSettings v-if="activeTab === 'general'" />
+              <WeChatSupportSettings />
 
               <!-- Doc URL -->
               <div>
@@ -6955,7 +6972,7 @@
 	        <!-- /Tab: General -->
 
 	        <!-- Tab: Login Agreement -->
-	        <div v-show="activeTab === 'agreement'" class="space-y-6">
+	        <div v-if="visitedTabs.has('agreement')" v-show="activeTab === 'agreement'" class="space-y-6">
 	          <div class="card">
 	            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
 	              <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -7157,7 +7174,7 @@
         <!-- /Tab: Login Agreement -->
 
 	        <!-- Tab: Features (功能开关) -->
-        <div v-show="activeTab === 'features'" class="space-y-6">
+        <div v-if="visitedTabs.has('features')" v-show="activeTab === 'features'" class="space-y-6">
 
         <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
@@ -7913,7 +7930,7 @@
 
         <!-- Tab: Email -->
         <!-- Tab: Payment -->
-        <div v-show="activeTab === 'payment'" class="space-y-6">
+        <div v-if="visitedTabs.has('payment')" v-show="activeTab === 'payment'" class="space-y-6">
           <!-- Payment System Settings -->
           <div class="card">
             <div
@@ -8376,6 +8393,7 @@
                       v-for="pt in allPaymentTypes"
                       :key="pt.value"
                       type="button"
+                      :disabled="!providersLoaded || providersLoading"
                       @click="togglePaymentType(pt.value)"
                       :class="[
                         'rounded-lg border px-3 py-1.5 text-sm font-medium transition-all',
@@ -8454,11 +8472,12 @@
           />
 
           <!-- Provider Management -->
+          <SettingsLoadError v-if="form.payment_enabled && sectionErrors.has('providers')" @retry="loadProviders" />
           <PaymentProviderList
-            v-if="form.payment_enabled"
+            v-else-if="form.payment_enabled"
             :providers="providers"
             :loading="providersLoading"
-            :can-create="hasAnyPaymentTypeEnabled"
+            :can-create="providersLoaded && !providersLoading && hasAnyPaymentTypeEnabled"
             :enabled-payment-types="form.payment_enabled_types"
             :all-payment-types="allPaymentTypes"
             :redirect-label="t('admin.settings.payment.easypayRedirect')"
@@ -8472,7 +8491,7 @@
           />
         </div>
 
-        <div v-show="activeTab === 'email'" class="space-y-6">
+        <div v-if="visitedTabs.has('email')" v-show="activeTab === 'email'" class="space-y-6">
           <!-- Email disabled hint - show when email_verify_enabled is off -->
           <div v-if="!form.email_verify_enabled" class="card">
             <div class="p-6">
@@ -8894,8 +8913,8 @@
         <!-- /Tab: Email -->
 
         <!-- Tab: Backup -->
-        <div v-show="activeTab === 'backup'">
-          <BackupSettings />
+        <div v-if="visitedTabs.has('backup')" v-show="activeTab === 'backup'">
+          <BackupSettings :active="activeTab === 'backup'" />
         </div>
 
         <!-- Save dock — sticky so long tabs never require scrolling to the end -->
@@ -8936,6 +8955,7 @@
 
       <!-- Provider dialogs placed outside the settings form to prevent form submission bubbling -->
       <PaymentProviderDialog
+        v-if="visitedTabs.has('payment')"
         ref="providerDialogRef"
         :show="showProviderDialog"
         :saving="providerSaving"
@@ -8973,6 +8993,9 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from "vue";
+import LoadingSpinner from "@/components/common/LoadingSpinner.vue";
+import SettingsLoadError from "./settings/SettingsLoadError.vue";
+import { lazySettingsSection } from "./settings/lazySettingsSection";
 import { listPlatformIds } from "@/constants/platformCatalog";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
@@ -9021,16 +9044,12 @@ import {
   type SiteBillingMode,
 } from "@/utils/siteBillingMode";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
-import PaymentProviderList from "@/components/payment/PaymentProviderList.vue";
 import PaymentProviderDialog from "@/components/payment/PaymentProviderDialog.vue";
 import GroupBadge from "@/components/common/GroupBadge.vue";
 import GroupOptionItem from "@/components/common/GroupOptionItem.vue";
 import Toggle from "@/components/common/Toggle.vue";
-import ProxySelector from "@/components/common/ProxySelector.vue";
 import WeChatSupportSettings from "@/components/admin/settings/WeChatSupportSettings.vue";
 import ImageUpload from "@/components/common/ImageUpload.vue";
-import BackupSettings from "@/views/admin/BackupView.vue";
-import EmailTemplateEditor from "@/views/admin/settings/EmailTemplateEditor.vue";
 import RechargeBonusTierEditor from "@/components/admin/settings/RechargeBonusTierEditor.vue";
 import {
   normalizeRechargeBonusMode,
@@ -9039,8 +9058,6 @@ import {
   type RechargeBonusMode,
   type RechargeBonusTierDraft,
 } from "@/utils/rechargeBonus";
-import RegistrationEmailBlacklistEditor from "@/components/admin/settings/RegistrationEmailBlacklistEditor.vue";
-import OpenAIFastPolicyUserSelector from "@/views/admin/settings/OpenAIFastPolicyUserSelector.vue";
 import { useClipboard } from "@/composables/useClipboard";
 import {
   useStepUp,
@@ -9048,8 +9065,6 @@ import {
   isStepUpBlocked,
   stepUpBlockReason,
 } from "@/composables/useStepUp";
-import AdminAccessKeysSettings from "@/components/admin/settings/AdminAccessKeysSettings.vue";
-import LoginProtectionSettings from "@/components/admin/settings/LoginProtectionSettings.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import { affiliatesAPI, type AffiliateAdminEntry, type SimpleUser as AffiliateSimpleUser } from "@/api/admin/affiliates";
 import { extractApiErrorMessage, extractI18nErrorMessage } from "@/utils/apiError";
@@ -9069,6 +9084,31 @@ import {
   defaultFingerprintSignalRows,
   type FingerprintSignalRow,
 } from "./codexFingerprintSignals";
+
+const PaymentProviderList = lazySettingsSection(() =>
+  import("@/components/payment/PaymentProviderList.vue")
+);
+const ProxySelector = lazySettingsSection(() =>
+  import("@/components/common/ProxySelector.vue")
+);
+const RegistrationEmailBlacklistEditor = lazySettingsSection(() =>
+  import("@/components/admin/settings/RegistrationEmailBlacklistEditor.vue")
+);
+const OpenAIFastPolicyUserSelector = lazySettingsSection(() =>
+  import("@/views/admin/settings/OpenAIFastPolicyUserSelector.vue")
+);
+const AdminAccessKeysSettings = lazySettingsSection(() =>
+  import("@/components/admin/settings/AdminAccessKeysSettings.vue")
+);
+const LoginProtectionSettings = lazySettingsSection(() =>
+  import("@/components/admin/settings/LoginProtectionSettings.vue")
+);
+const BackupSettings = lazySettingsSection(() =>
+  import("@/views/admin/BackupView.vue")
+);
+const EmailTemplateEditor = lazySettingsSection(() =>
+  import("@/views/admin/settings/EmailTemplateEditor.vue")
+);
 
 const { t, locale } = useI18n();
 const appStore = useAppStore();
@@ -9106,6 +9146,9 @@ type SettingsTab =
   | "backup";
 const route = useRoute();
 const activeTab = ref<SettingsTab>(route?.query.tab === "features" ? "features" : "general");
+// Mount on first visit. Keep each editor alive so drafts survive tab switches.
+const visitedTabs = reactive(new Set<SettingsTab>());
+const sectionErrors = reactive(new Set<string>());
 const settingsTabs = [
   { key: "general" as SettingsTab, icon: "home" as const },
   { key: "agreement" as SettingsTab, icon: "document" as const },
@@ -10300,7 +10343,8 @@ const authSourceDefaultsMeta = computed(() => [
 ]);
 
 // Proxies for web search emulation ProxySelector
-const webSearchProxies = ref<Proxy[]>([]);
+const webSearchProxies = ref<Proxy[]>();
+let proxiesLoading = false;
 
 // Web Search Emulation config (loaded/saved separately)
 const DEFAULT_WEB_SEARCH_QUOTA_LIMIT = 1000;
@@ -10309,6 +10353,18 @@ const webSearchConfig = reactive<WebSearchEmulationConfig>({
   enabled: false,
   providers: [],
 });
+const webSearchSnapshot = ref<string>();
+
+function webSearchDraft() {
+  // Resetting a provider's usage is a separate operation, not a settings edit.
+  return JSON.stringify(webSearchConfig, (key, value) => key === "quota_used" ? undefined : value);
+}
+
+function applyWebSearchConfig(config: WebSearchEmulationConfig) {
+  webSearchConfig.enabled = config.enabled;
+  webSearchConfig.providers = config.providers ?? [];
+  webSearchSnapshot.value = webSearchDraft();
+}
 
 const expandedProviders = reactive<Record<number, boolean>>({});
 const apiKeyVisible = reactive<Record<number, boolean>>({});
@@ -10428,27 +10484,43 @@ async function testWebSearchProvider() {
   }
 }
 
-async function loadWebSearchConfig() {
+async function loadWebSearchProxies() {
+  if (proxiesLoading || webSearchProxies.value) return;
+  proxiesLoading = true;
+  sectionErrors.delete("proxies");
   try {
-    const [resp, proxiesResp] = await Promise.all([
-      adminAPI.settings.getWebSearchEmulationConfig(),
-      adminAPI.proxies.list().catch(() => ({ items: [] as Proxy[] })),
-    ]);
-    if (resp) {
-      webSearchConfig.enabled = resp.enabled || false;
-      webSearchConfig.providers = resp.providers || [];
+    webSearchProxies.value = (await adminAPI.proxies.list()).items || [];
+  } catch {
+    sectionErrors.add("proxies");
+  } finally {
+    proxiesLoading = false;
+  }
+}
+
+watch(
+  () => activeTab.value === "gateway" && webSearchConfig.enabled && Object.values(expandedProviders).some(Boolean),
+  (visible) => {
+    if (visible) void loadWebSearchProxies();
+  },
+);
+
+async function loadWebSearchConfig() {
+  sectionErrors.delete("webSearch");
+  try {
+    const config = await adminAPI.settings.getWebSearchEmulationConfig();
+    if (typeof config?.enabled !== "boolean" || (config.providers != null && !Array.isArray(config.providers))) {
+      throw new Error("Invalid web search configuration");
     }
-    webSearchProxies.value = proxiesResp.items || [];
-  } catch (err: unknown) {
-    // 404 is expected when config hasn't been created yet; show error for other failures
-    const status = (err as { status?: number })?.status;
-    if (status !== 404 && status !== undefined) {
-      appStore.showError(extractApiErrorMessage(err, t("common.error")));
-    }
+    applyWebSearchConfig(config);
+  } catch {
+    sectionErrors.add("webSearch");
   }
 }
 
 async function saveWebSearchConfig(): Promise<boolean> {
+  if (webSearchSnapshot.value === undefined) return true;
+  const draft = webSearchDraft();
+  if (draft === webSearchSnapshot.value) return true;
   try {
     for (const p of webSearchConfig.providers) {
       const raw = p.quota_limit;
@@ -10465,10 +10537,13 @@ async function saveWebSearchConfig(): Promise<boolean> {
         quota_limit: Number(p.quota_limit) > 0 ? Number(p.quota_limit) : null,
       }),
     );
-    await adminAPI.settings.updateWebSearchEmulationConfig({
+    const saved = await adminAPI.settings.updateWebSearchEmulationConfig({
       enabled: webSearchConfig.enabled,
       providers,
     });
+    // Keep any edits made while the request was in flight.
+    if (draft === webSearchDraft()) applyWebSearchConfig(saved);
+    else webSearchSnapshot.value = draft;
     return true;
   } catch (err: unknown) {
     appStore.showError(extractApiErrorMessage(err, t("common.error")));
@@ -11311,8 +11386,6 @@ async function loadSettings() {
 
     rememberSecuritySwitches();
 
-    // Load web search emulation config separately
-    await loadWebSearchConfig();
   } catch (error: unknown) {
     loadFailed.value = true;
     appStore.showError(
@@ -11324,6 +11397,7 @@ async function loadSettings() {
 }
 
 async function loadSubscriptionGroups() {
+  sectionErrors.delete("subscriptionGroups");
   try {
     const groups = await adminAPI.groups.getAll();
     subscriptionGroups.value = groups.filter(
@@ -11331,7 +11405,7 @@ async function loadSubscriptionGroups() {
         group.subscription_type === "subscription" && group.status === "active",
     );
   } catch (_error: unknown) {
-    subscriptionGroups.value = [];
+    sectionErrors.add("subscriptionGroups");
   }
 }
 
@@ -11410,6 +11484,7 @@ const siteBillingModeHint = computed(() =>
 );
 
 async function saveSettings() {
+  if (loading.value || loadFailed.value || saving.value) return;
   saving.value = true;
   try {
     const normalizedTableDefaultPageSize = Math.floor(
@@ -12038,8 +12113,7 @@ async function saveSettings() {
     // Save web search emulation config separately (errors handled internally)
     const wsOk = await saveWebSearchConfig();
     // Refresh cached settings so sidebar/header update immediately
-    await appStore.fetchPublicSettings(true);
-    await adminSettingsStore.fetch(true);
+    await Promise.all([appStore.fetchPublicSettings(true), adminSettingsStore.fetch(true)]);
     if (wsOk) {
       appStore.showSuccess(t("admin.settings.settingsSaved"));
     }
@@ -12131,13 +12205,14 @@ async function sendTestEmail() {
 
 // Admin API Key 方法
 async function loadAdminApiKey() {
+  sectionErrors.delete("adminApiKey");
   adminApiKeyLoading.value = true;
   try {
     const status = await adminAPI.settings.getAdminApiKey();
     adminApiKeyExists.value = status.exists;
     adminApiKeyMasked.value = status.masked_key;
   } catch (_error: unknown) {
-    // Silent fail - admin API key status is non-critical
+    sectionErrors.add("adminApiKey");
   } finally {
     adminApiKeyLoading.value = false;
   }
@@ -12195,14 +12270,15 @@ function copyNewKey() {
 }
 
 async function loadUpstreamBillingProbeSettings() {
+  sectionErrors.delete("upstreamBillingProbe");
   upstreamBillingProbeLoading.value = true;
   try {
     Object.assign(
       upstreamBillingProbeForm,
       await adminAPI.accounts.getUpstreamBillingProbeSettings(),
     );
-  } catch (_error: unknown) {
-    // Keep defaults when this optional setting cannot be loaded.
+  } catch {
+    sectionErrors.add("upstreamBillingProbe");
   } finally {
     upstreamBillingProbeLoading.value = false;
   }
@@ -12229,14 +12305,15 @@ async function saveUpstreamBillingProbeSettings() {
 }
 
 async function loadOllamaCloudUsageSettings() {
+  sectionErrors.delete("ollamaCloudUsage");
   ollamaCloudUsageLoading.value = true;
   try {
     Object.assign(
       ollamaCloudUsageForm,
       await adminAPI.accounts.getOllamaCloudUsageSettings(),
     );
-  } catch (_error: unknown) {
-    // Keep the fail-safe disabled defaults when this optional setting cannot be loaded.
+  } catch {
+    sectionErrors.add("ollamaCloudUsage");
   } finally {
     ollamaCloudUsageLoading.value = false;
   }
@@ -12260,14 +12337,15 @@ async function saveOllamaCloudUsageSettings() {
 }
 
 async function loadOpenCodeGoUsageSettings() {
+  sectionErrors.delete("opencodeGoUsage");
   opencodeGoUsageLoading.value = true;
   try {
     Object.assign(
       opencodeGoUsageForm,
       await adminAPI.accounts.getOpenCodeGoUsageSettings(),
     );
-  } catch (_error: unknown) {
-    // Keep the fail-safe disabled defaults when this optional setting cannot be loaded.
+  } catch {
+    sectionErrors.add("opencodeGoUsage");
   } finally {
     opencodeGoUsageLoading.value = false;
   }
@@ -12292,12 +12370,13 @@ async function saveOpenCodeGoUsageSettings() {
 
 // Overload Cooldown 方法
 async function loadOverloadCooldownSettings() {
+  sectionErrors.delete("overloadCooldown");
   overloadCooldownLoading.value = true;
   try {
     const settings = await adminAPI.settings.getOverloadCooldownSettings();
     Object.assign(overloadCooldownForm, settings);
-  } catch (_error: unknown) {
-    // Silent fail - settings will use defaults
+  } catch {
+    sectionErrors.add("overloadCooldown");
   } finally {
     overloadCooldownLoading.value = false;
   }
@@ -12326,12 +12405,13 @@ async function saveOverloadCooldownSettings() {
 
 // Panel API Rate Limit 方法
 async function loadPanelRateLimitSettings() {
+  sectionErrors.delete("panelRateLimit");
   panelRateLimitLoading.value = true;
   try {
     const settings = await adminAPI.settings.getPanelRateLimitSettings();
     Object.assign(panelRateLimitForm, settings);
-  } catch (_error: unknown) {
-    // Silent fail - settings will use defaults
+  } catch {
+    sectionErrors.add("panelRateLimit");
   } finally {
     panelRateLimitLoading.value = false;
   }
@@ -12363,12 +12443,13 @@ async function savePanelRateLimitSettings() {
 
 // Rate Limit Cooldown (429) 方法
 async function loadRateLimit429CooldownSettings() {
+  sectionErrors.delete("rateLimit429Cooldown");
   rateLimit429CooldownLoading.value = true;
   try {
     const settings = await adminAPI.settings.getRateLimit429CooldownSettings();
     Object.assign(rateLimit429CooldownForm, settings);
-  } catch (_error: unknown) {
-    // Silent fail - settings will use defaults
+  } catch {
+    sectionErrors.add("rateLimit429Cooldown");
   } finally {
     rateLimit429CooldownLoading.value = false;
   }
@@ -12397,12 +12478,13 @@ async function saveRateLimit429CooldownSettings() {
 
 // Stream Timeout 方法
 async function loadStreamTimeoutSettings() {
+  sectionErrors.delete("streamTimeout");
   streamTimeoutLoading.value = true;
   try {
     const settings = await adminAPI.settings.getStreamTimeoutSettings();
     Object.assign(streamTimeoutForm, settings);
-  } catch (_error: unknown) {
-    // Silent fail - settings will use defaults
+  } catch {
+    sectionErrors.add("streamTimeout");
   } finally {
     streamTimeoutLoading.value = false;
   }
@@ -12434,6 +12516,7 @@ async function saveStreamTimeoutSettings() {
 
 // Rectifier 方法
 async function loadRectifierSettings() {
+  sectionErrors.delete("rectifier");
   rectifierLoading.value = true;
   try {
     const settings = await adminAPI.settings.getRectifierSettings();
@@ -12442,8 +12525,8 @@ async function loadRectifierSettings() {
     if (!Array.isArray(rectifierForm.apikey_signature_patterns)) {
       rectifierForm.apikey_signature_patterns = [];
     }
-  } catch (_error: unknown) {
-    // Silent fail - settings will use defaults
+  } catch {
+    sectionErrors.add("rectifier");
   } finally {
     rectifierLoading.value = false;
   }
@@ -12552,12 +12635,13 @@ function addQuickPattern(
 }
 
 async function loadBetaPolicySettings() {
+  sectionErrors.delete("betaPolicy");
   betaPolicyLoading.value = true;
   try {
     const settings = await adminAPI.settings.getBetaPolicySettings();
     betaPolicyForm.rules = settings.rules;
-  } catch (_error: unknown) {
-    // Silent fail - settings will use defaults
+  } catch {
+    sectionErrors.add("betaPolicy");
   } finally {
     betaPolicyLoading.value = false;
   }
@@ -12722,6 +12806,7 @@ function slog(...args: unknown[]) {
   console.warn("[payment]", ...args);
 }
 
+const providersLoaded = ref(false);
 const providersLoading = ref(false);
 const providerSaving = ref(false);
 const providers = ref<ProviderInstance[]>([]);
@@ -12867,6 +12952,7 @@ function showProviderEnablementConflict(
 }
 
 async function loadProviders() {
+  sectionErrors.delete("providers");
   providersLoading.value = true;
   try {
     const res = await adminAPI.payment.getProviders();
@@ -12879,7 +12965,10 @@ async function loadProviders() {
         ? p.supported_types
         : [],
     }));
+    providersLoaded.value = true;
   } catch (err: unknown) {
+    providersLoaded.value = false;
+    sectionErrors.add("providers");
     appStore.showError(extractI18nErrorMessage(err, t, "payment.errors", t("common.error")));
   } finally {
     providersLoading.value = false;
@@ -13034,21 +13123,35 @@ async function handleDeleteProvider() {
   }
 }
 
-onMounted(() => {
-  loadSettings();
-  loadSubscriptionGroups();
-  loadAdminApiKey();
-  loadUpstreamBillingProbeSettings();
-  loadOllamaCloudUsageSettings();
-  loadOpenCodeGoUsageSettings();
-  loadOverloadCooldownSettings();
-  loadRateLimit429CooldownSettings();
-  loadPanelRateLimitSettings();
-  loadStreamTimeoutSettings();
-  loadRectifierSettings();
-  loadBetaPolicySettings();
-  loadProviders();
+onMounted(loadSettings);
+
+watch([activeTab, loading], ([tab, isLoading]) => {
+  if (isLoading || loadFailed.value || visitedTabs.has(tab)) return;
+  visitedTabs.add(tab);
+  if (tab === "users") {
+    void loadSubscriptionGroups();
+  } else if (tab === "security") {
+    void loadAdminApiKey();
+    void loadPanelRateLimitSettings();
+  } else if (tab === "gateway") {
+    void loadUpstreamBillingProbeSettings();
+    void loadOllamaCloudUsageSettings();
+    void loadOpenCodeGoUsageSettings();
+    void loadOverloadCooldownSettings();
+    void loadRateLimit429CooldownSettings();
+    void loadStreamTimeoutSettings();
+    void loadRectifierSettings();
+    void loadBetaPolicySettings();
+    void loadWebSearchConfig();
+  }
 });
+
+watch(
+  () => activeTab.value === "payment" && !loading.value && !loadFailed.value && form.payment_enabled,
+  (visible) => {
+    if (visible && !providersLoaded.value && !providersLoading.value) void loadProviders();
+  },
+);
 
 // =========================
 // Affiliate (邀请返利) 专属用户管理
@@ -13191,6 +13294,7 @@ function parseRebateRate(raw: unknown): number | null | undefined {
   return parsed;
 }
 
+let affiliateLoaded = false;
 async function loadAffiliateUsers() {
   affiliateState.loading = true;
   try {
@@ -13199,6 +13303,7 @@ async function loadAffiliateUsers() {
       page_size: affiliateState.pageSize,
       search: affiliateState.search,
     });
+    affiliateLoaded = true;
     affiliateState.entries = res.items ?? [];
     affiliateState.total = res.total ?? 0;
     // Drop selections that are no longer visible.
@@ -13390,16 +13495,10 @@ async function submitAffiliateBatchModal() {
   }
 }
 
-// Load the per-user table the first time the affiliate switch is observed
-// as enabled. The form starts disabled and is updated to the server's value
-// after the settings load — so this fires either when the saved value is
-// truthy on first paint, or when the admin manually toggles it on.
 watch(
-  () => form.affiliate_enabled,
-  (enabled, prev) => {
-    if (enabled && !prev) {
-      loadAffiliateUsers();
-    }
+  () => activeTab.value === "features" && !loading.value && !loadFailed.value && form.affiliate_enabled,
+  (visible) => {
+    if (visible && !affiliateLoaded && !affiliateState.loading) void loadAffiliateUsers();
   },
 );
 

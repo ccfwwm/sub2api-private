@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { mediaAPI, type MediaTaskRecord, type MediaTaskQuery } from '@/api/media'
 import { adminAPI } from '@/api/admin'
@@ -7,15 +7,25 @@ import { keysAPI, userGroupsAPI } from '@/api'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
-import MediaBatchReview from './MediaBatchReview.vue'
 import { mediaPhase } from './mediaPhase'
 import MediaTaskDetail from './MediaTaskDetail.vue'
 import type { AdminUser } from '@/types'
-import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryModal.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
-import { imagevideoModels } from '@/data/imagevideoDocs'
+const UserBalanceHistoryModal = defineAsyncComponent(() => import('@/components/admin/user/UserBalanceHistoryModal.vue'))
+const MediaBatchReview = defineAsyncComponent(() => import('./MediaBatchReview.vue'))
+const catalog = ref<string[]>([])
+let catalogPending = false
+async function loadCatalog() {
+  if (catalogPending || catalog.value.length) return
+  catalogPending = true
+  try {
+    const { imagevideoModels } = await import('@/data/imagevideoDocs')
+    catalog.value = imagevideoModels.map(model => model.id)
+  } catch { /* Keep models from the current page available. */ }
+  finally { catalogPending = false }
+}
 
 const props = withDefaults(defineProps<{ admin?: boolean; startDate?: string; endDate?: string }>(), { admin: false })
 const { locale } = useI18n()
@@ -69,7 +79,7 @@ const columns = computed(() => [
 ])
 watch(reviewing, () => { reviewIDs.value = []; filters.review_filter = '' }, { flush: 'sync' })
 const optionalColumns = computed(() => allColumns.value.filter(c => !['model','task_id','actions'].includes(c.key)))
-const modelOptions = computed(() => [...new Set([...imagevideoModels.map(m => m.id), ...tasks.value.map(r => r.task.model)])])
+const modelOptions = computed(() => [...new Set([...catalog.value, ...tasks.value.map(r => r.task.model)])])
 const typeOptions = computed(() => [{ value: '', label: tr('全部类型','All types') }, ...['image','video','audio'].map(value => ({ value, label: ({image:tr('图片','Image'),video:tr('视频','Video'),audio:tr('音乐','Music')} as Record<string,string>)[value] }))])
 const statusLabel = (status: string) => ({ queued:tr('待提交 / 提交中','Pending / submitting'), in_progress:tr('上游处理中','Upstream processing'), completed:tr('已完成','Completed'), failed:tr('失败','Failed'), unknown:tr('待核对','Unknown') }[status] || status)
 const taskStatusLabel = (row: MediaTaskRecord) => mediaPhase(row.task.delivery_state || row.task.runtime_phase, tr) || legacyStatus(row)
@@ -213,7 +223,16 @@ async function refresh() {
   finally { if (version === requestVersion) loading.value = false }
 }
 function apply() { page.value = 1; void refresh() }
-function reset() { Object.keys(filters).forEach(key => { (filters as Record<string,string>)[key] = '' }); names.user = names.key = names.account = ''; apply() }
+function reset() {
+  clearTimeout(searchTimer)
+  keyRequest?.abort()
+  keysPending.value = false
+  moreKeys.value = 0
+  if (!props.admin) suggestions.key = []
+  Object.keys(filters).forEach(key => { (filters as Record<string,string>)[key] = '' })
+  names.user = names.key = names.account = ''
+  apply()
+}
 function toggleColumn(key: string) { hidden.value = hidden.value.includes(key) ? hidden.value.filter(k => k !== key) : [...hidden.value,key]; try { localStorage.setItem(storageKey.value,JSON.stringify(hidden.value)) } catch { /* storage may be disabled */ } }
 async function copyID(id: string) { try { await navigator.clipboard.writeText(id); copied.value = id } catch { error.value = tr('复制失败，请手动选择任务 ID','Copy failed; select the task ID manually') } }
 async function search(kind: 'user' | 'key' | 'account') {
@@ -224,9 +243,47 @@ async function search(kind: 'user' | 'key' | 'account') {
     if (version === searchVersions[kind]) suggestions[kind] = rows.map((r: { id: number; name?: string; email?: string }) => ({ id:r.id,label:r.email || r.name || `#${r.id}` }))
   } catch { if (version === searchVersions[kind]) suggestions[kind] = [] }
 }
+let keyRequest: AbortController | undefined
+const moreKeys = ref(0)
+const keysPending = ref(false)
+let keysQuery = ''
+async function loadKeyOptions(append = false) {
+  if (props.admin || keysPending.value) return
+  const query = names.key.replace(/ #\d+$/, '').trim().slice(0, 100)
+  if (!append && query === keysQuery && suggestions.key.length) return
+  const request = new AbortController()
+  keyRequest = request
+  keysPending.value = true
+  try {
+    const result = await keysAPI.listOptions(query, append ? moreKeys.value : 0, request.signal)
+    if (request.signal.aborted) return
+    keysQuery = query
+    const rows = result.items.map(k => ({ id: k.id, label: k.name || `#${k.id}` }))
+    suggestions.key = append ? [...suggestions.key, ...rows] : rows
+    moreKeys.value = result.next_before_id
+    const selectedKey = rows.find(k => names.key === `${k.label} #${k.id}`)
+    if (selectedKey && filters.api_key_id !== String(selectedKey.id)) {
+      filters.api_key_id = String(selectedKey.id)
+      apply()
+    }
+  } catch { /* An unavailable filter must not block task history. */ }
+  finally { if (keyRequest === request) keysPending.value = false }
+}
 function onSearch(kind: 'user' | 'key' | 'account') {
   const key = kind === 'user' ? 'user_id' : kind === 'key' ? 'api_key_id' : 'account_id'
   const choice = suggestions[kind].find(s => names[kind] === `${s.label} #${s.id}`)
+  if (!props.admin && kind === 'key') {
+    clearTimeout(searchTimer)
+    keyRequest?.abort()
+    keysPending.value = false
+    if (!choice) {
+      moreKeys.value = 0
+      keysQuery = ''
+      suggestions.key = []
+      if (/ #\d+$/.test(names.key)) void loadKeyOptions()
+      else searchTimer = setTimeout(() => void loadKeyOptions(), 250)
+    }
+  }
   filters[key] = choice ? String(choice.id) : ''
   if (choice || !names[kind]) { apply(); return }
   if (props.admin) { clearTimeout(searchTimer); searchTimer = setTimeout(() => void search(kind),250) }
@@ -238,10 +295,9 @@ onMounted(async () => {
   try {
     groups.value = (props.admin ? (await adminAPI.groups.list(1,1000)).items : await userGroupsAPI.getAvailable()).map(g => ({value:String(g.id),label:g.name}))
     if (props.admin) void search('key')
-    else suggestions.key = (await keysAPI.list(1,1000)).items.map(k => ({id:k.id,label:k.name || `#${k.id}`}))
   } catch { /* historical identifiers remain searchable */ }
 })
-onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
+onUnmounted(() => { keyRequest?.abort(); ++requestVersion; clearTimeout(searchTimer) })
 </script>
 
 <template>
@@ -267,8 +323,8 @@ onUnmounted(() => { ++requestVersion; clearTimeout(searchTimer) })
     </div>
     <div :class="showFilters ? 'flex' : 'hidden sm:flex'" class="flex-wrap items-end gap-3 border-b border-gray-100 p-4 dark:border-dark-700/50">
       <div v-if="admin" class="w-full sm:w-52"><label class="input-label">{{ tr('用户','User') }}</label><input v-model="names.user" list="media-users" class="input" :placeholder="tr('按邮箱搜索用户…','Search by email…')" @input="onSearch('user')" /><datalist id="media-users"><option v-for="s in suggestions.user" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist></div>
-      <div class="w-full sm:w-52"><label class="input-label">{{ tr('API 密钥','API key') }}</label><input v-model="names.key" list="media-keys" class="input" :placeholder="tr('按名称搜索密钥…','Search by name…')" @input="onSearch('key')" /><datalist id="media-keys"><option v-for="s in suggestions.key" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist></div>
-      <div class="w-full sm:w-60"><label class="input-label">{{ tr('模型','Model') }}</label><input v-model="filters.model" list="media-models" class="input" :placeholder="tr('全部模型','All models')" @change="apply" /><datalist id="media-models"><option v-for="model in modelOptions" :key="model" :value="model" /></datalist></div>
+      <div class="w-full sm:w-52"><label class="input-label">{{ tr('API 密钥','API key') }}</label><input v-model="names.key" list="media-keys" class="input" @focus="loadKeyOptions()" :placeholder="tr('按名称搜索密钥…','Search by name…')" @input="onSearch('key')" /><datalist id="media-keys"><option v-for="s in suggestions.key" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist><button v-if="!admin && moreKeys" class="btn btn-secondary btn-sm" :disabled="keysPending" @click="loadKeyOptions(true)">{{ tr('加载更多密钥','Load more keys') }}</button></div>
+      <div class="w-full sm:w-60"><label class="input-label">{{ tr('模型','Model') }}</label><input v-model="filters.model" list="media-models" class="input" @focus="loadCatalog" :placeholder="tr('全部模型','All models')" @change="apply" /><datalist id="media-models"><option v-for="model in modelOptions" :key="model" :value="model" /></datalist></div>
       <div v-if="admin" class="w-full sm:w-52"><label class="input-label">{{ tr('账号','Account') }}</label><input v-model="names.account" list="media-accounts" class="input" :placeholder="tr('按名称搜索账号…','Search accounts…')" @input="onSearch('account')" /><datalist id="media-accounts"><option v-for="s in suggestions.account" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist></div>
       <div class="w-full sm:w-44"><label class="input-label">{{ tr('分组','Group') }}</label><Select v-model="filters.group_id" :options="[{value:'',label:tr('全部分组','All groups')},...groups]" searchable @change="apply" /></div>
       <div class="w-full sm:w-40"><label class="input-label">{{ tr('媒体类型','Media type') }}</label><Select v-model="filters.media_type" :options="typeOptions" @change="apply" /></div>

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
+import enConsole from '../locales/en/console'
+import zhConsole from '../locales/zh/console'
+import enPublic from '../locales/en/public'
+import zhPublic from '../locales/zh/public'
 import en from '../locales/en'
 import zh from '../locales/zh'
 
@@ -44,7 +48,7 @@ function collectStaticSourceKeys(source: string): string[] {
   return [...keys]
 }
 
-function sourceKeys(): string[] {
+function sourceKeys(include: RegExp = /.*/): string[] {
   const sourceFiles = import.meta.glob('../../**/*.{ts,vue}', {
     query: '?raw',
     import: 'default',
@@ -52,7 +56,7 @@ function sourceKeys(): string[] {
   }) as Record<string, string>
 
   return Object.entries(sourceFiles)
-    .filter(([path]) => !path.includes('/__tests__/') && !/\.(spec|test)\.ts$/.test(path))
+    .filter(([path]) => include.test(path) && !path.includes('/__tests__/') && !/\.(spec|test)\.ts$/.test(path))
     .flatMap(([, source]) => collectStaticSourceKeys(source))
 }
 
@@ -64,6 +68,17 @@ describe('locale key completeness', () => {
   const enKeys = new Set(flattenLeafKeys(en))
   const zhKeys = new Set(flattenLeafKeys(zh))
   const usedKeys = [...new Set(sourceKeys())].sort()
+
+  it('provides each page with its static messages before loading admin modules', () => {
+    const landing = sourceKeys(/\/components\/auth\/|\/views\/(Home[^/]*|KeyUsageView|auth\/(LoginView|RegisterView|ForgotPasswordView|EmailVerifyView|ResetPasswordView))\.vue$/)
+    const consoleKeys = sourceKeys(/\/(views\/(?!admin\/)|components\/(user|modelPlaza|layout|media)\/).*\.vue$/)
+    for (const messages of [enPublic, zhPublic]) {
+      expect(missingKeys([...new Set(landing)], new Set(flattenLeafKeys(messages)))).toEqual([])
+    }
+    for (const messages of [enConsole, zhConsole]) {
+      expect(missingKeys([...new Set(consoleKeys)], new Set(flattenLeafKeys(messages)))).toEqual([])
+    }
+  })
 
   it('keeps English and Chinese locale schemas identical', () => {
     expect([...enKeys].filter((key) => !zhKeys.has(key)).sort()).toEqual([])

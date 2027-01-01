@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import WeChatSupportButton from '../WeChatSupportButton.vue'
 
@@ -10,9 +10,14 @@ enableAutoUnmount(afterEach)
 const options = { global: { stubs: { Teleport: true, Transition: true, Icon: true } } }
 
 describe('private WeChat support', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks() })
+  afterEach(() => { vi.useRealTimers() })
   it('hides the entry while disabled', async () => {
     enabled.mockResolvedValueOnce(false)
     const wrapper = mount(WeChatSupportButton, options)
+    expect(enabled).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1200)
+    expect(enabled).toHaveBeenCalledOnce()
     await flushPromises()
     expect(wrapper.find('button').exists()).toBe(false)
     expect(details).not.toHaveBeenCalled()
@@ -21,6 +26,9 @@ describe('private WeChat support', () => {
     enabled.mockResolvedValueOnce(true)
     details.mockResolvedValue({ enabled: true, wechat_id: 'sample-id', qr_code: 'data:image/png;base64,foo' })
     const wrapper = mount(WeChatSupportButton, options)
+    expect(enabled).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1200)
+    expect(enabled).toHaveBeenCalledOnce()
     await flushPromises()
     expect(details).not.toHaveBeenCalled()
     await wrapper.get('button').trigger('click')

@@ -34,6 +34,7 @@ vi.mock('@/stores', () => ({
     loginWithPasskey: (...args: unknown[]) => loginWithPasskeyMock(...args)
   }),
   useAppStore: () => ({
+    fetchPublicSettings: () => getPublicSettingsMock(),
     showError: vi.fn(),
     showSuccess: vi.fn(),
     showWarning: vi.fn()
@@ -104,7 +105,9 @@ describe('Tencent captcha action gate', () => {
     verifyActionMock.mockReset()
     captchaResetMock.mockReset()
     getPublicSettingsMock.mockResolvedValue({
-      turnstile_enabled: false,
+      registration_enabled: false, login_agreement_enabled: false, aliyun_captcha_enabled: false,
+      linuxdo_oauth_enabled: false, dingtalk_oauth_enabled: false, wechat_oauth_enabled: false,
+      oidc_oauth_enabled: false, turnstile_enabled: false,
       turnstile_site_key: '',
       tencent_captcha_enabled: true,
       tencent_captcha_app_id: 'tencent-app-id',

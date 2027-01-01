@@ -7,6 +7,7 @@
  * - 通过路由配置动态获取组件的 import 函数
  * - 只在实际需要预加载时才执行
  */
+import { limitedConnection } from '@/utils/network'
 import { ref, readonly } from 'vue'
 import type { RouteLocationNormalized, Router } from 'vue-router'
 
@@ -28,7 +29,7 @@ const PREFETCH_ADJACENCY: Record<string, string[]> = {
   '/admin/subscriptions': ['/admin/groups', '/admin/redeem'],
   // User routes
   '/dashboard': ['/keys', '/usage'],
-  '/keys': ['/dashboard', '/usage'],
+  '/keys': ['/usage'],
   '/usage': ['/keys', '/redeem'],
   '/redeem': ['/usage', '/profile'],
   '/profile': ['/dashboard', '/keys']
@@ -103,14 +104,16 @@ export function useRoutePrefetch(router?: Router) {
   /**
    * 执行单个组件的预加载
    */
-  const prefetchComponent = async (importFn: ComponentImportFn): Promise<void> => {
+  const prefetchComponent = async (importFn: ComponentImportFn): Promise<boolean> => {
     try {
       await importFn()
+      return true
     } catch (error) {
       // 静默处理预加载错误
       if (import.meta.env.DEV) {
         console.debug('[Prefetch] Failed to prefetch component:', error)
       }
+      return false
     }
   }
 
@@ -131,27 +134,33 @@ export function useRoutePrefetch(router?: Router) {
     cancelPendingPrefetch()
 
     const prefetchPaths = getPrefetchPaths(route)
-    if (prefetchPaths.length === 0) return
+    // Keys and usage share their table controls. Only the small usage view
+    // is worth warming on 3G. Keep data, charts and exports demand-only.
+    const blocked = () => document.hidden || limitedConnection(route.path === '/keys')
+    if (prefetchPaths.length === 0 || blocked()) return
 
     pendingPrefetchHandle.value = scheduleIdleCallback(
       () => {
         pendingPrefetchHandle.value = null
 
         const routePath = route.path
-        if (prefetchedRoutes.value.has(routePath)) return
+        if (blocked() || prefetchedRoutes.value.has(routePath)) return
 
         // 获取需要预加载的组件 import 函数
         const importFns: ComponentImportFn[] = []
+        // Fetch the first unvisited neighbour only. Heavy sibling pages
+        // should not compete for bandwidth with the visible page.
         for (const path of prefetchPaths) {
           const importFn = getComponentImporter(path)
           if (importFn) {
             importFns.push(importFn)
+            break
           }
         }
 
         if (importFns.length > 0) {
-          Promise.all(importFns.map(prefetchComponent)).then(() => {
-            prefetchedRoutes.value.add(routePath)
+          Promise.all(importFns.map(prefetchComponent)).then((results) => {
+            if (results.every(Boolean)) prefetchedRoutes.value.add(routePath)
           })
         }
       },

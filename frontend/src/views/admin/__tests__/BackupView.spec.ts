@@ -10,6 +10,7 @@ const {
   updateSchedule,
   deleteBackup,
   listBackups,
+  getBackup,
   getDownloadURL,
 } = vi.hoisted(() => ({
   getS3Config: vi.fn(),
@@ -18,6 +19,7 @@ const {
   updateSchedule: vi.fn(),
   deleteBackup: vi.fn(),
   listBackups: vi.fn(),
+  getBackup: vi.fn(),
   getDownloadURL: vi.fn(),
 }))
 
@@ -34,7 +36,7 @@ vi.mock('@/api', () => ({
       updateSchedule,
       createBackup: vi.fn(),
       listBackups,
-      getBackup: vi.fn(),
+      getBackup,
       deleteBackup,
       getDownloadURL,
       restoreBackup: vi.fn(),
@@ -78,8 +80,9 @@ const baseRecord = (id: string, parts?: unknown[]) => ({
 
 const wrappers: ReturnType<typeof mount>[] = []
 
-function mountBackupView() {
+function mountBackupView(active = true) {
   const wrapper = mount(BackupView, {
+    props: { active },
     global: {
       stubs: {
         TotpStepUpDialog: true,
@@ -92,6 +95,7 @@ function mountBackupView() {
 
 describe('admin BackupView', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     getS3Config.mockResolvedValue({})
     getImageStorageConfig.mockResolvedValue({ config: {}, secret_configured: false })
     getSchedule.mockResolvedValue({ enabled: false, cron_expr: '', retain_days: 14, retain_count: 10 })
@@ -105,7 +109,53 @@ describe('admin BackupView', () => {
   afterEach(() => {
     wrappers.splice(0).forEach(wrapper => wrapper.unmount())
     vi.restoreAllMocks()
+    vi.useRealTimers()
     document.body.innerHTML = ''
+  })
+
+  it('keeps drafts and pauses activity while the settings tab is hidden', async () => {
+    vi.useFakeTimers()
+    const running = { ...baseRecord('running'), status: 'running' }
+    listBackups.mockResolvedValueOnce({ items: [running] })
+    getBackup.mockResolvedValue(running)
+    const wrapper = mountBackupView(false)
+    await flushPromises()
+    expect(getSchedule).not.toHaveBeenCalled()
+    expect(listBackups).not.toHaveBeenCalled()
+    await wrapper.setProps({ active: true })
+    await flushPromises()
+    await wrapper.get('[data-testid="backup-retain-count"]').setValue('33')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(getBackup).toHaveBeenCalledTimes(1)
+    await wrapper.setProps({ active: false })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(getBackup).toHaveBeenCalledTimes(1)
+    expect(listBackups).toHaveBeenCalledTimes(1)
+    await wrapper.setProps({ active: true })
+    await flushPromises()
+    expect(listBackups).toHaveBeenCalledTimes(2)
+    expect(getSchedule).toHaveBeenCalledTimes(1)
+    expect(getS3Config).toHaveBeenCalledTimes(1)
+    expect(wrapper.get<HTMLInputElement>('[data-testid="backup-retain-count"]').element.value).toBe('33')
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(getBackup).toHaveBeenCalledTimes(1)
+  })
+
+  it('locks a failed schedule until a local retry succeeds', async () => {
+    getSchedule.mockRejectedValueOnce(new Error('Unavailable'))
+    const wrapper = mountBackupView()
+    await flushPromises()
+    const schedule = wrapper.get('[data-testid="backup-schedule"]')
+    expect(schedule.attributes('disabled')).toBeDefined()
+    await schedule.get('.btn-primary').trigger('click')
+    expect(updateSchedule).not.toHaveBeenCalled()
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(schedule.attributes('disabled')).toBeUndefined()
+    expect(getSchedule).toHaveBeenCalledTimes(2)
+    expect(getS3Config).toHaveBeenCalledTimes(1)
+    expect(listBackups).toHaveBeenCalledTimes(1)
   })
 
   it.each(['backup', 'restore'])('does not resume %s polling after navigation during initial loading', async (operation) => {

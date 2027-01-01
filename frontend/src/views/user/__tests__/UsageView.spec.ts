@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 import UsageView from '../UsageView.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
+import Pagination from '@/components/common/Pagination.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'
 
@@ -90,7 +91,7 @@ vi.mock('@/api', () => ({
     listMyErrorRequests,
   },
   keysAPI: {
-    list,
+    listOptions: list,
   },
   userGroupsAPI: {
     getAvailable,
@@ -160,17 +161,18 @@ function mountUsageView() {
     global: {
       stubs: {
         AppLayout: simpleStub,
+        RouterLink: true,
         Pagination: true,
         Select: true,
         DateRangePicker: true,
         Icon: true,
         UsageStatsCards: { name: 'UsageStatsCards', props: ['stats'], template: '<div />' },
-        UsageTable: { ...chartStub, props: ['columns'] },
+        UsageTable: { ...chartStub, props: ['columns', 'data', 'loading'] },
         UserErrorRequestsTable: { name: 'UserErrorRequestsTable', props: ['rows', 'total', 'loading'], template: '<div />' },
-        ModelDistributionChart: chartStub,
+        ModelDistributionChart: { ...chartStub, name: 'ModelDistributionChart', props: ['modelStats', 'loading'] },
         GroupDistributionChart: chartStub,
         EndpointDistributionChart: chartStub,
-        TokenUsageTrend: chartStub,
+        TokenUsageTrend: { ...chartStub, name: 'TokenUsageTrend', props: ['trendData', 'loading'] },
       },
     },
   })
@@ -178,6 +180,7 @@ function mountUsageView() {
 
 describe('user UsageView', () => {
   beforeEach(() => {
+    localStorage.removeItem('user-usage-charts-expanded')
     query.mockReset()
     getStats.mockReset()
     getDashboardModels.mockReset()
@@ -219,7 +222,7 @@ describe('user UsageView', () => {
       groups: [],
     })
     listMyErrorRequests.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
-    list.mockResolvedValue({ items: [{ id: 1, name: 'demo-key' }], total: 1, page: 1, page_size: 100, pages: 1 })
+    list.mockResolvedValue({ items: [{ id: 1, name: 'demo-key' }], next_before_id: 0 })
     getAvailable.mockResolvedValue([{ id: 1, name: 'default' }])
   })
 
@@ -230,7 +233,7 @@ describe('user UsageView', () => {
     expect(getApiKeyCosts).not.toHaveBeenCalled()
     await toggle.trigger('click')
     await flushPromises()
-    expect(getApiKeyCosts).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(getApiKeyCosts).toHaveBeenCalledTimes(1))
     const selects = wrapper.findAllComponents(Select).filter(s =>
       s.props('options').some((option: SelectOption) => option.label === 'All API Keys'))
     expect(selects).toHaveLength(2)
@@ -274,6 +277,7 @@ describe('user UsageView', () => {
     const dates = { start_date: '2026-02-27', end_date: '2026-02-28' }
     expect(query).toHaveBeenLastCalledWith(expect.objectContaining(dates), expect.anything())
     expect(getApiKeyCosts).toHaveBeenLastCalledWith(expect.objectContaining({ ...dates, granularity: 'day' }), expect.anything())
+    await wrapper.get('[data-testid="usage-charts-toggle"]').trigger('click')
     const grain = wrapper.getComponent(Select)
     expect(grain.props('modelValue')).toBe('hour')
     grain.vm.$emit('update:modelValue', 'day')
@@ -319,6 +323,7 @@ describe('user UsageView', () => {
       .mockReturnValueOnce(new Promise((_, reject) => { rejectSecond = reject }))
       .mockReturnValueOnce(new Promise((resolve) => { resolveLatest = resolve }))
     await wrapper.findAll('button').find((button) => button.text() === 'Error records')!.trigger('click')
+    await vi.waitFor(() => expect(wrapper.findComponent({ name: 'UserErrorRequestsTable' }).exists()).toBe(true))
     const table = wrapper.getComponent({ name: 'UserErrorRequestsTable' })
     table.vm.$emit('update:page', 2)
     table.vm.$emit('update:page', 3)
@@ -335,22 +340,173 @@ describe('user UsageView', () => {
     wrapper.unmount()
   })
 
-  it('loads logs, stats, model stats, and snapshot on first render', async () => {
+  it('loads only logs and summary on first render and shares lazy model data with the chart', async () => {
     const wrapper = mountUsageView()
     await flushPromises()
 
     expect(wrapper.findComponent(UsageTable).props('columns').map((column: { key: string }) => column.key)).toContain('latency')
     expect(query).toHaveBeenCalled()
     expect(getStats).toHaveBeenCalled()
-    expect(getDashboardModels).toHaveBeenCalled()
+    expect(getDashboardModels).not.toHaveBeenCalled()
+    expect(getDashboardSnapshotV2).not.toHaveBeenCalled()
+    expect(listMyErrorRequests).not.toHaveBeenCalled()
+    const modelSelect = wrapper.findAllComponents(Select).find(item =>
+      item.props('options').some((option: SelectOption) => option.label === 'All models'))!
+    modelSelect.vm.$emit('open')
+    modelSelect.vm.$emit('open')
+    expect(getDashboardModels).toHaveBeenCalledTimes(1)
+    expect(getDashboardSnapshotV2).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="usage-charts-toggle"]').trigger('click')
+    await flushPromises()
+    expect(getDashboardModels).toHaveBeenCalledTimes(1)
+    expect(modelSelect.props('options')).toContainEqual({ value: 'gpt-5.4', label: 'gpt-5.4' })
     expect(getDashboardSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({
       include_trend: true,
       include_model_stats: false,
       include_group_stats: true,
-    }))
-    expect(list).toHaveBeenCalledTimes(1)
-    expect(list).toHaveBeenCalledWith(1, 100)
-    expect(getAvailable).toHaveBeenCalled()
+    }), expect.any(AbortSignal))
+    expect(list).not.toHaveBeenCalled()
+    expect(getAvailable).not.toHaveBeenCalled()
+    const groupSelect = wrapper.findAllComponents(Select).find(select =>
+      select.props('options').some((option: SelectOption) => option.label === 'All groups'))!
+    groupSelect.vm.$emit('open')
+    groupSelect.vm.$emit('open')
+    await flushPromises()
+    expect(getAvailable).toHaveBeenCalledTimes(1)
+    expect(groupSelect.props('options')).toContainEqual({ value: 1, label: 'default' })
+    expect(list).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('retries a failed group lookup without refreshing the table', async () => {
+    getAvailable.mockRejectedValueOnce(new Error('groups unavailable'))
+    const wrapper = mountUsageView()
+    const group = wrapper.findAllComponents(Select).find(select =>
+      select.props('options').some((option: SelectOption) => option.label === 'All groups'))!
+    group.vm.$emit('open')
+    await flushPromises()
+    await wrapper.get('[data-testid="groups-failed"] button').trigger('click')
+    await flushPromises()
+    expect(getAvailable).toHaveBeenCalledTimes(2)
+    expect(group.props('options')).toContainEqual({ value: 1, label: 'default' })
+    expect(query).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('stores only the chart preference, cancels on collapse and reuses groups across time buckets', async () => {
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const toggle = wrapper.get('[data-testid="usage-charts-toggle"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    let finish!: (data: unknown) => void
+    getDashboardSnapshotV2.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    await toggle.trigger('click')
+    await toggle.trigger('click')
+    expect(getDashboardSnapshotV2.mock.calls[0][1].aborted).toBe(true)
+    expect(localStorage.getItem('user-usage-charts-expanded')).toBe('0')
+    finish({ trend: [{ date: 'obsolete' }], groups: [] })
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(getDashboardSnapshotV2).toHaveBeenCalledTimes(2)
+    expect(localStorage.getItem('user-usage-charts-expanded')).toBe('1')
+    const grain = wrapper.getComponent(Select)
+    grain.vm.$emit('update:modelValue', 'day')
+    grain.vm.$emit('change', 'day')
+    await flushPromises()
+    expect(getDashboardSnapshotV2.mock.calls[2][0]).toMatchObject({ granularity: 'day', include_group_stats: false })
+    expect(getStats).toHaveBeenCalledTimes(1)
+    expect(query).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+    const revisit = mountUsageView()
+    await flushPromises()
+    expect(revisit.get('[data-testid="usage-charts-toggle"]').attributes('aria-expanded')).toBe('true')
+    expect(getDashboardSnapshotV2).toHaveBeenCalledTimes(4)
+    revisit.unmount()
+  })
+
+  it('isolates aggregation failures and retries each section independently while rows are available', async () => {
+    localStorage.setItem('user-usage-charts-expanded', '1')
+    let rejectSummary!: (error: Error) => void
+    getStats.mockReturnValueOnce(new Promise((_, reject) => { rejectSummary = reject }))
+    getDashboardModels.mockRejectedValueOnce(new Error('models'))
+    getDashboardSnapshotV2.mockRejectedValueOnce(new Error('trend'))
+    const wrapper = mountUsageView()
+    await flushPromises()
+    expect(wrapper.getComponent(UsageTable).props('data')).toEqual([usageLog])
+    expect(wrapper.find('[data-testid="stats-failed"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="models-failed"] button').trigger('click')
+    await flushPromises()
+    expect(getDashboardModels).toHaveBeenCalledTimes(2)
+    expect(getDashboardSnapshotV2).toHaveBeenCalledTimes(1)
+    rejectSummary(new Error('summary'))
+    await flushPromises()
+    await wrapper.get('[data-testid="charts-failed"] button').trigger('click')
+    await flushPromises()
+    expect(getDashboardSnapshotV2).toHaveBeenCalledTimes(2)
+    expect(getStats).toHaveBeenCalledTimes(1)
+    await wrapper.get('[data-testid="stats-failed"] button').trigger('click')
+    await flushPromises()
+    expect(getStats).toHaveBeenCalledTimes(2)
+    expect(wrapper.findAll('[data-testid$="-failed"]')).toHaveLength(0)
+    expect(query).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('clears rows after a page change and retries that same page without reloading the summary', async () => {
+    query.mockResolvedValueOnce({ items: [usageLog], total: 120, pages: 6 })
+      .mockRejectedValueOnce(new Error('failed'))
+      .mockResolvedValueOnce({ items: [{ ...usageLog, id: 43 }], total: 120, pages: 6 })
+    const wrapper = mountUsageView()
+    await flushPromises()
+    wrapper.getComponent(Pagination).vm.$emit('update:page', 3)
+    await flushPromises()
+    expect(wrapper.findComponent(UsageTable).exists()).toBe(false)
+    await wrapper.get('[data-testid="logs-failed"] button').trigger('click')
+    await flushPromises()
+    expect(query.mock.calls.map(([params]) => params.page)).toEqual([1, 3, 3])
+    expect(wrapper.getComponent(UsageTable).props('data')).toMatchObject([{ id: 43 }])
+    expect(getStats).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('retries only errors, caches empty pages, and resets errors once without fetching hidden logs', async () => {
+    listMyErrorRequests.mockRejectedValueOnce(new Error('errors unavailable'))
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const click = async (name: string) => {
+      await wrapper.findAll('button').find(btn => btn.text() === name)!.trigger('click')
+      await flushPromises()
+    }
+    await click('Error records')
+    await wrapper.get('[data-testid="errors-failed"] button').trigger('click')
+    await flushPromises()
+    expect(listMyErrorRequests).toHaveBeenCalledTimes(2)
+    await click('Usage records')
+    await click('Error records')
+    expect(listMyErrorRequests).toHaveBeenCalledTimes(2)
+    await click('Refresh')
+    expect(listMyErrorRequests).toHaveBeenCalledTimes(3)
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(getStats).toHaveBeenCalledTimes(1)
+    await click('Reset')
+    expect(listMyErrorRequests).toHaveBeenCalledTimes(4)
+    expect(query).toHaveBeenCalledTimes(1)
+    await click('Usage records')
+    expect(query).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('retries key spending without reloading records or analytics', async () => {
+    getApiKeyCosts.mockRejectedValueOnce(new Error('costs'))
+    const wrapper = mountUsageView()
+    await wrapper.get('[data-testid="key-costs-toggle"]').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="costs-failed"]').exists()).toBe(true))
+    await wrapper.get('[data-testid="costs-failed"] button').trigger('click')
+    await flushPromises()
+    expect(getApiKeyCosts).toHaveBeenCalledTimes(2)
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(getDashboardSnapshotV2).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('includes API keys after the first page in both record filters and queries by the selected key', async () => {
@@ -360,16 +516,23 @@ describe('user UsageView', () => {
     }))
     const laterKey = { id: 101, name: 'key-from-second-page' }
     list
-      .mockResolvedValueOnce({ items: firstPageKeys, total: 101, page: 1, page_size: 100, pages: 2 })
-      .mockResolvedValueOnce({ items: [laterKey], total: 101, page: 2, page_size: 100, pages: 2 })
+      .mockResolvedValueOnce({ items: firstPageKeys, next_before_id: 100 })
+      .mockResolvedValueOnce({ items: [laterKey], next_before_id: 0 })
 
     const wrapper = mountUsageView()
     await flushPromises()
 
-    expect(list.mock.calls).toEqual([[1, 100], [2, 100]])
     const usageKeySelect = wrapper.findAllComponents(Select).find((select) =>
       select.props('options').some((option: SelectOption) => option.label === 'All API Keys')
     )!
+    usageKeySelect.vm.$emit('open')
+    await flushPromises()
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(list).toHaveBeenCalledWith('', 0, expect.any(AbortSignal))
+    expect(usageKeySelect.props('options')).toHaveLength(101)
+    usageKeySelect.vm.$emit('loadMore')
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith('', 100, expect.any(AbortSignal))
     expect(usageKeySelect.props('options')).toHaveLength(102)
     expect(usageKeySelect.props('options')).toContainEqual({ value: laterKey.id, label: laterKey.name })
 
@@ -389,6 +552,8 @@ describe('user UsageView', () => {
     const errorKeySelect = wrapper.findAllComponents(Select).find((select) =>
       select.props('options').some((option: SelectOption) => option.label === 'All API Keys')
     )!
+    errorKeySelect.vm.$emit('open')
+    await flushPromises()
     expect(errorKeySelect.props('options')).toHaveLength(102)
     expect(errorKeySelect.props('options')).toContainEqual({ value: laterKey.id, label: laterKey.name })
 
@@ -398,49 +563,89 @@ describe('user UsageView', () => {
     await flushPromises()
 
     expect(listMyErrorRequests).toHaveBeenCalledWith(
-      expect.objectContaining({ api_key_id: laterKey.id, page: 1 })
+      expect.objectContaining({ api_key_id: laterKey.id, page: 1 }),
+      expect.any(AbortSignal)
     )
     expect(list).toHaveBeenCalledTimes(2)
     wrapper.unmount()
   })
 
   it('does not request another API key page when the user has no keys', async () => {
-    list.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100, pages: 0 })
+    list.mockResolvedValue({ items: [], next_before_id: 0 })
 
     const wrapper = mountUsageView()
     await flushPromises()
 
-    expect(list.mock.calls).toEqual([[1, 100]])
     const keySelect = wrapper.findAllComponents(Select).find((select) =>
       select.props('options').some((option: SelectOption) => option.label === 'All API Keys')
     )!
+    keySelect.vm.$emit('open')
+    await flushPromises()
+    keySelect.vm.$emit('open')
+    keySelect.vm.$emit('loadMore')
+    await flushPromises()
+    expect(list).toHaveBeenCalledTimes(1)
     expect(keySelect.props('options')).toEqual([{ value: null, label: 'All API Keys' }])
-    expect(getAvailable).toHaveBeenCalled()
+    expect(getAvailable).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
-  it('stops loading API keys when a later page is empty despite an outdated page count', async () => {
-    const firstPageKeys = Array.from({ length: 100 }, (_, index) => ({
-      id: index + 1,
-      name: `key-${index + 1}`,
-    }))
-    list
-      .mockResolvedValueOnce({ items: firstPageKeys, total: 201, page: 1, page_size: 100, pages: 3 })
-      .mockResolvedValueOnce({ items: [], total: 201, page: 2, page_size: 100, pages: 3 })
-
+  it('cancels stale key lookups and retries only the failed cursor', async () => {
+    let resolveFirst!: (value: unknown) => void
+    list.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce({ items: [{ id: 10, name: 'new' }], next_before_id: 10 })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ items: [{ id: 3, name: 'new-2' }], next_before_id: 0 })
     const wrapper = mountUsageView()
     await flushPromises()
-
-    expect(list.mock.calls).toEqual([[1, 100], [2, 100]])
-    const keySelect = wrapper.findAllComponents(Select).find((select) =>
-      select.props('options').some((option: SelectOption) => option.label === 'All API Keys')
-    )!
-    expect(keySelect.props('options')).toHaveLength(101)
-    expect(keySelect.props('options')).toContainEqual({ value: 100, label: 'key-100' })
+    const select = wrapper.findAllComponents(Select).find(item =>
+      item.props('options').some((option: SelectOption) => option.label === 'All API Keys'))!
+    select.vm.$emit('open')
+    select.vm.$emit('search', 'new')
+    await flushPromises()
+    expect(list.mock.calls[0][2].aborted).toBe(true)
+    resolveFirst({ items: [{ id: 99, name: 'old' }], next_before_id: 0 })
+    await flushPromises()
+    expect(select.props('options')).not.toContainEqual({ value: 99, label: 'old' })
+    select.vm.$emit('loadMore')
+    await flushPromises()
+    expect(select.props('moreLabel')).toContain('userLoading.retry')
+    select.vm.$emit('loadMore')
+    await flushPromises()
+    expect(list.mock.calls.slice(2).map(args => args.slice(0, 2))).toEqual([['new', 10], ['new', 10]])
+    expect(select.props('options')).toHaveLength(3)
+    select.vm.$emit('update:modelValue', 3)
+    select.vm.$emit('search', 'different')
+    await flushPromises()
+    expect(select.props('options')).toContainEqual({ value: 3, label: 'new-2' })
+    select.vm.$emit('search', 'last')
     wrapper.unmount()
+    expect(list.mock.calls[5][2].aborted).toBe(true)
+  })
+
+  it('cancels obsolete log and aggregation requests on filter change and unmount', async () => {
+    localStorage.setItem('user-usage-charts-expanded', '1')
+    const wrapper = mountUsageView()
+    await flushPromises()
+    const select = wrapper.findAllComponents(Select).find(item =>
+      item.props('options').some((option: SelectOption) => option.label === 'All API Keys'))!
+    select.vm.$emit('update:modelValue', 1)
+    select.vm.$emit('change', 1)
+    await flushPromises()
+    const signals = (index: number): AbortSignal[] => [
+      query.mock.calls[index][1].signal,
+      getStats.mock.calls[index][2],
+      getDashboardModels.mock.calls[index][1],
+      getDashboardSnapshotV2.mock.calls[index][1],
+    ]
+    expect(signals(0).every(signal => signal.aborted)).toBe(true)
+    expect(signals(1).every(signal => !signal.aborted)).toBe(true)
+    wrapper.unmount()
+    expect(signals(1).every(signal => signal.aborted)).toBe(true)
   })
 
   it('propagates and resets the native compaction filter across page requests', async () => {
+    localStorage.setItem('user-usage-charts-expanded', '1')
     const wrapper = mountUsageView()
     await flushPromises()
 
@@ -462,9 +667,9 @@ describe('user UsageView', () => {
       expect.objectContaining({ native_compaction_v2: true }),
       expect.anything()
     )
-    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }))
-    expect(getDashboardModels).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }))
-    expect(getDashboardSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }))
+    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }), undefined, expect.any(AbortSignal))
+    expect(getDashboardModels).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }), expect.any(AbortSignal))
+    expect(getDashboardSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: true }), expect.any(AbortSignal))
 
     query.mockClear()
     getStats.mockClear()
@@ -479,9 +684,9 @@ describe('user UsageView', () => {
       expect.objectContaining({ native_compaction_v2: null }),
       expect.anything()
     )
-    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }))
-    expect(getDashboardModels).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }))
-    expect(getDashboardSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }))
+    expect(getStats).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }), undefined, expect.any(AbortSignal))
+    expect(getDashboardModels).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }), expect.any(AbortSignal))
+    expect(getDashboardSnapshotV2).toHaveBeenCalledWith(expect.objectContaining({ native_compaction_v2: null }), expect.any(AbortSignal))
   })
 
   it('exports csv with current filters and without admin-only fields', async () => {
@@ -513,7 +718,7 @@ describe('user UsageView', () => {
       sort_by: 'created_at',
       sort_order: 'desc',
       native_compaction_v2: true,
-    }))
+    }), expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(clickSpy).toHaveBeenCalled()
     expect(showSuccess).toHaveBeenCalled()
     expect(csvContent.startsWith('\uFEFF')).toBe(true)
@@ -581,8 +786,8 @@ describe('user UsageView', () => {
     let resolveFirstPage!: (value: typeof pageResponse) => void
     const firstPage = new Promise<typeof pageResponse>((resolve) => { resolveFirstPage = resolve })
     query.mockClear()
-    query.mockImplementation((params, options) =>
-      !options && params.page === 1 ? firstPage : Promise.resolve(pageResponse)
+    query.mockImplementation(params =>
+      params.page_size === 1000 && params.page === 1 ? firstPage : Promise.resolve(pageResponse)
     )
     const originalCreateObjectURL = window.URL.createObjectURL
     const originalRevokeObjectURL = window.URL.revokeObjectURL
@@ -617,7 +822,7 @@ describe('user UsageView', () => {
       resolveFirstPage(pageResponse)
       await flushPromises()
 
-      const exportCalls = query.mock.calls.filter((call) => call.length === 1)
+      const exportCalls = query.mock.calls.filter(([params]) => params.page_size === 1000).map(([params]) => [params])
       expect.soft(exportCalls).toEqual([[initialParams], [{ ...initialParams, page: 2 }]])
       expect.soft(filename).toBe('usage_2026-03-01_to_2026-03-08.csv')
       expect(showSuccess).toHaveBeenCalledWith('Export success')
@@ -628,6 +833,21 @@ describe('user UsageView', () => {
       clickSpy.mockRestore()
       wrapper.unmount()
     }
+  })
+
+  it('cancels export retries when leaving the signed-in view', async () => {
+    const wrapper = mountUsageView()
+    await flushPromises()
+    query.mockClear().mockRejectedValueOnce({ status: 429, retry_after_seconds: 60 })
+    const pending = (wrapper.vm as any).exportToCSV()
+    await flushPromises()
+    const signal = query.mock.calls[0][1].signal
+    wrapper.unmount()
+    await pending
+    expect(signal.aborted).toBe(true)
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(showError).not.toHaveBeenCalled()
   })
 
   it('waits for Retry-After and retries the same page when export is rate limited', async () => {

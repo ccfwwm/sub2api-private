@@ -2,7 +2,7 @@
   <AppLayout>
     <div class="custom-page-layout">
       <div class="card flex-1 min-h-0 overflow-hidden">
-        <div v-if="loading" class="flex h-full items-center justify-center py-12">
+        <div v-if="loading || loadingSettings" class="flex h-full items-center justify-center py-12" role="status" :aria-label="t('common.loading')">
           <div
             class="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"
           ></div>
@@ -153,6 +153,8 @@ const authStore = useAuthStore()
 const adminSettingsStore = useAdminSettingsStore()
 
 const loading = ref(false)
+const loadingSettings = ref(false)
+let markdownController: AbortController | undefined
 const pageTheme = ref<'light' | 'dark'>('light')
 const renderedHtml = ref('')
 const markdownContainer = ref<HTMLElement | null>(null)
@@ -292,11 +294,14 @@ function buildPageImageUrl(slug: string, src: string): string {
 
 async function fetchAndRenderMarkdown(slug: string) {
   const version = ++markdownRequestVersion
+  const controller = new AbortController()
+  markdownController = controller
   loading.value = true
   tocItems.value = []
   activeHeadingId.value = ''
   try {
     const resp = await fetch(buildApiUrl(`/pages/${encodeURIComponent(slug)}`), {
+      signal: controller.signal,
       headers: authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {},
     })
     if (version !== markdownRequestVersion) return
@@ -314,14 +319,20 @@ async function fetchAndRenderMarkdown(slug: string) {
 
     const html = marked.parse(raw) as string
     const sanitized = DOMPurify.sanitize(html, {
+      RETURN_DOM: true,
       ADD_TAGS: ['iframe'],
       ADD_ATTR: ['allowfullscreen', 'frameborder', 'src'],
     })
 
+    if (!sanitized) throw new Error('Unable to sanitize the page')
+    for (const element of sanitized.querySelectorAll('img,iframe')) {
+      element.setAttribute('loading', 'lazy')
+      if (element.tagName === 'IMG') element.setAttribute('decoding', 'async')
+    }
     // Inject IDs into headings and build TOC
     const toc: TocItem[] = []
     let headingIndex = 0
-    const withIds = sanitized.replace(
+    const withIds = sanitized.innerHTML.replace(
       /<(h[1-4])[^>]*>(.*?)<\/h[1-4]>/gi,
       (_, tag: string, content: string) => {
         const level = parseInt(tag[1])
@@ -411,6 +422,7 @@ function injectCopyButtons() {
 }
 
 watch(markdownSlug, (slug) => {
+  markdownController?.abort()
   if (slug) {
     fetchAndRenderMarkdown(slug)
   } else {
@@ -435,16 +447,17 @@ onMounted(async () => {
   }
 
   if (appStore.publicSettingsLoaded) return
-  loading.value = true
+  loadingSettings.value = true
   try {
     await appStore.fetchPublicSettings()
   } finally {
-    loading.value = false
+    loadingSettings.value = false
   }
 })
 
 onUnmounted(() => {
   markdownRequestVersion++
+  markdownController?.abort()
   if (themeObserver) {
     themeObserver.disconnect()
     themeObserver = null

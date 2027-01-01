@@ -568,6 +568,7 @@ const expandedErrors = ref(new Set<string>())
 let controller: AbortController | null = null
 let sequence = 0
 let autoRefreshTimer: number | null = null
+let refreshMissed = false
 
 const hasDimensionFilter = computed(
   () => filter.value.platforms.length + filter.value.groupIds.length + filter.value.models.length > 0
@@ -808,7 +809,13 @@ function clearDimensions() {
     models: [],
   }
 }
+function resumeAutoRefresh() {
+  if (document.hidden || !refreshMissed) return
+  refreshMissed = false
+  if (!loading.value && !refreshing.value) void reload(true)
+}
 function scheduleAutoRefresh() {
+  refreshMissed = false
   if (autoRefreshTimer) {
     window.clearInterval(autoRefreshTimer)
     autoRefreshTimer = null
@@ -818,6 +825,10 @@ function scheduleAutoRefresh() {
     ? 10
     : snapshot.value?.config?.refresh_interval_seconds || 300
   autoRefreshTimer = window.setInterval(() => {
+    if (document.hidden) {
+      refreshMissed = true
+      return
+    }
     if (!loading.value && !refreshing.value) {
       void reload(true)
     }
@@ -924,8 +935,13 @@ watch(showUserRanking, (allowed) => {
     activeTab.value = 'models'
   }
 })
-onMounted(() => void reload(false))
+onMounted(() => {
+  document.addEventListener('visibilitychange', resumeAutoRefresh)
+  void reload(false)
+})
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', resumeAutoRefresh)
+  sequence++
   controller?.abort()
   if (autoRefreshTimer) window.clearInterval(autoRefreshTimer)
 })

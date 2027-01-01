@@ -12,9 +12,8 @@ const { redeem, getHistory, refreshUser, fetchActiveSubscriptions, showError, sh
   showSuccess: vi.fn(),
 }))
 
-vi.mock('@/api', () => ({
+vi.mock('@/api/redeem', () => ({
   redeemAPI: { redeem, getHistory },
-  authAPI: { getPublicSettings: vi.fn().mockResolvedValue({}) },
 }))
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ user: { balance: 10, concurrency: 2 }, refreshUser }),
@@ -53,6 +52,24 @@ describe('RedeemView refresh after redemption', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('starts independent post-redemption reads in parallel and retries history without resubmission', async () => {
+    let finishProfile!: () => void
+    refreshUser.mockImplementationOnce(() => new Promise<void>(resolve => { finishProfile = resolve }))
+    redeem.mockResolvedValue({ type: 'subscription', value: 10, message: 'Code applied' })
+    getHistory.mockResolvedValueOnce({ items: [], total: 0 }).mockRejectedValueOnce(new Error('offline'))
+    const wrapper = await submitCode()
+    expect(fetchActiveSubscriptions).toHaveBeenCalledWith(true)
+    expect(getHistory).toHaveBeenCalledTimes(2)
+    finishProfile()
+    await flushPromises()
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(getHistory).toHaveBeenCalledTimes(3)
+    expect(redeem).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it.each(['balance', 'concurrency', 'subscription'])(

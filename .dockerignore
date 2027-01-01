@@ -32,6 +32,11 @@ Thumbs.db
 
 # Build artifacts
 dist/
+backend/internal/web/dist/
+backend/bin/
+frontend/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
 build/
 
 # Node modules (will be installed in container)

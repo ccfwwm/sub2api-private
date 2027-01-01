@@ -38,7 +38,7 @@ jobs:
           gh api repos/ccfwwm/sub2api-private --jq '.private' | grep -qx false
           gh api users/ccfwwm/packages/container/sub2api-private --jq '.visibility' | grep -qx public
           mkdir published candidate
-          gh release download "$VERSION" --repo ccfwwm/sub2api-private --pattern deployment.json --pattern checksums.txt --pattern '*.sql' --dir published
+          gh release download "$VERSION" --repo ccfwwm/sub2api-private --pattern deployment.json --pattern docs-image-inspect.json --pattern checksums.txt --pattern '*.sql' --dir published
           (cd published && sha256sum -c checksums.txt)
           gh run download "$BUILD_RUN" --repo ccfwwm/sub2api-private --name validated-deployment --dir candidate
           cmp published/deployment.json candidate/deployment.json

@@ -164,10 +164,12 @@ async function launch() {
     try {
       await submitHandoff(state, new URL(requestedOrigin).origin)
     } catch (cause) {
+      if (revision !== frameRevision.value) return
       if ((cause as { status?: number }).status !== 401) throw cause
       await login()
     }
   } catch {
+    if (revision !== frameRevision.value) return
     error.value = '暂时无法打开' + studioName.value + '，请重试。'
   }
 }

@@ -1,6 +1,6 @@
 <template>
   <section class="dashboard-hero" aria-labelledby="dashboard-hero-title">
-    <div class="dashboard-hero__art" aria-hidden="true">
+    <div class="dashboard-hero__art" :class="{ 'dashboard-hero__art--light': limitedConnection() }" aria-hidden="true">
       <span class="dashboard-hero__orbit"></span>
       <span class="dashboard-hero__orbit dashboard-hero__orbit--outer"></span>
       <img :src="brandLogo" alt="" width="60" height="60" />
@@ -13,6 +13,7 @@
 </template>
 
 <script setup lang="ts">
+import { limitedConnection } from '@/utils/network'
 import { computed } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { sanitizeUrl } from '@/utils/url'
@@ -38,6 +39,10 @@ const brandLogo = computed(() => consoleBrandLogo(appStore.siteName || '', windo
     linear-gradient(90deg, #111b35 0%, #111b3500 56%),
     url('@/assets/landing/nebula-mobile.webp') center 48% / cover no-repeat;
   mask-image: linear-gradient(90deg, transparent, #000 24%);
+}
+
+.dashboard-hero__art--light {
+  background: radial-gradient(ellipse at 58% 46%, #25406a 4%, transparent 65%);
 }
 
 .dashboard-hero__art img {

@@ -16,6 +16,7 @@ const {
   pushMock: vi.fn(),
   verifyActionMock: vi.fn(),
   appStoreMock: {
+    fetchPublicSettings: () => getPublicSettingsMock(),
     cachedPublicSettings: null as { promo_code_enabled?: boolean } | null,
     showError: (...args: unknown[]) => showErrorMock(...args),
     showSuccess: vi.fn(),
@@ -109,6 +110,19 @@ describe('RegisterView', () => {
     verifyActionMock.mockResolvedValue({ token: 'ticket', randstr: 'randstr' })
     getPublicSettingsMock.mockResolvedValue(publicSettings)
     registerMock.mockResolvedValue({})
+  })
+
+  it('keeps registration gated until failed settings are retried', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce(null)
+    const wrapper = mountRegister()
+    await flushPromises()
+    await wrapper.get('form').trigger('submit')
+    expect(registerMock).not.toHaveBeenCalled()
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(getPublicSettingsMock).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('does not flash the promo-code field before disabled settings finish loading', async () => {

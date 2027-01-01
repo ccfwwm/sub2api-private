@@ -27,3 +27,44 @@ valid; `sub2api-private` is now a legacy name, not a visibility requirement.
   `deploy-reviewed`. Confirm the live version, completed drain and rollback receipt.
 - Production credentials, database dumps, backups and operational logs are never
   release assets. Existing deployment paths keep their names for compatibility.
+
+## Patch checks and release timing
+
+Use Node 24, pnpm 9, the Go version in `backend/go.mod` and Python 3.12 with
+`deploy/private/requirements-test.txt`. Run the following from the repository root.
+
+| Command | What it checks |
+| --- | --- |
+| `make test-patch` | Select checks from tracked and untracked changes since HEAD. Set PATCH_BASE to compare with another commit. |
+| `make test-smoke` | Deployment tests, Go web tests and a small frontend smoke suite. |
+| `make check-release` | The committed HEAD version, release notes, upstream identity, channel record and SQL inventory. It creates no tag or public artifact. |
+| `make release-frontend && make test-embed` | Lint, critical Vitest cases, locale checks, project type checking, a production build and Go web tests against that build. |
+
+Run `python3 tools/test_patch.py --dry-run` to inspect the selected commands.
+A single view runs its named specs, router recovery and type checking. Shared
+frontend changes run all Vitest cases and lint. Shared Go inputs widen the
+selection to all unit tests. The first failed command stops the local run
+and prints elapsed time. CI uses the complete gates independently.
+
+For isolated candidate rehearsal, `verify-candidate.yml` requires both image
+digests and the embedded version. It verifies the exact application source,
+documentation provenance and previous release inventory before rehearsal.
+
+For an authorized release, Actions compares the complete SQL inventory to the
+previous public release before the parallel source checks start. The host still
+compares against the actual production database. Public SQL attachments and
+their checksums come from the same source as the inventory. They cannot
+authorize migrations.
+
+The `test` job aggregates six required jobs. The image job accepts the verified
+frontend archive only from this run and checks its SHA-256 before the build.
+Local Docker builds use the source builder by default. Recovery checks the
+original documentation revision, build inputs and digest when release images
+reuse unchanged documentation.
+
+Measure elapsed time from workflow start to completion of the `test` gate,
+then to successful `stage`. The duration of the short aggregation job alone
+does not measure test time. Compare medians for equivalent patch releases,
+recording runner queue time, cache hits, failed attempts and total runner
+minutes separately. Initial goals are 13 minutes through tests and 20 minutes
+through staging. These are performance goals, never permission to skip a gate.

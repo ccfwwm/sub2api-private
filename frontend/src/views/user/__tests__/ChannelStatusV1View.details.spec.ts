@@ -64,6 +64,20 @@ describe('channel monitor automatic detail refresh', () => {
     expect(wrapper.get('output').text()).toBe('99')
   })
 
+  it('limits detail requests, shares both long windows and cancels when leaving', async () => {
+    mocks.list.mockResolvedValue({ items: Array.from({ length: 10 }, (_, id) => ({
+      id: id + 1, name: 'Monitor', primary_model: 'model', primary_status: 'operational'
+    })) })
+    mocks.status.mockImplementation(() => new Promise(() => {}))
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('.fifteen').trigger('click')
+    await wrapper.get('.thirty').trigger('click')
+    expect(mocks.status).toHaveBeenCalledTimes(3)
+    wrapper.unmount()
+    expect(mocks.status.mock.calls.every(([, signal]) => signal.aborted)).toBe(true)
+  })
+
   it('still refreshes cached availability on manual reload', async () => {
     const wrapper = mountView()
     await flushPromises()

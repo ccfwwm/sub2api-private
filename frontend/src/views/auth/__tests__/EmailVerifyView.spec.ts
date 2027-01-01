@@ -82,6 +82,7 @@ vi.mock('@/stores', () => ({
     clearPendingAuthSession: (...args: any[]) => clearPendingAuthSessionMock(...args),
   }),
   useAppStore: () => ({
+    fetchPublicSettings: () => getPublicSettingsMock(),
     showSuccess: (...args: any[]) => showSuccessMock(...args),
     showError: (...args: any[]) => showErrorMock(...args),
   }),

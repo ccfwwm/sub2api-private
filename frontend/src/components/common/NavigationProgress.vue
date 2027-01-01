@@ -3,13 +3,18 @@
  * 导航进度条组件
  * 在页面顶部显示加载进度，提供导航反馈
  */
-import { computed } from 'vue'
+import { ref, watch } from 'vue'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 
-const { isLoading } = useNavigationLoadingState()
+const { isLoading: isVisible } = useNavigationLoadingState()
 
-// 进度条可见性
-const isVisible = computed(() => isLoading.value)
+const delayed = ref(false)
+watch(isVisible, (visible, _previous, onCleanup) => {
+  delayed.value = false
+  if (!visible) return
+  const timeout = window.setTimeout(() => { delayed.value = true }, 8000)
+  onCleanup(() => window.clearTimeout(timeout))
+}, { immediate: true })
 </script>
 
 <template>
@@ -19,13 +24,16 @@ const isVisible = computed(() => isLoading.value)
       class="navigation-progress"
       role="progressbar"
       aria-label="Loading"
-      aria-valuenow="0"
       aria-valuemin="0"
       aria-valuemax="100"
     >
       <div class="navigation-progress-bar" />
     </div>
   </Transition>
+  <div v-if="delayed" role="status"
+    class="pointer-events-none fixed inset-x-0 top-3 z-[9999] mx-auto w-fit rounded-lg bg-gray-900 px-4 py-2 text-sm text-white shadow">
+    {{ $t('recovery.slow') }}
+  </div>
 </template>
 
 <style scoped>
@@ -93,17 +101,7 @@ const isVisible = computed(() => isLoading.value)
 /* 减少动画模式 */
 @media (prefers-reduced-motion: reduce) {
   .navigation-progress-bar {
-    animation: progress-pulse 2s ease-in-out infinite;
-  }
-
-  @keyframes progress-pulse {
-    0%,
-    100% {
-      opacity: 0.4;
-    }
-    50% {
-      opacity: 1;
-    }
+    animation: none;
   }
 }
 </style>

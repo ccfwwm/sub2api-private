@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import BaseDialog from '../BaseDialog.vue'
 
@@ -13,6 +13,8 @@ describe('stacked dialog Escape handling', () => {
     expect(child.emitted('close')).toHaveLength(1)
     expect(parent.emitted('close')).toBeUndefined()
     await child.setProps({ show: false })
+    // Ownership is released by the real transition's after-leave hook.
+    await vi.waitFor(() => expect(document.querySelectorAll('.modal-overlay')).toHaveLength(1))
     pressEscape()
     expect(parent.emitted('close')).toHaveLength(1)
   })

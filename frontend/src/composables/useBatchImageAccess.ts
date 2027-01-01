@@ -1,83 +1,75 @@
-import { computed, ref } from 'vue'
+import { defineStore, storeToRefs } from 'pinia'
+import { ref, watch } from 'vue'
 import { keysAPI } from '@/api/keys'
 import { useAuthStore } from '@/stores/auth'
-import type { ApiKey } from '@/types'
 
-const loaded = ref(false)
-const loading = ref(false)
-const hasAllowedBatchImageKey = ref(false)
-let pendingLoad: Promise<boolean> | null = null
-const pageSize = 100
+const accessTTL = 60_000
 
-function keyAllowsBatchImage(key: ApiKey): boolean {
-  return (
-    key.status === 'active' &&
-    key.group?.platform === 'gemini' &&
-    key.group?.allow_batch_image_generation === true
-  )
-}
+// Only cache the menu hint. The server validates the selected key again at submission.
+const useAccessStore = defineStore('batchImageAccess', () => {
+  const auth = useAuthStore()
+  const canUseBatchImage = ref(false)
+  const batchImageAccessLoaded = ref(false)
+  const batchImageAccessLoading = ref(false)
+  let expiresAt = 0
+  let controller: AbortController | undefined
+  let pending: Promise<boolean> | undefined
 
-async function loadBatchImageAccess(force = false): Promise<boolean> {
-  const authStore = useAuthStore()
-  if (!authStore.isAuthenticated) {
-    loaded.value = true
-    hasAllowedBatchImageKey.value = false
-    return false
+  function clear() {
+    controller?.abort()
+    controller = undefined
+    pending = undefined
+    canUseBatchImage.value = false
+    batchImageAccessLoaded.value = false
+    batchImageAccessLoading.value = false
+    expiresAt = 0
   }
 
-  if (loaded.value && !force) {
-    return hasAllowedBatchImageKey.value
-  }
+  watch([
+    () => auth.isAuthenticated ? auth.user?.id : undefined,
+    () => auth.user?.role,
+    () => JSON.stringify(auth.user?.allowed_groups),
+    () => JSON.stringify(auth.user?.group_grant_expiries)
+  ], clear, { flush: 'sync' })
 
-  if (pendingLoad && !force) {
-    return pendingLoad
-  }
+  function refreshBatchImageAccess(force = false): Promise<boolean> {
+    if (!auth.isAuthenticated || !auth.user?.id) return Promise.resolve(false)
+    if (force) clear()
+    if (pending) return pending
+    if (Date.now() < expiresAt) return Promise.resolve(canUseBatchImage.value)
 
-  loading.value = true
-  pendingLoad = (async () => {
-    let page = 1
-    while (true) {
-      const response = await keysAPI.list(page, pageSize, {
-        status: 'active',
-        sort_by: 'created_at',
-        sort_order: 'desc'
+    const request = new AbortController()
+    controller = request
+    batchImageAccessLoading.value = true
+    pending = keysAPI.getBatchImageAccess(request.signal)
+      .then(allowed => {
+        if (request.signal.aborted) return false
+        canUseBatchImage.value = allowed
+        batchImageAccessLoaded.value = true
+        expiresAt = Date.now() + accessTTL
+        return allowed
       })
-
-      if ((response.items || []).some(keyAllowsBatchImage)) {
-        hasAllowedBatchImageKey.value = true
-        loaded.value = true
-        return true
-      }
-
-      if (page >= response.pages || (response.items || []).length === 0) {
-        hasAllowedBatchImageKey.value = false
-        loaded.value = true
+      .catch(() => {
+        if (!request.signal.aborted) {
+          canUseBatchImage.value = false
+          batchImageAccessLoaded.value = false
+        }
         return false
-      }
+      })
+      .finally(() => {
+        if (request === controller) {
+          batchImageAccessLoading.value = false
+          controller = undefined
+          pending = undefined
+        }
+      })
+    return pending
+  }
 
-      page += 1
-    }
-  })()
-    .catch(() => {
-      hasAllowedBatchImageKey.value = false
-      loaded.value = false
-      return false
-    })
-    .finally(() => {
-      loading.value = false
-      pendingLoad = null
-    })
-
-  return pendingLoad
-}
+  return { canUseBatchImage, batchImageAccessLoaded, batchImageAccessLoading, refreshBatchImageAccess }
+})
 
 export function useBatchImageAccess() {
-  const canUseBatchImage = computed(() => hasAllowedBatchImageKey.value)
-
-  return {
-    canUseBatchImage,
-    batchImageAccessLoaded: computed(() => loaded.value),
-    batchImageAccessLoading: computed(() => loading.value),
-    refreshBatchImageAccess: loadBatchImageAccess,
-  }
+  const store = useAccessStore()
+  return { ...storeToRefs(store), refreshBatchImageAccess: store.refreshBatchImageAccess }
 }

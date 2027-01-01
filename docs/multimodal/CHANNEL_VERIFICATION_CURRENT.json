@@ -1,15 +1,15 @@
 {
-  "version": "v1.5.24",
+  "version": "v1.5.25",
   "status": "recorded",
-  "acceptance_state": "v1.5.24 修复普通登录对白名单表的权限依赖，并明确白名单仅用于防止封禁。发布验证只检查登录保护回归、迁移审核和打包路径，未调用模型。",
+  "acceptance_state": "v1.5.25 本地验证覆盖用户页面加载、使用记录、Web 升级判断和发布打包。下方渠道案例和费用均为历史数据，未重新调用模型。",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
-  "verified_at": "2026-12-31T11:27:37Z",
+  "verified_at": "2027-01-01T05:15:57Z",
   "new_paid_submissions": 0,
   "requests_attempted": 0,
   "credentials_recorded": false,
-  "environment": "Disposable local PostgreSQL 16 integration test and local release-gate tests. No production account was used.",
-  "source_release": "v1.5.23",
-  "reuse_scope": "仅沿用历史渠道验证案例及其原始验证时间。本版本新增普通登录黑名单判断、白名单权限、防火墙回执迁移的隔离数据库和主机审核测试，未连接线上模型或提交付费请求。",
+  "environment": "Local production-mode frontend build, mock browser tests and release checks. Read-only public website baseline on v1.5.24. No provider calls.",
+  "source_release": "v1.5.24",
+  "reuse_scope": "仅复用 v1.5.24 所载历史渠道案例及原始时间。顶层验证时间为此次发布资料复核时间，未提交新的付费请求。",
   "prior_cases_source_release": "v1.3.19",
   "reused_for_release": true,
   "cases": [
@@ -243,7 +243,7 @@
       "credentials_recorded": false
     }
   ],
-  "source_release_commit": "93868b492fe75cef44724552eb54ea3cae65b223",
+  "source_release_commit": "8f38575c2d6dc142abe4fe159a299edc9354b8db",
   "previous_production": {
     "automatic_job": "b7d487f997df49d9a3d6c6bb0f42aca7",
     "manager_job": "9588e292f20f4b8b81cc80db1b8bd9ac",

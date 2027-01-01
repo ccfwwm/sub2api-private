@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { mediaPhase } from './mediaPhase'
 import { useI18n } from 'vue-i18n'
 import { amountText, netUnits } from './mediaBilling'
@@ -46,17 +46,34 @@ const artifactBusy = ref(''), artifactErrors = ref<Record<string, string>>({})
 let sequence = 0
 let detailVersion = 0
 let refreshTimer: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => { sequence++; clearTimeout(refreshTimer) })
+let pendingVersion = 0
+function needsRefresh() {
+  return !!(props.taskId || props.record) && ['queued','submitting','in_progress','upstream_accepted','reconciling'].includes(current.value?.task.status ?? '')
+}
+function onVisibilityChange() {
+  clearTimeout(refreshTimer)
+  if (document.hidden || !needsRefresh() || pendingVersion) return
+  if (busy.value) scheduleRefresh()
+  else void loadDetails()
+}
+onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange))
+onBeforeUnmount(() => {
+  sequence++
+  clearTimeout(refreshTimer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+})
 async function loadDetails(initial = false) {
   const taskID = props.taskId || props.record?.task.id
   if (!taskID) return
   const generation = sequence, version = ++detailVersion, id = taskID
+  pendingVersion = version
   if (initial) loading.value = true
   try {
     const result = props.admin ? await mediaAPI.detail(id) : await mediaAPI.userDetail(id)
     if (generation === sequence && version === detailVersion) { review.value = result; error.value = '' }
-  } catch (e) { if (generation === sequence) error.value = (e as Error).message || tr('读取最新任务失败','Failed to read latest task') }
+  } catch (e) { if (generation === sequence && version === detailVersion) error.value = (e as Error).message || tr('读取最新任务失败','Failed to read latest task') }
   finally {
+    if (pendingVersion === version) pendingVersion = 0
     if (generation === sequence) {
       loading.value = false
       clearTimeout(refreshTimer)
@@ -66,7 +83,7 @@ async function loadDetails(initial = false) {
 }
 function scheduleRefresh() {
   clearTimeout(refreshTimer)
-  if (!(props.taskId || props.record) || !['queued','submitting','in_progress','upstream_accepted','reconciling'].includes(current.value?.task.status ?? '')) return
+  if (document.hidden || !needsRefresh()) return
   refreshTimer = setTimeout(() => { if (!busy.value && !document.hidden) void loadDetails(); else scheduleRefresh() }, 3000)
 }
 watch(() => [props.taskId || props.record?.task.id, props.admin], async () => {

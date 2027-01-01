@@ -81,6 +81,17 @@ const {
 }));
 
 const localeRef = vi.hoisted(() => ({ value: "zh-CN" }));
+const listAffiliateUsers = vi.hoisted(() => vi.fn().mockResolvedValue({ items: [], total: 0 }));
+
+vi.mock("@/api/admin/affiliates", () => ({
+  default: { listUsers: listAffiliateUsers },
+  affiliatesAPI: { listUsers: listAffiliateUsers },
+}));
+
+vi.mock("vue-router", async (importOriginal) => ({
+  ...await importOriginal<typeof import("vue-router")>(),
+  useRoute: () => ({ query: {} }),
+}));
 
 vi.mock("@/api/wechatSupport", () => ({
   wechatSupportAPI: {
@@ -112,6 +123,7 @@ vi.mock("@/api", () => ({
       updateUpstreamBillingProbeSettings,
       getOllamaCloudUsageSettings,
       updateOllamaCloudUsageSettings,
+      getOpenCodeGoUsageSettings: vi.fn().mockResolvedValue({ enabled: false }),
     },
     groups: {
       getAll: getGroups,
@@ -152,6 +164,7 @@ vi.mock("@/composables/useClipboard", () => ({
 
 vi.mock("@/utils/apiError", () => ({
   extractApiErrorMessage: () => "error",
+  extractI18nErrorMessage: () => "error",
 }));
 
 vi.mock("vue-i18n", async () => {
@@ -562,6 +575,7 @@ function mountView() {
     global: {
       stubs: {
         AppLayout: AppLayoutStub,
+        RouterLink: true,
         AdminAccessKeysSettings: true,
         Select: SelectStub,
         Toggle: ToggleStub,
@@ -643,6 +657,7 @@ describe("admin SettingsView email domain quota copy", () => {
 
 describe("admin SettingsView payment visible method controls", () => {
   beforeEach(() => {
+    listAffiliateUsers.mockClear();
     getSettings.mockReset();
     updateSettings.mockReset();
     getWebSearchEmulationConfig.mockReset();
@@ -735,6 +750,113 @@ describe("admin SettingsView payment visible method controls", () => {
     adminSettingsFetch.mockResolvedValue(undefined);
   });
 
+  it("mounts each tab on demand and keeps edited values without refetching", async () => {
+    getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, affiliate_enabled: true });
+    const wrapper = mountView();
+    await flushPromises();
+    expect(getSettings).toHaveBeenCalledTimes(1);
+    for (const read of [getAdminApiKey, getGroups, getProviders, getUpstreamBillingProbeSettings,
+      getWebSearchEmulationConfig, listProxies, listAffiliateUsers]) {
+      expect(read).not.toHaveBeenCalled();
+    }
+    expect(wrapper.find("backup-settings-stub").exists()).toBe(false);
+    await wrapper.get('[data-testid="compact-home-toggle"]').setValue(true);
+    await openSecurityTab(wrapper);
+    await wrapper.get('[data-testid="panel-rate-limit-user-rpm"]').setValue("123");
+    await openUsersTab(wrapper);
+    await openSecurityTab(wrapper);
+    expect(getGroups).toHaveBeenCalledTimes(1);
+    expect(getAdminApiKey).toHaveBeenCalledTimes(1);
+    expect(wrapper.get<HTMLInputElement>('[data-testid="panel-rate-limit-user-rpm"]').element.value).toBe("123");
+    await wrapper.get("#settings-tab-features").trigger("click");
+    await flushPromises();
+    expect(listAffiliateUsers).toHaveBeenCalledTimes(1);
+    await wrapper.get("#settings-tab-backup").trigger("click");
+    expect(wrapper.find("backup-settings-stub").exists()).toBe(true);
+    await wrapper.get("form").trigger("submit.prevent");
+    expect(updateSettings).not.toHaveBeenCalled();
+    await wrapper.get("#settings-tab-general").trigger("click");
+    expect(wrapper.get<HTMLInputElement>('[data-testid="compact-home-toggle"]').element.checked).toBe(true);
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("isolates a failed gateway read, retries only that card, and saves only edited search settings", async () => {
+    getWebSearchEmulationConfig.mockRejectedValueOnce({ status: 503 });
+    const wrapper = mountView();
+    await flushPromises();
+    await openGatewayTab(wrapper);
+    const card = wrapper.get('[data-testid="web-search-settings"]');
+    expect(card.find(".toggle-stub").exists()).toBe(false);
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled();
+    await card.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+    expect(getWebSearchEmulationConfig).toHaveBeenCalledTimes(2);
+    expect(getUpstreamBillingProbeSettings).toHaveBeenCalledTimes(1);
+    expect(listProxies).not.toHaveBeenCalled();
+    await card.get(".toggle-stub").setValue(true);
+    await card.get("button").trigger("click");
+    await flushPromises();
+    expect(listProxies).toHaveBeenCalledTimes(1);
+    await wrapper.get("#settings-tab-general").trigger("click");
+    updateWebSearchEmulationConfig.mockRejectedValueOnce({ status: 500 });
+    showSuccess.mockClear();
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(showSuccess).not.toHaveBeenCalled();
+    await openGatewayTab(wrapper);
+    expect(card.get<HTMLInputElement>(".toggle-stub").element.checked).toBe(true);
+    expect(getWebSearchEmulationConfig).toHaveBeenCalledTimes(2);
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateWebSearchEmulationConfig).toHaveBeenCalledTimes(2);
+    expect(updateWebSearchEmulationConfig).toHaveBeenLastCalledWith({
+      enabled: true, providers: [expect.objectContaining({ type: "brave" })],
+    });
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateWebSearchEmulationConfig).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+
+  it("keeps other tabs usable while a gateway request is pending", async () => {
+    let finish!: (value: object) => void;
+    getWebSearchEmulationConfig.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const wrapper = mountView();
+    await flushPromises();
+    await openGatewayTab(wrapper);
+    await wrapper.get("#settings-tab-general").trigger("click");
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    expect(updateWebSearchEmulationConfig).not.toHaveBeenCalled();
+    finish({ enabled: true, providers: [] });
+    await flushPromises();
+    await openGatewayTab(wrapper);
+    expect(wrapper.get<HTMLInputElement>('[data-testid="web-search-settings"] .toggle-stub').element.checked).toBe(true);
+    expect(getWebSearchEmulationConfig).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  it("retries a failed main read without making defaults editable", async () => {
+    getSettings.mockRejectedValueOnce(new Error("Unavailable"));
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.find("form").exists()).toBe(false);
+    await wrapper.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+    expect(wrapper.find("form").exists()).toBe(true);
+    expect(getSettings).toHaveBeenCalledTimes(2);
+    expect(getAdminApiKey).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
   it("loads and saves the open button visibility for each custom menu", async () => {
     const menuItems = [
       { id: "docs", label: "Docs", url: "https://example.com/docs", icon_svg: "", visibility: "user", sort_order: 0 },
@@ -790,6 +912,7 @@ describe("admin SettingsView payment visible method controls", () => {
 
     const wrapper = mountView();
     await flushPromises();
+    await openSecurityTab(wrapper);
 
     expect(getPanelRateLimitSettings).toHaveBeenCalled();
     expect(wrapper.text()).toContain("admin.settings.panelRateLimit.title");
@@ -1505,6 +1628,7 @@ describe("admin SettingsView payment visible method controls", () => {
       global: {
         stubs: {
           AppLayout: AppLayoutStub,
+          RouterLink: true,
           Select: SelectStub,
           Toggle: ToggleStub,
           Icon: true,
@@ -1533,6 +1657,7 @@ describe("admin SettingsView payment visible method controls", () => {
     const wrapper = mountView();
 
     await flushPromises();
+    await openGatewayTab(wrapper);
 
     expect(wrapper.text()).toContain("OpenAI 实验调度策略");
     expect(wrapper.text()).toContain(
@@ -1695,6 +1820,7 @@ describe("admin SettingsView payment visible method controls", () => {
     });
     const wrapper = mountView();
     await flushPromises();
+    await openGatewayTab(wrapper);
     const input = wrapper.get('[data-testid="openai-oauth-scheduling-rate-multiplier"]');
     expect(input.attributes("required")).toBeUndefined();
     await input.setValue("");
@@ -1725,6 +1851,7 @@ describe("admin SettingsView payment visible method controls", () => {
     });
     const wrapper = mountView();
     await flushPromises();
+    await openGatewayTab(wrapper);
     const input = wrapper.get<HTMLInputElement>('[data-testid="openai-oauth-scheduling-rate-multiplier"]');
     expect(input.element.value).toBe("");
     await wrapper.find("form").trigger("submit.prevent");
@@ -1738,6 +1865,7 @@ describe("admin SettingsView payment visible method controls", () => {
     const wrapper = mountView();
 
     await flushPromises();
+    await openGatewayTab(wrapper);
     expect(
       wrapper.find('[data-testid="openai-oauth-scheduling-rate-multiplier"]').exists(),
     ).toBe(false);
@@ -1842,8 +1970,10 @@ describe("admin SettingsView payment visible method controls", () => {
         },
       },
       setup(props) {
-        receivedProviders = props.providers as Array<Record<string, unknown>>;
-        return () => h("div", { class: "provider-list-capture" });
+        return () => {
+          receivedProviders = props.providers as Array<Record<string, unknown>>;
+          return h("div", { class: "provider-list-capture" });
+        };
       },
     });
 
@@ -1851,6 +1981,7 @@ describe("admin SettingsView payment visible method controls", () => {
       global: {
         stubs: {
           AppLayout: AppLayoutStub,
+          RouterLink: true,
           Select: SelectStub,
           Toggle: ToggleStub,
           Icon: true,

@@ -73,6 +73,23 @@ describe('ProfileView', () => {
     })
   })
 
+  it('retries only failed settings without refreshing the loaded profile again', async () => {
+    fetchPublicSettingsMock.mockResolvedValueOnce(null)
+    const wrapper = mount(ProfileView, {
+      global: { stubs: {
+        AppLayout: { template: '<div><slot /></div>' },
+        ProfileInfoCard: true, ProfilePasswordForm: true, ProfilePasskeyCard: true, ProfileTotpCard: true,
+      } },
+    })
+    await flushPromises()
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(refreshUserMock).toHaveBeenCalledTimes(1)
+    expect(fetchPublicSettingsMock).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('renders the simplified single-column profile shell without separate stat cards', async () => {
     const wrapper = mount(ProfileView, {
       global: {

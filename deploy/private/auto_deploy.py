@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 import uuid
-from controller import IMAGE, REPO, VERSION, CommandError, atomic_json, file_hash, run, validate_manifest, manifest_images
+from controller import IMAGE, REPO, VERSION, CommandError, atomic_json, file_hash, run, validate_manifest, manifest_images, docs_revision
 from manage import STATE, Manager, inspect, read
 
 AUTO = STATE / 'automatic'
@@ -186,7 +186,7 @@ def worker(job):
             if docs_image:
                 docs_identity = inspect(docs_image)
                 docs_labels = docs_identity['Config'].get('Labels', {})
-                if docs_identity['Os'] != 'linux' or docs_identity['Architecture'] != 'amd64' or docs_labels.get('org.opencontainers.image.revision') != manifest['commit']:
+                if docs_identity['Os'] != 'linux' or docs_identity['Architecture'] != 'amd64' or docs_labels.get('org.opencontainers.image.revision') != docs_revision(manifest):
                     raise ValueError('documentation image source or architecture mismatch')
             if current == job['version']:
                 verify_online(job['version'], identity['Id'])

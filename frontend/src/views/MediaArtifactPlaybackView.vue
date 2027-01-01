@@ -13,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/icons/Icon.vue'
@@ -29,7 +29,11 @@ const tr = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
 const loading = ref(true)
 const error = ref('')
 
-onMounted(async () => {
+watch([() => route.params.taskId, () => route.params.artifactKey], async (_, __, onCleanup) => {
+  let active = true
+  onCleanup(() => { active = false })
+  loading.value = true
+  error.value = ''
   const taskId = String(route.params.taskId || '')
   const artifactKey = String(route.params.artifactKey || '')
   if (!taskId || !artifactKey) {
@@ -39,11 +43,13 @@ onMounted(async () => {
   }
   try {
     const access = await mediaAPI.artifactAccess(taskId, artifactKey, authStore.isAdmin)
+    if (!active) return
     const target = /^https?:\/\//i.test(access.url) ? access.url : buildApiUrl(access.url)
     window.location.replace(target)
   } catch (e) {
+    if (!active) return
     error.value = (e as Error).message || tr('媒体暂时不可用，请返回后刷新任务列表', 'The media is unavailable. Return and refresh the task list.')
     loading.value = false
   }
-})
+}, { immediate: true })
 </script>

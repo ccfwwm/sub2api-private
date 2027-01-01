@@ -1,4 +1,14 @@
 export default {
+  recovery: {
+    slow: 'The page is taking longer than usual to load.',
+    settings: 'Could not load login settings. Please try again.',
+    captcha: 'Could not load verification. Please try again.',
+    retry: 'Retry',
+    network: 'Could not load this page. Check your connection and try again.',
+    changed: 'The site version changed. Save your work before reloading.',
+    reload: 'Reload page',
+    dismiss: 'Dismiss',
+  },
   serviceBilling: {
     pilot_user: "Pilot user ID (empty allows all users)",
     can_adjust: "Allow service adjustments",
@@ -303,6 +313,11 @@ export default {
 
   // Auth
   auth: {
+    totp: {
+      loginTitle: 'Two-Factor Authentication',
+      loginHint: 'Enter the 6-digit code from your authenticator app',
+      loginFailed: 'Verification failed, please try again',
+    },
     portal: {
       headline: 'Bring AI into your workflow',
       caption: 'Manage API keys, connect to models and track usage for every request.',

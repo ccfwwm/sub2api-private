@@ -24,16 +24,20 @@
 
     <!-- 加载/错误/空 -->
     <div v-if="loading" class="flex min-h-[240px] items-center justify-center">
-      <div class="h-8 w-8 animate-spin rounded-full border-2 border-primary-600/25 border-t-primary-600 dark:border-primary-400/25 dark:border-t-primary-400"></div>
+      <LoadingSpinner />
     </div>
     <div
       v-else-if="error"
+      role="alert"
       class="rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center text-sm text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
     >
       {{ t('modelPlaza.loadFailed') }}
+      <button type="button" class="btn btn-secondary ml-3" @click="$emit('retry')">{{ t('recovery.retry') }}</button>
     </div>
     <template v-else>
-      <p v-if="response?.notices?.includes('media_catalog_partial_unavailable')" role="status" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{{ t('modelPlaza.partialUnavailable') }}</p>
+      <p v-if="response?.notices?.includes('media_catalog_partial_unavailable')" role="status" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{{ t('modelPlaza.partialUnavailable') }}
+        <button type="button" class="ml-3 underline" @click="$emit('retry')">{{ t('recovery.retry') }}</button>
+      </p>
       <!-- 筛选区:平台 → 分组 → 倍率 -->
       <PlazaFilterBar
         :platforms="platforms"
@@ -50,7 +54,7 @@
       />
 
       <!-- 分组分节的模型清单(默认按生效倍率升序) -->
-      <div v-if="filteredGroups.length > 0" class="space-y-5">
+      <div v-if="filteredGroups.length > 0" class="plaza-groups space-y-5">
         <PlazaGroupSection v-for="g in filteredGroups" :key="g.id" :group="g" />
       </div>
       <div
@@ -68,12 +72,14 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PlazaFilterBar from './PlazaFilterBar.vue'
 import PlazaGroupSection from './PlazaGroupSection.vue'
 import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
 import { useAuthStore } from '@/stores/auth'
 
+defineEmits<{ retry: [] }>()
 const props = defineProps<{
   response: ModelPlazaResponse | null
   loading: boolean
@@ -155,6 +161,12 @@ const filteredGroups = computed(() => {
 </script>
 
 <style scoped>
+/* Keep native find-in-page and deep linking while skipping offscreen layout. */
+.plaza-groups > section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 360px;
+}
+
 .plaza-description {
   line-height: 1.7;
   overflow-wrap: anywhere;

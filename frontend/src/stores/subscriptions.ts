@@ -82,17 +82,20 @@ export const useSubscriptionStore = defineStore('subscriptions', () => {
     return activePromise
   }
 
+  function refreshVisible() {
+    if (!document.hidden && !loading.value) {
+      void fetchActiveSubscriptions().catch(error => console.warn('Subscription polling failed:', error))
+    }
+  }
+
   /**
-   * Start auto-refresh polling 
+   * Start auto-refresh polling
    */
   function startPolling() {
     if (pollerInterval) return
 
-    pollerInterval = setInterval(() => {
-      fetchActiveSubscriptions(true).catch((error) => {
-        console.error('Subscription polling failed:', error)
-      })
-    }, 5 * 60 * 1000)
+    document.addEventListener('visibilitychange', refreshVisible)
+    pollerInterval = setInterval(refreshVisible, 5 * 60 * 1000)
   }
 
   /**
@@ -100,6 +103,7 @@ export const useSubscriptionStore = defineStore('subscriptions', () => {
    */
   function stopPolling() {
     if (pollerInterval) {
+      document.removeEventListener('visibilitychange', refreshVisible)
       clearInterval(pollerInterval)
       pollerInterval = null
     }

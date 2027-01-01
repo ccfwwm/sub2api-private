@@ -36,7 +36,7 @@
         <AvailableChannelsTable
           :columns="columnLabels"
           :rows="filteredChannels"
-          :loading="loading"
+          :loading="loading && !channels.length"
           :user-group-rates="userGroupRates"
           pricing-key-prefix="availableChannels.pricing"
           :no-pricing-label="t('availableChannels.noPricing')"
@@ -49,7 +49,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
@@ -63,7 +63,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 const { t } = useI18n()
 const appStore = useAppStore()
 
-const channels = ref<UserAvailableChannel[]>([])
+const channels = shallowRef<UserAvailableChannel[]>([])
 const userGroupRates = ref<Record<number, number>>({})
 const loading = ref(false)
 const searchQuery = ref('')
@@ -102,26 +102,30 @@ const filteredChannels = computed(() => {
     .filter((ch): ch is UserAvailableChannel => ch !== null)
 })
 
+let request: AbortController | undefined
 async function loadChannels() {
+  if (loading.value) return
+  request?.abort()
+  request = new AbortController()
+  const { signal } = request
   loading.value = true
+  // The optional personal-rate badge must not hold back a ready catalog.
+  const rates = userGroupsAPI.getUserGroupRates(signal).catch(() => ({}))
   try {
-    // 渠道列表和用户专属倍率并发拉取。专属倍率失败不阻塞渠道展示——
-    // 失败时只是无法渲染专属倍率角标，降级为仅显示默认倍率。
-    const [list, rates] = await Promise.all([
-      userChannelsAPI.getAvailable(),
-      userGroupsAPI.getUserGroupRates().catch((err: unknown) => {
-        console.error('Failed to load user group rates:', err)
-        return {} as Record<number, number>
-      }),
-    ])
+    const list = await userChannelsAPI.getAvailable({ signal })
+    if (signal.aborted) return
     channels.value = list
-    userGroupRates.value = rates
+    userGroupRates.value = {}
+    void rates.then((result) => {
+      if (!signal.aborted) userGroupRates.value = result
+    })
   } catch (err: unknown) {
-    appStore.showError(extractApiErrorMessage(err, t('common.error')))
+    if (!signal.aborted) appStore.showError(extractApiErrorMessage(err, t('common.error')))
   } finally {
-    loading.value = false
+    if (!signal.aborted) loading.value = false
   }
 }
 
+onBeforeUnmount(() => request?.abort())
 onMounted(loadChannels)
 </script>

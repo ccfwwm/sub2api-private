@@ -175,7 +175,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as api from '@/api/admin/loginProtection'
 import type { LoginIPBan, LoginProtectionSettings } from '@/api/admin/loginProtection'
@@ -188,6 +188,7 @@ import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import { isStepUpCancelled, useStepUp } from '@/composables/useStepUp'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
+const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true })
 const { t, locale } = useI18n()
 const stepUp = useStepUp()
 const settings = ref<LoginProtectionSettings | null>(null)
@@ -272,7 +273,7 @@ async function loadSettings() {
 }
 
 async function loadBans() {
-  if (disposed) return
+  if (disposed || !props.active || document.hidden) return
   clearTimeout(poll)
   const request = ++listRequest
   bansLoading.value = true
@@ -423,10 +424,29 @@ async function deleteAllowlistEntry() {
   }
 }
 
-onMounted(reload)
+let initialized = false
+function handleVisibility() {
+  if (!props.active || document.hidden) {
+    listRequest++
+    bansLoading.value = false
+    clearTimeout(poll)
+  } else if (!initialized) {
+    initialized = true
+    void reload()
+  } else if (!busy.value && !allowlistBusy.value) {
+    // Resume the live ban status without replacing the editable policy.
+    void loadBans()
+  }
+}
+watch(() => props.active, handleVisibility)
+onMounted(() => {
+  document.addEventListener('visibilitychange', handleVisibility)
+  handleVisibility()
+})
 onUnmounted(() => {
   disposed = true
   listRequest++
   clearTimeout(poll)
+  document.removeEventListener('visibilitychange', handleVisibility)
 })
 </script>

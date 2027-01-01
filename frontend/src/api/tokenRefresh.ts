@@ -114,6 +114,8 @@ async function waitForPeerRefresh(
   deadline = Date.now() + PEER_REFRESH_WAIT_MS
 ): Promise<RefreshTokenResponse | null> {
   while (Date.now() < deadline) {
+    // Sign-out or account replacement invalidates this attempt immediately.
+    if (!localStorage.getItem(REFRESH_TOKEN_KEY) || getStoredUserID() !== snapshot.userID) return null
     const peerResult = readPeerRefreshResult(snapshot, failedAccessToken)
     if (peerResult) {
       return peerResult
@@ -171,8 +173,12 @@ async function requestTokenPair(
     // wait through the shared request deadline before treating the session as expired. Transient
     // non-4xx failures retain the short reconciliation window.
     const responseStatus = (error as { response?: { status?: unknown } }).response?.status
+    // Only an ambiguous rejection can be a lost rotation race. An explicitly
+    // expired token cannot win, and a 429 should leave the session retryable.
+    const reason = (error as { response?: { data?: { reason?: string } } }).response?.data?.reason
     const isTokenRejection =
-      typeof responseStatus === 'number' && responseStatus >= 400 && responseStatus < 500
+      typeof responseStatus === 'number' && responseStatus >= 400 && responseStatus < 500 &&
+      responseStatus !== 429 && reason !== 'REFRESH_TOKEN_EXPIRED'
     const peerResult = await waitForPeerRefresh(
       snapshot,
       failedAccessToken,
@@ -190,6 +196,9 @@ async function requestTokenPair(
 async function runRefresh(options: RefreshAuthTokensOptions): Promise<RefreshTokenResponse> {
   const snapshot = readAuthSnapshot()
   const refresh = async (mayHaveUncoordinatedPeer = false): Promise<RefreshTokenResponse> => {
+    if (!localStorage.getItem(REFRESH_TOKEN_KEY) || getStoredUserID() !== snapshot.userID) {
+      throw new Error('Session changed during token refresh')
+    }
     const peerResult = readPeerRefreshResult(snapshot, options.failedAccessToken)
     if (peerResult) {
       return peerResult

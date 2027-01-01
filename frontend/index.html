@@ -6,9 +6,31 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sub2API - AI API Gateway</title>
+    <style>
+      #boot { position:fixed; inset:0; display:grid; place-content:center; gap:16px; text-align:center; color:#334155; background:#f8fafc; font:15px/1.6 system-ui,sans-serif }
+      #boot a { color:#0369a1; text-decoration:underline; padding:8px }
+      #boot .track { overflow:hidden; width:clamp(160px,45vw,280px); height:4px; margin:auto; border-radius:4px; background:#94a3b844 }
+      #boot .track::before { content:''; display:block; height:100%; width:42%; background:#0ea5e9; animation:boot-slide 1.4s ease-in-out infinite alternate }
+      #boot .retry { animation:boot-wait 8s step-end }
+      #boot.failed .retry, #boot:focus-within .retry { animation:none }
+      #boot.failed .track, #boot.failed .pending, #boot:not(.failed) .failure { display:none }
+      @keyframes boot-slide { to { transform:translateX(140%) } }
+      @keyframes boot-wait { from { visibility:hidden } to { visibility:visible } }
+      @media (prefers-color-scheme:dark) { #boot { color:#e2e8f0; background:#0f172a } #boot a { color:#7dd3fc } }
+      @media (prefers-reduced-motion:reduce) { #boot .track::before { animation:none; width:100% } }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div id="boot">
+        <div role="status">
+          <span class="pending">正在加载 · Loading…</span>
+          <span class="failure">页面加载失败 · Could not load this page</span>
+        </div>
+        <div class="track" aria-hidden="true"></div>
+        <div class="retry"><a href="">重新加载 · Reload</a></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

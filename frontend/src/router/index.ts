@@ -13,6 +13,7 @@ import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
+import { clearNavigationProblem, reportNavigationProblem } from './recovery'
 
 /**
  * Route definitions with lazy loading
@@ -821,6 +822,7 @@ let authInitialized = false
 // 初始化导航加载状态和预加载
 const navigationLoading = useNavigationLoadingState()
 // 延迟初始化预加载，传入 router 实例
+let prefetchDelay: ReturnType<typeof setTimeout> | undefined
 let routePrefetch: ReturnType<typeof useRoutePrefetch> | null = null
 const BACKEND_MODE_ALLOWED_PATHS = ['/media-capabilities', '/login', '/key-usage', '/setup', '/payment/result', '/payment/airwallex', '/legal']
 const BACKEND_MODE_CALLBACK_PATHS = [
@@ -852,6 +854,8 @@ function isBackendModePublicRouteAllowed(path: string, hasPendingAuthSession: bo
 
 router.beforeEach(async (to, _from, next) => {
   // 开始导航加载状态
+  clearTimeout(prefetchDelay)
+  routePrefetch?.cancelPendingPrefetch?.()
   navigationLoading.startNavigation()
 
   const authStore = useAuthStore()
@@ -1053,47 +1057,29 @@ router.beforeEach(async (to, _from, next) => {
 /**
  * Navigation guard: End loading and trigger prefetch
  */
-router.afterEach((to) => {
+router.afterEach((to, _from, failure) => {
   // 结束导航加载状态
   navigationLoading.endNavigation()
+  if (failure) return
+  clearNavigationProblem()
 
   // 懒初始化预加载（首次导航时创建，传入 router 实例）
   if (!routePrefetch) {
     routePrefetch = useRoutePrefetch(router)
   }
-  // 触发路由预加载（在浏览器空闲时执行）
-  routePrefetch.triggerPrefetch(to)
+  // The first idle callback can run before the mounted view starts its
+  // primary requests. Give those a head start, cancelling on quick switches.
+  const delay = to.path === '/keys' ? 160 : 800
+  prefetchDelay = setTimeout(() => routePrefetch?.triggerPrefetch(to), delay)
 })
 
 /**
  * Navigation guard: Error handling
  * Handles dynamic import failures caused by deployment updates
  */
-router.onError((error) => {
-  console.error('Router error:', error)
-
-  // Check if this is a dynamic import failure (chunk loading error)
-  const isChunkLoadError =
-    error.message?.includes('Failed to fetch dynamically imported module') ||
-    error.message?.includes('Loading chunk') ||
-    error.message?.includes('Loading CSS chunk') ||
-    error.name === 'ChunkLoadError'
-
-  if (isChunkLoadError) {
-    // Avoid infinite reload loop by checking sessionStorage
-    const reloadKey = 'chunk_reload_attempted'
-    const lastReload = sessionStorage.getItem(reloadKey)
-    const now = Date.now()
-
-    // Allow reload if never attempted or more than 10 seconds ago
-    if (!lastReload || now - parseInt(lastReload) > 10000) {
-      sessionStorage.setItem(reloadKey, now.toString())
-      console.warn('Chunk load error detected, reloading page to fetch latest version...')
-      window.location.reload()
-    } else {
-      console.error('Chunk load error persists after reload. Please clear browser cache.')
-    }
-  }
+router.onError((error, to) => {
+  navigationLoading.endNavigation()
+  void reportNavigationProblem(error, to.fullPath, useAppStore().siteVersion)
 })
 
 export default router

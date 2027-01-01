@@ -42,6 +42,28 @@ func (r *apiKeyRepository) activeQuery() *dbent.APIKeyQuery {
 	return r.client.APIKey.Query().Where(apikey.DeletedAtIsNil())
 }
 
+func (r *apiKeyRepository) ListKeyOptions(ctx context.Context, userID, beforeID int64, search string, limit int) ([]service.APIKeyOption, error) {
+	query := r.activeQuery().Where(apikey.UserIDEQ(userID))
+	if beforeID > 0 {
+		query = query.Where(apikey.IDLT(beforeID))
+	}
+	if search != "" {
+		query = query.Where(apikey.NameContainsFold(search))
+	}
+	options := make([]service.APIKeyOption, 0, limit)
+	err := query.Order(dbent.Desc(apikey.FieldID)).Limit(limit).
+		Select(apikey.FieldID, apikey.FieldName).Scan(ctx, &options)
+	return options, err
+}
+
+func (r *apiKeyRepository) HasBatchImageKey(ctx context.Context, userID int64) (bool, error) {
+	return r.activeQuery().Where(
+		apikey.UserIDEQ(userID),
+		apikey.StatusEQ(service.StatusActive),
+		apikey.HasGroupWith(group.DeletedAtIsNil(), group.PlatformEQ(service.PlatformGemini), group.AllowBatchImageGenerationEQ(true)),
+	).Exist(ctx)
+}
+
 func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) error {
 	builder := r.client.APIKey.Create().
 		SetUserID(key.UserID).

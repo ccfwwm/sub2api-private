@@ -61,6 +61,7 @@ const showDetail = ref(false)
 const detailTarget = ref<UserMonitorView | null>(null)
 
 let abortController: AbortController | null = null
+let details: AbortController | undefined
 
 const autoRefresh = useAutoRefresh({
   storageKey: 'channel-status-auto-refresh',
@@ -88,6 +89,7 @@ const detailTitle = computed(() => {
 
 // ── Loaders ──
 async function reload(silent = false) {
+  details?.abort()
   if (abortController) abortController.abort()
   const ctrl = new AbortController()
   abortController = ctrl
@@ -96,9 +98,14 @@ async function reload(silent = false) {
     const res = await listChannelMonitorViews({ signal: ctrl.signal })
     if (ctrl.signal.aborted || abortController !== ctrl) return
     items.value = res.items || []
+    const active = new Set(items.value.map(item => item.id))
+    for (const id of Object.keys(detailCache)) {
+      if (!active.has(Number(id))) delete detailCache[Number(id)]
+    }
+    void ensureDetailsForWindow(true)
   } catch (err: unknown) {
     const e = err as { name?: string; code?: string }
-    if (e?.name === 'AbortError' || e?.code === 'ERR_CANCELED') return
+    if (ctrl.signal.aborted || e?.name === 'AbortError' || e?.code === 'ERR_CANCELED') return
     appStore.showError(extractApiErrorMessage(err, t('channelStatus.loadError')))
   } finally {
     if (abortController === ctrl) {
@@ -109,27 +116,41 @@ async function reload(silent = false) {
   }
 }
 
-async function refresh(silent = false) {
-  await reload(silent)
-  // After base reload, refresh any cached detail records so non-7d availability
-  // values stay in sync without forcing the user to switch tabs again.
-  if (currentWindow.value !== '7d') {
-    await Promise.all(items.value.map(it => loadDetail(it.id, true)))
-  }
+function refresh(silent = false) {
+  return reload(silent)
 }
 
-async function loadDetail(id: number, force = false) {
-  if (!force && detailCache[id]) return
-  try {
-    detailCache[id] = await fetchChannelMonitorDetail(id)
-  } catch (err: unknown) {
-    appStore.showError(extractApiErrorMessage(err, t('channelStatus.detailLoadError')))
+// One detail response covers both long windows. Bound concurrency so large
+// channel lists leave connections for navigation. Only report a failure once.
+async function ensureDetailsForWindow(force = false) {
+  if (currentWindow.value === '7d') {
+    details?.abort()
+    return
   }
-}
-
-async function ensureDetailsForWindow() {
-  if (currentWindow.value === '7d') return
-  await Promise.all(items.value.map(it => loadDetail(it.id)))
+  if (!force && details && !details.signal.aborted) return
+  details?.abort()
+  const controller = new AbortController()
+  details = controller
+  const { signal } = controller
+  const ids = items.value.map(item => item.id).filter(id => force || !detailCache[id])
+  let next = 0
+  let notified = false
+  async function worker() {
+    while (!signal.aborted && next < ids.length) {
+      const id = ids[next++]
+      try {
+        const result = await fetchChannelMonitorDetail(id, signal)
+        if (!signal.aborted) detailCache[id] = result
+      } catch (err) {
+        if (!signal.aborted && !notified) {
+          appStore.showError(extractApiErrorMessage(err, t('channelStatus.detailLoadError')))
+          notified = true
+        }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(3, ids.length) }, worker))
+  if (details === controller) details = undefined
 }
 
 // ── Handlers ──
@@ -148,10 +169,6 @@ function closeDetail() {
   detailTarget.value = null
 }
 
-watch(items, () => {
-  void ensureDetailsForWindow()
-})
-
 watch(
   () => appStore.cachedPublicSettings?.channel_monitor_enabled,
   (enabled) => {
@@ -168,6 +185,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  details?.abort()
   if (abortController) abortController.abort()
 })
 </script>

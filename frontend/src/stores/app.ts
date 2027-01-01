@@ -398,6 +398,7 @@ export const useAppStore = defineStore('app', () => {
 
     const request = apiRequest
       .then((data) => {
+        if (publicSettingsRequest !== request) return null
         applySettings(data)
         return data
       })
@@ -420,6 +421,9 @@ export const useAppStore = defineStore('app', () => {
    * Clear public settings cache
    */
   function clearPublicSettingsCache(): void {
+    publicSettingsRequest = null
+    publicSettingsLoading.value = false
+    if (typeof window !== 'undefined') delete window.__APP_CONFIG__
     publicSettingsLoaded.value = false
     cachedPublicSettings.value = null
   }

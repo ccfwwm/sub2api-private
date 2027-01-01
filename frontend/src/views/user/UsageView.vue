@@ -3,9 +3,17 @@
     <div class="space-y-6">
       <UsageStatsCards v-if="usageStats" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
 
-      <p v-else class="card p-4 text-sm text-gray-500" role="status">
-        {{ endpointStatsLoading ? t('common.loading') : t('usage.statsUnavailable') }}
-      </p>
+      <div v-else-if="endpointStatsLoading" role="status" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <span class="sr-only">{{ t('common.loading') }}</span>
+        <div v-for="n in 4" :key="n" class="card flex h-24 items-center gap-3 p-4 motion-safe:animate-pulse" aria-hidden="true">
+          <span class="h-9 w-9 rounded-lg bg-gray-100 dark:bg-dark-700" />
+          <div class="flex-1 space-y-2">
+            <div class="h-3 w-2/3 rounded bg-gray-100 dark:bg-dark-700" />
+            <div class="h-5 rounded bg-gray-100 dark:bg-dark-700" />
+          </div>
+        </div>
+      </div>
+      <UserReadError v-else class="card" data-testid="stats-failed" :message="t('usage.statsUnavailable')" @retry="loadStats" />
 
       <div class="space-y-4">
         <div class="card p-4">
@@ -18,7 +26,14 @@
                 @change="onDateRangeChange"
               />
             </div>
-            <div class="ml-auto flex items-center gap-2">
+            <button type="button" class="btn btn-secondary w-full justify-between gap-2 sm:ml-auto sm:w-auto"
+              data-testid="usage-charts-toggle" :aria-expanded="showCharts" @click="toggleCharts">
+              <Icon name="chart" size="sm" />
+              {{ t('userLoading.usageCharts') }}
+              <span>{{ showCharts ? t('common.collapse') : t('common.expand') }}</span>
+              <Icon :name="showCharts ? 'chevronUp' : 'chevronDown'" size="sm" />
+            </button>
+            <div v-if="showCharts" class="flex items-center gap-2">
               <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.granularity') }}:</span>
               <div class="w-28">
                 <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
@@ -27,10 +42,25 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <UserReadError
+          v-if="modelStatsFailed"
+          class="card"
+          data-testid="models-failed"
+          :message="t('userLoading.unavailable', { section: t('dashboard.modelDistribution') })"
+          @retry="loadModelStats"
+        />
+        <UserReadError
+          v-if="showCharts && chartsFailed"
+          class="card"
+          data-testid="charts-failed"
+          :message="t('userLoading.unavailable', { section: t('dashboard.tokenUsageTrend') })"
+          @retry="loadChartData"
+        />
+        <div v-if="showCharts" class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <ModelDistributionChart
+            v-if="!modelStatsFailed"
             v-model:metric="modelDistributionMetric"
-            :model-stats="requestedModelStats"
+            :model-stats="requestedModelStats || []"
             :loading="modelStatsLoading"
             :show-source-toggle="false"
             :show-metric-toggle="true"
@@ -40,24 +70,23 @@
             :end-date="endDate"
           />
           <GroupDistributionChart
+            v-if="groupStats || !chartsFailed"
             v-model:metric="groupDistributionMetric"
-            :group-stats="groupStats"
-            :loading="chartsLoading"
+            :group-stats="groupStats || []"
+            :loading="chartsLoading && !groupStats"
             :show-metric-toggle="true"
             :enable-breakdown="false"
             :show-account-cost="false"
             :start-date="startDate"
             :end-date="endDate"
           />
-        </div>
-
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <EndpointDistributionChart
+            v-if="usageStats || endpointStatsLoading"
             v-model:source="endpointDistributionSource"
             v-model:metric="endpointDistributionMetric"
-            :endpoint-stats="inboundEndpointStats"
-            :upstream-endpoint-stats="upstreamEndpointStats"
-            :endpoint-path-stats="endpointPathStats"
+            :endpoint-stats="usageStats?.endpoints || []"
+            :upstream-endpoint-stats="[]"
+            :endpoint-path-stats="[]"
             :loading="endpointStatsLoading"
             :show-source-toggle="false"
             :show-metric-toggle="true"
@@ -67,7 +96,7 @@
             :start-date="startDate"
             :end-date="endDate"
           />
-          <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
+          <TokenUsageTrend v-if="!chartsFailed" :trend-data="trendData || []" :loading="chartsLoading" />
         </div>
 
         <section class="card min-w-0 p-4">
@@ -99,7 +128,7 @@
                 <span class="whitespace-nowrap text-xs text-gray-500 dark:text-dark-300">{{ t('usage.keyCosts.daily') }}</span>
               </div>
               <div class="min-w-0 flex-1 sm:w-56">
-                <Select v-model="filters.api_key_id" :placeholder="t('usage.allApiKeys')" searchable :options="apiKeyOptions" @change="applyFilters" />
+                <Select v-model="filters.api_key_id" :placeholder="t('usage.allApiKeys')" :options="apiKeyOptions" v-bind="keySelector" @change="applyFilters" />
               </div>
               <button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="refreshData">
                 <Icon name="refresh" size="sm" /> {{ t('common.refresh') }}
@@ -120,16 +149,16 @@
       <div class="card overflow-hidden">
         <div class="flex flex-wrap border-b border-gray-200 px-2 dark:border-dark-700 sm:px-4">
           <router-link class="tab" to="/service-billing">{{ t('nav.serviceUsage') }}</router-link>
-          <button class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">{{ t('usage.tabs.usage') }}</button>
-          <button v-if="errorViewEnabled" class="tab" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">{{ t('usage.tabs.errors') }}</button>
-          <button class="tab" :class="{ 'tab-active': activeTab === 'media' }" @click="mediaMounted = true; activeTab = 'media'">{{ t('usage.tabs.media') }}</button>
+          <button class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="switchTab('usage')">{{ t('usage.tabs.usage') }}</button>
+          <button v-if="errorViewEnabled" class="tab" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchTab('errors')">{{ t('usage.tabs.errors') }}</button>
+          <button class="tab" :class="{ 'tab-active': activeTab === 'media' }" @click="switchTab('media')">{{ t('usage.tabs.media') }}</button>
         </div>
       <div v-show="activeTab !== 'media'" class="p-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-end gap-4">
             <div class="w-full sm:w-auto sm:min-w-[220px]">
               <label class="input-label">{{ t('usage.errors.keyName') }}</label>
-              <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
+              <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" v-bind="keySelector" @change="applyErrorFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[220px]">
               <label class="input-label">{{ t('usage.errors.model') }}</label>
@@ -155,15 +184,16 @@
           <div v-else class="flex flex-1 flex-wrap items-end gap-4">
             <div class="w-full sm:w-auto sm:min-w-[220px]">
               <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
-              <Select v-model="filters.api_key_id" :placeholder="t('usage.allApiKeys')" :options="apiKeyOptions" @change="applyFilters" />
+              <Select v-model="filters.api_key_id" :placeholder="t('usage.allApiKeys')" :options="apiKeyOptions" v-bind="keySelector" @change="applyFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[220px]">
               <label class="input-label">{{ t('usage.model') }}</label>
-              <Select v-model="filters.model" :options="modelOptions" searchable @change="applyFilters" />
+              <Select v-model="filters.model" :options="modelOptions" searchable @open="loadModelStats" @change="applyFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[200px]">
               <label class="input-label">{{ t('admin.usage.group') }}</label>
-              <Select v-model="filters.group_id" :options="groupOptions" searchable @change="applyFilters" />
+              <Select v-model="filters.group_id" :options="groupOptions" searchable @open="loadGroups" @change="applyFilters" />
+              <UserReadError v-if="groupsFailed" data-testid="groups-failed" :message="t('userLoading.unavailable', { section: t('admin.usage.group') })" @retry="loadGroups" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[180px]">
               <label class="input-label">{{ t('usage.type') }}</label>
@@ -184,7 +214,7 @@
           </div>
 
           <div class="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
-            <button type="button" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading" class="btn btn-secondary">
+            <button type="button" @click="activeTab === 'errors' ? loadErrors() : refreshData()" :disabled="activeTab === 'errors' ? errorLoading : loading" class="btn btn-secondary">
               {{ t('common.refresh') }}
             </button>
             <button type="button" @click="resetFilters" class="btn btn-secondary">
@@ -218,7 +248,7 @@
                 </button>
               </div>
             </div>
-            <button v-if="activeTab !== 'errors'" type="button" @click="exportToCSV" :disabled="exporting" class="btn btn-primary">
+            <button v-if="activeTab !== 'errors'" type="button" @click="exportToCSV" :disabled="exporting || loading || logsFailed" class="btn btn-primary">
               {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
             </button>
           </div>
@@ -226,7 +256,9 @@
       </div>
 
       <template v-if="activeTab === 'usage'">
+        <UserReadError v-if="logsFailed" data-testid="logs-failed" :message="t('usage.failedToLoad')" @retry="loadLogs" />
         <UsageTable
+          v-else
           flat
           :data="usageLogs"
           :loading="loading"
@@ -234,8 +266,8 @@
           :server-side-sort="true"
           :show-account-billing="false"
           :show-upstream-endpoint="false"
-          default-sort-key="created_at"
-          default-sort-order="desc"
+          :default-sort-key="sortState.sort_by"
+          :default-sort-order="sortState.sort_order"
           @sort="handleSort"
           @ipGeoBatchFailed="handleIpGeoBatchFailed"
         />
@@ -250,6 +282,12 @@
         />
       </template>
 
+      <UserReadError
+        v-else-if="activeTab === 'errors' && errorViewEnabled && errorsFailed"
+        data-testid="errors-failed"
+        :message="t('usage.errors.failedToLoad')"
+        @retry="loadErrors"
+      />
       <UserErrorRequestsTable
         v-else-if="activeTab === 'errors' && errorViewEnabled"
         :rows="errorRows"
@@ -257,6 +295,8 @@
         :loading="errorLoading"
         :page="errorPage"
         :page-size="errorPageSize"
+        :sort-by="errorSortBy"
+        :sort-order="errorSortOrder"
         :visible-column-keys="errVisibleColumnKeys"
         @sort="onErrorSort"
         @update:page="onErrorPage"
@@ -276,28 +316,23 @@ import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
+import type { KeyOption } from '@/api/keys'
+import UserReadError from '@/components/user/UserReadError.vue'
+import { useLazyPanel } from '@/components/user/useLazyPanel'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import MediaTaskHistory from '@/components/media/MediaTaskHistory.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'
-import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
-import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'
-import EndpointDistributionChart from '@/components/charts/EndpointDistributionChart.vue'
-import ApiKeyCosts from '@/components/charts/ApiKeyCosts.vue'
-import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
-import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
+import { defaultUsageFilters, getLast24HoursRangeDates, initialLogs, initialStats } from '@/router/initialData'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { monthWindowStart } from '@/utils/monthWindow'
 import { formatReasoningEffort } from '@/utils/format'
 import { getBillingModeLabel, getDisplayBillingMode as resolveDisplayBillingMode } from '@/utils/billingMode'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
 import type {
-  ApiKey,
-  EndpointStat,
   Group,
   GroupStat,
   ModelStat,
@@ -310,6 +345,14 @@ import type {
 import type { Column } from '@/components/common/types'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 
+const ModelDistributionChart = useLazyPanel(() => import('@/components/charts/ModelDistributionChart.vue'))
+const GroupDistributionChart = useLazyPanel(() => import('@/components/charts/GroupDistributionChart.vue'))
+const EndpointDistributionChart = useLazyPanel(() => import('@/components/charts/EndpointDistributionChart.vue'))
+const ApiKeyCosts = useLazyPanel(() => import('@/components/charts/ApiKeyCosts.vue'))
+const TokenUsageTrend = useLazyPanel(() => import('@/components/charts/TokenUsageTrend.vue'))
+const MediaTaskHistory = useLazyPanel(() => import('@/components/media/MediaTaskHistory.vue'))
+const UserErrorRequestsTable = useLazyPanel(() => import('@/components/user/UserErrorRequestsTable.vue'))
+
 const { t } = useI18n()
 const appStore = useAppStore()
 
@@ -320,17 +363,22 @@ const usageStats = ref<UsageStatsResponse | null>(null)
 const usageLogs = ref<UsageLog[]>([])
 const showKeyCosts = ref(false)
 const costRefreshId = ref(0)
-const trendData = ref<TrendDataPoint[]>([])
-const requestedModelStats = ref<ModelStat[]>([])
-const groupStats = ref<GroupStat[]>([])
-const inboundEndpointStats = ref<EndpointStat[]>([])
-const upstreamEndpointStats = ref<EndpointStat[]>([])
-const endpointPathStats = ref<EndpointStat[]>([])
+const CHARTS_PREFERENCE = 'user-usage-charts-expanded'
+const showCharts = ref(false)
+const trendData = ref<TrendDataPoint[] | null>(null)
+const requestedModelStats = ref<ModelStat[] | null>(null)
+const groupStats = ref<GroupStat[] | null>(null)
+const chartsFailed = ref(false)
+const modelStatsFailed = ref(false)
+const logsFailed = ref(false)
+const errorsFailed = ref(false)
+let logsReady = false
+let errorsReady = false
 
 const loading = ref(false)
 const chartsLoading = ref(false)
 const modelStatsLoading = ref(false)
-const endpointStatsLoading = ref(false)
+const endpointStatsLoading = ref(true)
 const exporting = ref(false)
 const errorRows = ref<UserErrorRequest[]>([])
 const errorLoading = ref(false)
@@ -380,23 +428,15 @@ const errorStatusOptions = computed<SelectOption[]>(() => [
 
 const applyErrorFilters = () => {
   errorPage.value = 1
+  errorTotal.value = 0
   void loadErrors()
 }
 
 let abortController: AbortController | null = null
-let chartReqSeq = 0
-let statsReqSeq = 0
-let errorReqSeq = 0
-let modelStatsReqSeq = 0
-
-const formatLocalDate = (date: Date): string =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-
-const getLast24HoursRangeDates = () => {
-  const end = new Date()
-  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000)
-  return { start: formatLocalDate(start), end: formatLocalDate(end) }
-}
+let chartController: AbortController | undefined
+let statsController: AbortController | undefined
+let errorController: AbortController | undefined
+let modelStatsController: AbortController | undefined
 
 const getGranularityForRange = (start: string, end: string): 'day' | 'hour' => {
   const startTime = new Date(`${start}T00:00:00`).getTime()
@@ -414,17 +454,11 @@ const groupDistributionMetric = ref<DistributionMetric>('tokens')
 const endpointDistributionMetric = ref<DistributionMetric>('tokens')
 const endpointDistributionSource = ref<EndpointSource>('inbound')
 const mediaMounted = ref(false)
-const activeTab = ref<'usage' | 'errors' | 'media'>('usage')
+type UsageTab = 'usage' | 'errors' | 'media'
+const activeTab = ref<UsageTab>('usage')
 const errorViewEnabled = computed(() => appStore.cachedPublicSettings?.allow_user_view_error_requests ?? false)
 
-const filters = ref<UsageQueryParams>({
-  start_date: startDate.value,
-  end_date: endDate.value,
-  request_type: undefined,
-  native_compaction_v2: null,
-  billing_type: null,
-  billing_mode: null,
-})
+const filters = ref<UsageQueryParams>(defaultUsageFilters(defaultRange))
 
 const pagination = reactive({
   page: 1,
@@ -466,8 +500,25 @@ const billingModeOptions = computed<SelectOption[]>(() => [
   { value: 'video', label: t('admin.usage.billingModeVideo') },
 ])
 
-const apiKeys = ref<ApiKey[]>([])
+const apiKeys = ref<KeyOption[]>([])
+const keySearch = ref<string>()
+const nextBeforeId = ref(0)
+const keyLoading = ref(false)
+const keyFailed = ref(false)
+let keyController: AbortController | undefined
+const keySelector = computed(() => ({
+  remote: true,
+  loading: keyLoading.value,
+  moreLabel: keyLoading.value ? t('userLoading.loadingKeys')
+    : keyFailed.value ? `${t('userLoading.keyLookupFailed')} · ${t('userLoading.retry')}`
+    : nextBeforeId.value ? t('userLoading.more') : undefined,
+  onOpen: () => loadKeyOptions(''),
+  onSearch: (query: string) => loadKeyOptions(query.trim()),
+  onLoadMore: () => loadKeyOptions(keySearch.value ?? '', true)
+}))
 const groups = ref<Group[]>([])
+const groupsLoading = ref(false)
+const groupsFailed = ref(false)
 const modelOptionValues = ref<string[]>([])
 
 const apiKeyOptions = computed<SelectOption[]>(() => [
@@ -477,10 +528,12 @@ const apiKeyOptions = computed<SelectOption[]>(() => [
 const groupOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('admin.usage.allGroups') },
   ...groups.value.map((group) => ({ value: group.id, label: group.name })),
+  ...(groupsLoading.value ? [{ value: '', label: t('common.loading'), disabled: true }] : []),
 ])
 const modelOptions = computed<SelectOption[]>(() => [
   { value: null, label: t('admin.usage.allModels') },
   ...modelOptionValues.value.map((model) => ({ value: model, label: model })),
+  ...(modelStatsLoading.value ? [{ value: '', label: t('common.loading'), disabled: true }] : []),
 ])
 
 const normalizedFilters = computed<UsageQueryParams>(() => {
@@ -517,87 +570,91 @@ const loadLogs = async () => {
   abortController?.abort()
   const controller = new AbortController()
   abortController = controller
+  usageLogs.value = []
+  logsReady = false
+  logsFailed.value = false
   loading.value = true
   try {
-    const res = await usageAPI.query(buildUsageListParams(pagination.page, pagination.page_size), {
-      signal: controller.signal,
-    })
+    const params = buildUsageListParams(pagination.page, pagination.page_size)
+    const firstPage = initialLogs.take(JSON.stringify(params), controller.signal)
+    const res = await (firstPage ?? usageAPI.query(params, { signal: controller.signal }))
     if (!controller.signal.aborted) {
       usageLogs.value = res.items
       pagination.total = res.total
+      logsReady = true
     }
-  } catch (error: any) {
-    if (error?.name !== 'AbortError' && error?.code !== 'ERR_CANCELED') {
-      appStore.showError(t('usage.failedToLoad'))
-    }
+  } catch {
+    if (!controller.signal.aborted) logsFailed.value = true
   } finally {
     if (abortController === controller) loading.value = false
   }
 }
 
 const loadStats = async () => {
-  const seq = ++statsReqSeq
+  statsController?.abort()
+  statsController = new AbortController()
+  const { signal } = statsController
   usageStats.value = null
   endpointStatsLoading.value = true
   try {
-    const stats = await usageAPI.getStats(normalizedFilters.value)
-    if (seq !== statsReqSeq) return
+    const params = normalizedFilters.value
+    const firstStats = initialStats.take(JSON.stringify(params), signal)
+    const stats = await (firstStats ?? usageAPI.getStats(params, undefined, signal))
+    if (signal.aborted) return
     usageStats.value = stats
-    inboundEndpointStats.value = stats.endpoints || []
-    upstreamEndpointStats.value = []
-    endpointPathStats.value = []
-  } catch (error) {
-    if (seq !== statsReqSeq) return
-    console.error('Failed to load usage stats:', error)
-    inboundEndpointStats.value = []
-    upstreamEndpointStats.value = []
-    endpointPathStats.value = []
+  } catch {
+    if (!signal.aborted) usageStats.value = null
   } finally {
-    if (seq === statsReqSeq) endpointStatsLoading.value = false
+    if (!signal.aborted) endpointStatsLoading.value = false
   }
 }
 
+// The dropdown and the optional chart share this request, including an empty result.
 const loadModelStats = async () => {
-  const seq = ++modelStatsReqSeq
+  if (modelStatsLoading.value || requestedModelStats.value !== null) return
+  modelStatsFailed.value = false
+  modelStatsController = new AbortController()
+  const { signal } = modelStatsController
   modelStatsLoading.value = true
   try {
     const response = await usageAPI.getDashboardModels({
       ...normalizedFilters.value,
       model_source: 'requested',
-    })
-    if (seq !== modelStatsReqSeq) return
+    }, signal)
+    if (signal.aborted) return
     requestedModelStats.value = response.models || []
     refreshModelOptions(response.models || [])
-  } catch (error) {
-    if (seq !== modelStatsReqSeq) return
-    console.error('Failed to load model stats:', error)
-    requestedModelStats.value = []
+  } catch {
+    if (!signal.aborted) modelStatsFailed.value = true
   } finally {
-    if (seq === modelStatsReqSeq) modelStatsLoading.value = false
+    if (!signal.aborted) modelStatsLoading.value = false
   }
 }
 
 const loadChartData = async () => {
-  const seq = ++chartReqSeq
+  chartController?.abort()
+  chartController = new AbortController()
+  const { signal } = chartController
   chartsLoading.value = true
+  chartsFailed.value = false
+  trendData.value = null
+  // Changing the time bucket leaves group totals unchanged.
+  const includeGroups = groupStats.value === null
   try {
     const snapshot = await usageAPI.getDashboardSnapshotV2({
       ...normalizedFilters.value,
       granularity: granularity.value,
       include_trend: true,
       include_model_stats: false,
-      include_group_stats: true,
-    })
-    if (seq !== chartReqSeq) return
+      include_group_stats: includeGroups,
+    }, signal)
+    if (signal.aborted) return
     trendData.value = snapshot.trend || []
-    groupStats.value = snapshot.groups || []
-  } catch (error) {
-    if (seq !== chartReqSeq) return
-    console.error('Failed to load chart data:', error)
-    trendData.value = []
-    groupStats.value = []
+    if (includeGroups) groupStats.value = snapshot.groups || []
+  } catch {
+    if (!signal.aborted) chartsFailed.value = true
   } finally {
-    if (seq === chartReqSeq) chartsLoading.value = false
+    if (!signal.aborted) chartsLoading.value = false
   }
 }
 
@@ -611,42 +668,72 @@ const refreshModelOptions = (models: ModelStat[]) => {
   modelOptionValues.value = Array.from(set).sort()
 }
 
+const stopCharts = () => {
+  chartController?.abort()
+  modelStatsController?.abort()
+  chartsLoading.value = false
+  modelStatsLoading.value = false
+  modelStatsFailed.value = false
+  chartsFailed.value = false
+}
+
+const ensureCharts = () => {
+  if (!showCharts.value) return
+  void loadModelStats()
+  if (!trendData.value && !chartsLoading.value) void loadChartData()
+}
+
+const toggleCharts = () => {
+  showCharts.value = !showCharts.value
+  try {
+    localStorage.setItem(CHARTS_PREFERENCE, showCharts.value ? '1' : '0')
+  } catch {
+    // The current page remains usable if browser storage is disabled.
+  }
+  if (showCharts.value) ensureCharts()
+  else stopCharts()
+}
+
+let lastModelScope = ''
+const refreshUsage = () => {
+  // Keep alternate model choices when picking a model, not across a different key or date.
+  const scope = JSON.stringify({ ...normalizedFilters.value, model: undefined })
+  if (scope !== lastModelScope) {
+    modelOptionValues.value = filters.value.model ? [filters.value.model] : []
+    lastModelScope = scope
+  }
+  stopCharts()
+  requestedModelStats.value = null
+  trendData.value = null
+  groupStats.value = null
+  logsReady = false
+  if (activeTab.value === 'usage') void loadLogs()
+  void loadStats()
+  ensureCharts()
+}
+
 const applyFilters = () => {
   pagination.page = 1
-  void loadLogs()
-  void loadStats()
-  void loadModelStats()
-  void loadChartData()
+  pagination.total = 0
+  refreshUsage()
   resetErrorRows()
 }
 
 const refreshData = () => {
   if (showKeyCosts.value) costRefreshId.value++
-  void loadLogs()
-  void loadStats()
-  void loadModelStats()
-  void loadChartData()
-  if (activeTab.value === 'errors') void loadErrors()
+  refreshUsage()
 }
 
 const resetFilters = () => {
   const range = getLast24HoursRangeDates()
   startDate.value = range.start
   endDate.value = range.end
-  filters.value = {
-    start_date: range.start,
-    end_date: range.end,
-    request_type: undefined,
-    native_compaction_v2: null,
-    billing_type: null,
-    billing_mode: null,
-  }
+  filters.value = defaultUsageFilters(range)
   granularity.value = getGranularityForRange(range.start, range.end)
-  applyFilters()
   if (activeTab.value === 'errors') {
     errorFilter.value = { model: '', category: '', api_key_id: null, status_code: null }
-    applyErrorFilters()
   }
+  applyFilters()
 }
 
 const onDateRangeChange = (range: { startDate: string; endDate: string; preset: string | null }) => {
@@ -704,23 +791,35 @@ const escapeCSVValue = (value: unknown): string => {
   return str
 }
 
+// Exports keep their original filter snapshot, but must stop when this account's view is gone.
+const exportController = new AbortController()
 const EXPORT_PAGE_SIZE = 1000
 const EXPORT_RATE_LIMIT_MAX_RETRIES = 3
 const EXPORT_RATE_LIMIT_MAX_WAIT_SECONDS = 60
 
 // 导出逐页请求计入按用户的重查询限流；429 时按 Retry-After 等待后重试同一页。
 const queryExportPage = async (params: UsageQueryParams) => {
+  const { signal } = exportController
   for (let attempt = 0; ; attempt++) {
+    if (signal.aborted) throw new DOMException('Export canceled', 'AbortError')
     try {
-      return await usageAPI.query(params)
+      return await usageAPI.query(params, { signal })
     } catch (error: any) {
-      if (error?.status !== 429 || attempt >= EXPORT_RATE_LIMIT_MAX_RETRIES) throw error
+      if (signal.aborted || error?.status !== 429 || attempt >= EXPORT_RATE_LIMIT_MAX_RETRIES) throw error
       const waitSeconds = Math.min(
         Math.max(error.retry_after_seconds ?? EXPORT_RATE_LIMIT_MAX_WAIT_SECONDS, 1),
         EXPORT_RATE_LIMIT_MAX_WAIT_SECONDS
       )
       appStore.showInfo(t('usage.exportRateLimited', { seconds: waitSeconds }))
-      await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000))
+      await new Promise<void>(resolve => {
+        const timer = setTimeout(finish, waitSeconds * 1000)
+        function finish() {
+          clearTimeout(timer)
+          signal.removeEventListener('abort', finish)
+          resolve()
+        }
+        signal.addEventListener('abort', finish, { once: true })
+      })
     }
   }
 }
@@ -738,6 +837,7 @@ const exportToCSV = async () => {
     const totalPages = Math.ceil(pagination.total / EXPORT_PAGE_SIZE)
     for (let page = 1; page <= totalPages; page++) {
       const response = await queryExportPage({ ...exportParams, page })
+      if (exportController.signal.aborted) return
       allLogs.push(...response.items)
     }
     if (allLogs.length === 0) {
@@ -795,6 +895,7 @@ const exportToCSV = async () => {
     window.URL.revokeObjectURL(url)
     appStore.showSuccess(t('usage.exportSuccess'))
   } catch (error) {
+    if (exportController.signal.aborted) return
     console.error('CSV Export failed:', error)
     appStore.showError(t('usage.exportFailed'))
   } finally {
@@ -908,36 +1009,62 @@ const handleColumnClickOutside = (event: MouseEvent) => {
   }
 }
 
-const loadApiKeys = async () => {
-  const firstPage = await keysAPI.list(1, 100)
-  const keys = [...firstPage.items]
-  for (let page = 2; page <= firstPage.pages && keys.length > 0; page++) {
-    const response = await keysAPI.list(page, 100)
-    if (response.items.length === 0) break
-    keys.push(...response.items)
+// A filter needs names, never credentials. Keep selected labels when a new search starts.
+const loadKeyOptions = async (query: string, append = false) => {
+  if (keySearch.value === query) {
+    if (keyLoading.value || (!keyFailed.value && (!append || !nextBeforeId.value))) return
+  } else {
+    keyController?.abort()
+    keySearch.value = query
+    nextBeforeId.value = 0
+    apiKeys.value = apiKeys.value.filter(key =>
+      key.id === filters.value.api_key_id || key.id === errorFilter.value.api_key_id)
   }
-  return keys
+  keyController = new AbortController()
+  const { signal } = keyController
+  keyLoading.value = true
+  keyFailed.value = false
+  try {
+    const page = await keysAPI.listOptions(query, nextBeforeId.value, signal)
+    if (signal.aborted) return
+    const unique = new Map(apiKeys.value.map(key => [key.id, key]))
+    for (const key of page.items) unique.set(key.id, key)
+    apiKeys.value = [...unique.values()]
+    nextBeforeId.value = page.items.length ? page.next_before_id : 0
+  } catch {
+    if (!signal.aborted) keyFailed.value = true
+  } finally {
+    if (!signal.aborted) keyLoading.value = false
+  }
 }
 
-const loadFilterOptions = async () => {
+let groupController: AbortController | undefined
+const loadGroups = async () => {
+  if (groupController) return
+  groupController = new AbortController()
+  const { signal } = groupController
+  groupsFailed.value = false
+  groupsLoading.value = true
   try {
-    const [keys, availableGroups] = await Promise.all([
-      loadApiKeys(),
-      userGroupsAPI.getAvailable(),
-    ])
-    apiKeys.value = keys
-    groups.value = availableGroups
-  } catch (error) {
-    console.error('Failed to load usage filter options:', error)
+    const available = await userGroupsAPI.getAvailable(signal)
+    if (!signal.aborted) groups.value = available
+  } catch {
+    if (signal.aborted) return
+    groupController = undefined
+    groupsFailed.value = true
+  } finally {
+    if (!signal.aborted) groupsLoading.value = false
   }
 }
 
 const resetErrorRows = () => {
+  errorsReady = false
+  errorTotal.value = 0
   errorPage.value = 1
   if (activeTab.value === 'errors') {
     void loadErrors()
   } else {
-    ++errorReqSeq
+    errorController?.abort()
     errorLoading.value = false
     errorRows.value = []
     errorTotal.value = 0
@@ -945,7 +1072,13 @@ const resetErrorRows = () => {
 }
 
 const loadErrors = async () => {
-  const seq = ++errorReqSeq
+  if (!errorViewEnabled.value || activeTab.value !== 'errors') return
+  errorController?.abort()
+  errorRows.value = []
+  errorsReady = false
+  errorsFailed.value = false
+  errorController = new AbortController()
+  const { signal } = errorController
   errorLoading.value = true
   try {
     const resp = await usageAPI.listMyErrorRequests({
@@ -959,18 +1092,15 @@ const loadErrors = async () => {
       status_code: errorFilter.value.status_code ?? undefined,
       sort_by: errorSortBy.value,
       sort_order: errorSortOrder.value,
-    })
-    if (seq !== errorReqSeq) return
+    }, signal)
+    if (signal.aborted) return
     errorRows.value = resp.items
     errorTotal.value = resp.total
-  } catch (error) {
-    if (seq !== errorReqSeq) return
-    errorRows.value = []
-    errorTotal.value = 0
-    console.error('[UsageView] loadErrors failed:', error)
-    appStore.showError(t('usage.errors.failedToLoad'))
+    errorsReady = true
+  } catch {
+    if (!signal.aborted) errorsFailed.value = true
   } finally {
-    if (seq === errorReqSeq) errorLoading.value = false
+    if (!signal.aborted) errorLoading.value = false
   }
 }
 
@@ -992,26 +1122,46 @@ const onErrorPageSize = (pageSize: number) => {
   void loadErrors()
 }
 
-const switchToErrors = () => {
-  activeTab.value = 'errors'
-  if (errorRows.value.length === 0) void loadErrors()
+const switchTab = (tab: UsageTab) => {
+  if (tab === activeTab.value || (tab === 'errors' && !errorViewEnabled.value)) return
+  abortController?.abort()
+  errorController?.abort()
+  loading.value = false
+  errorLoading.value = false
+  activeTab.value = tab
+  if (tab === 'usage' && !logsReady) void loadLogs()
+  if (tab === 'errors' && !errorsReady) void loadErrors()
+  if (tab === 'media') mediaMounted.value = true
 }
 
+watch(errorViewEnabled, enabled => {
+  if (enabled) return
+  if (activeTab.value === 'errors') switchTab('usage')
+  resetErrorRows()
+})
+
 onMounted(() => {
+  try {
+    showCharts.value = localStorage.getItem(CHARTS_PREFERENCE) === '1'
+  } catch {
+    showCharts.value = false
+  }
   loadSavedColumns()
   loadSavedErrColumns()
   document.addEventListener('click', handleColumnClickOutside)
-  void loadFilterOptions()
   refreshData()
 })
 
 onUnmounted(() => {
-  ++errorReqSeq
+  exportController.abort()
+  keyController?.abort()
+  errorController?.abort()
+  chartController?.abort()
+  statsController?.abort()
+  modelStatsController?.abort()
+  groupController?.abort()
   abortController?.abort()
   document.removeEventListener('click', handleColumnClickOutside)
 })
 
-watch(endpointDistributionSource, () => {
-  // Endpoint source switching is handled by the chart component using already loaded stats.
-})
 </script>

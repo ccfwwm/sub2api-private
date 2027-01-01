@@ -53,3 +53,27 @@ describe('Select keyboard focus', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([['beta']])
   })
 })
+
+it('loads a remote page by keyboard without replacing the selected value', async () => {
+  wrapper = mount(Select, {
+    attachTo: document.body,
+    props: { modelValue: 1, remote: true, moreLabel: 'More', options: [{ value: 1, label: 'First' }] },
+  })
+  await wrapper.get('button').trigger('click')
+  await nextTick()
+  expect(wrapper.emitted('open')).toHaveLength(1)
+  await press('ArrowDown')
+  await press('Enter')
+  expect(wrapper.emitted('loadMore')).toHaveLength(1)
+  expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  expect(wrapper.get('button').attributes('aria-expanded')).toBe('true')
+  await wrapper.setProps({ loading: true })
+  await press('Enter')
+  expect(wrapper.emitted('loadMore')).toHaveLength(1)
+  await wrapper.setProps({
+    loading: false, moreLabel: undefined,
+    options: [{ value: 1, label: 'First' }, { value: 2, label: 'Next' }]
+  })
+  await press('Enter')
+  expect(wrapper.emitted('update:modelValue')).toEqual([[2]])
+})

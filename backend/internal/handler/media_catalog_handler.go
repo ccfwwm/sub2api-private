@@ -123,7 +123,7 @@ func (h *ModelPlazaHandler) PublicMediaCatalog(c *gin.Context) {
 		dto.Models = []modelPlazaModel{}
 		out = append(out, dto)
 	}
-	out, partial := attachModelPlazaMediaCatalog(c.Request.Context(), out, h.media.Engine.Catalog, c.GetString("request_id"), "")
+	out, partial := attachModelPlazaMediaCatalog(c.Request.Context(), out, h.media.Engine.Catalog, c.GetString("request_id"), "", h.media.Engine.Config != nil)
 	if err = h.attachDescriptions(c.Request.Context(), out); err != nil {
 		response.ErrorFrom(c, err)
 		return

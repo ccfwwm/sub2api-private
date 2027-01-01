@@ -87,6 +87,8 @@ export default defineConfig(({ mode }) => {
     plugins: [
       vue(),
       checker({
+        // pnpm build already runs vue-tsc -b before bundling.
+        enableBuild: false,
         vueTsc: true
       }),
       injectPublicSettings(backendUrl)
@@ -108,7 +110,15 @@ export default defineConfig(({ mode }) => {
          * 手动分包配置
          * 分离第三方库并按功能合并应用代码，避免循环依赖
          */
+        onlyExplicitManualChunks: true,
         manualChunks(id: string) {
+          // Keep common list controls together without pulling their parent
+          // views or Vue into this chunk. A cold list used to fan out into
+          // over twenty small JS and CSS requests.
+          if (/\/components\/(common\/(DataTable|Pagination|ConfirmDialog|SearchInput|GroupBadge|GroupOptionItem|PlatformIcon)|layout\/TablePageLayout)\.vue(\?|$)/.test(id)) {
+            return 'list-controls'
+          }
+          if (/\/(utils\/(platformColors|maskApiKey|peak-rate)\.ts|api\/groups\.ts|components\/common\/Select\.vue)(\?|$)/.test(id)) return 'group-display'
           if (id.includes('node_modules')) {
             // Vue 核心库
             if (
@@ -125,7 +135,7 @@ export default defineConfig(({ mode }) => {
               return 'vendor-export'
             }
             if (id.includes('/@vueuse/')) {
-              return 'vendor-ui'
+              return 'group-display'
             }
 
             // 图表库
@@ -142,6 +152,14 @@ export default defineConfig(({ mode }) => {
             if (id.includes('/@stripe/stripe-js/')) {
               return 'vendor-stripe'
             }
+
+            // Only download these tools on routes using them.
+            if (id.includes('/qrcode/')) return 'vendor-qr'
+            if (id.includes('/vue-draggable-plus/')) return 'vendor-drag'
+            if (id.includes('/driver.js/')) return 'vendor-tour'
+            if (id.includes('/@tanstack/')) return 'list-controls'
+            if (id.includes('/@airwallex/')) return 'vendor-airwallex'
+            if (id.includes('/marked/')) return 'vendor-markdown'
 
             // 其他小型第三方库合并
             return 'vendor-misc'

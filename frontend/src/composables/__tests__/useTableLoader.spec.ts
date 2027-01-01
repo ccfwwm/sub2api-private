@@ -40,6 +40,22 @@ describe('useTableLoader', () => {
   // --- 基础加载 ---
 
   describe('基础加载', () => {
+    it('discards a late response even if the transport ignores cancellation', async () => {
+      const fetchFn = createMockFetchFn([{ id: 2 }], 1)
+      let finish!: (result: unknown) => void
+      fetchFn.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      const table = useTableLoader({ fetchFn, initialParams: { search: 'old' } })
+      const old = table.load()
+      table.params.search = 'new'
+      await table.load()
+      finish({ items: [{ id: 1 }], total: 500, pages: 50 })
+      await old
+      expect(fetchFn.mock.calls[0][2].search).toBe('old')
+      expect(table.items.value).toEqual([{ id: 2 }])
+      expect(table.pagination.total).toBe(1)
+      expect(table.loading.value).toBe(false)
+    })
+
     it('load 执行 fetchFn 并更新 items', async () => {
       const mockItems = [{ id: 1, name: 'item1' }, { id: 2, name: 'item2' }]
       const fetchFn = createMockFetchFn(mockItems, 2, 1)

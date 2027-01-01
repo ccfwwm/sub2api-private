@@ -2,10 +2,9 @@
   <AppLayout>
     <div class="space-y-6">
       <div v-if="loading" class="flex justify-center py-12">
-        <div
-          class="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"
-        ></div>
+        <LoadingSpinner />
       </div>
+      <UserReadError v-else-if="!detail" :message="t('affiliate.loadFailed')" @retry="loadAffiliateDetail()" />
 
       <template v-else-if="detail">
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -142,6 +141,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UserReadError from '@/components/user/UserReadError.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import userAPI from '@/api/user'
@@ -185,8 +186,9 @@ async function loadAffiliateDetail(silent = false): Promise<void> {
   }
   try {
     detail.value = await userAPI.getAffiliateDetail()
-  } catch (error) {
-    appStore.showError(extractApiErrorMessage(error, t('affiliate.loadFailed')))
+  } catch {
+    // A transfer may already have succeeded. Do not offer it again using a stale quota.
+    detail.value = null
   } finally {
     if (!silent) {
       loading.value = false

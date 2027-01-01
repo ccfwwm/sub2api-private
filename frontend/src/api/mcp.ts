@@ -42,12 +42,12 @@ export interface MCPAuthorizationDecision {
 }
 
 export const mcpAPI = {
-  async getConnectionConfig(): Promise<{ resource: string }> {
-    const { data } = await apiClient.get<{ resource: string }>('/user/mcp/config')
+  async getConnectionConfig(signal?: AbortSignal): Promise<{ resource: string }> {
+    const { data } = await apiClient.get<{ resource: string }>('/user/mcp/config', { signal })
     return data
   },
-  async listGrants(): Promise<MCPGrant[]> {
-    const { data } = await apiClient.get<MCPGrant[]>('/user/mcp/grants')
+  async listGrants(signal?: AbortSignal): Promise<MCPGrant[]> {
+    const { data } = await apiClient.get<MCPGrant[]>('/user/mcp/grants', { signal })
     return data
   },
   async revokeGrant(id: string): Promise<void> {

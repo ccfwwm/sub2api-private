@@ -4,6 +4,12 @@
       data-testid="profile-shell"
       class="mx-auto max-w-[950px] space-y-6"
     >
+      <div v-if="retrying" class="flex justify-center"><LoadingSpinner size="sm" /></div>
+      <UserReadError
+        v-else-if="profileFailed || settingsFailed"
+        :message="t('userLoading.unavailable', { section: t('profile.title') })"
+        @retry="retryFailed"
+      />
       <ProfileInfoCard
         :user="user"
         :linuxdo-enabled="linuxdoOAuthEnabled"
@@ -52,6 +58,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UserReadError from '@/components/user/UserReadError.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { Icon } from '@/components/icons'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ProfileBalanceNotifyCard from '@/components/user/profile/ProfileBalanceNotifyCard.vue'
@@ -80,36 +88,55 @@ const oidcOAuthEnabled = ref(false)
 const oidcOAuthProviderName = ref('OIDC')
 const passkeyEnabled = ref(false)
 
-onMounted(async () => {
-  const profileRefresh = authStore.refreshUser().catch((error) => {
-    console.error('Failed to refresh profile:', error)
-  })
+const profileFailed = ref(false)
+const settingsFailed = ref(false)
+const retrying = ref(false)
 
-  const settingsLoad = appStore.fetchPublicSettings()
-    .then((settings) => {
-      if (!settings) {
-        return
-      }
-      contactInfo.value = settings.contact_info || ''
-      balanceLowNotifyEnabled.value = settings.balance_low_notify_enabled ?? false
-      systemDefaultThreshold.value = settings.balance_low_notify_threshold ?? 0
-      linuxdoOAuthEnabled.value = settings.linuxdo_oauth_enabled ?? false
-      dingtalkOAuthEnabled.value = settings.dingtalk_oauth_enabled ?? false
-      wechatOAuthEnabled.value = isWeChatWebOAuthEnabled(settings)
-      wechatOAuthOpenEnabled.value = typeof settings.wechat_oauth_open_enabled === 'boolean'
-        ? settings.wechat_oauth_open_enabled
-        : undefined
-      wechatOAuthMPEnabled.value = typeof settings.wechat_oauth_mp_enabled === 'boolean'
-        ? settings.wechat_oauth_mp_enabled
-        : undefined
-      oidcOAuthEnabled.value = settings.oidc_oauth_enabled ?? false
-      oidcOAuthProviderName.value = settings.oidc_oauth_provider_name || 'OIDC'
-      passkeyEnabled.value = settings.passkey_enabled === true
-    })
-    .catch((error) => {
-      console.error('Failed to load settings:', error)
-    })
+async function refreshProfile() {
+  try {
+    await authStore.refreshUser()
+    profileFailed.value = false
+  } catch {
+    profileFailed.value = true
+  }
+}
 
-  await Promise.all([profileRefresh, settingsLoad])
+async function loadSettings() {
+  try {
+    const settings = await appStore.fetchPublicSettings()
+    settingsFailed.value = !settings
+    if (!settings) return
+    contactInfo.value = settings.contact_info || ''
+    balanceLowNotifyEnabled.value = settings.balance_low_notify_enabled ?? false
+    systemDefaultThreshold.value = settings.balance_low_notify_threshold ?? 0
+    linuxdoOAuthEnabled.value = settings.linuxdo_oauth_enabled ?? false
+    dingtalkOAuthEnabled.value = settings.dingtalk_oauth_enabled ?? false
+    wechatOAuthEnabled.value = isWeChatWebOAuthEnabled(settings)
+    wechatOAuthOpenEnabled.value = typeof settings.wechat_oauth_open_enabled === 'boolean'
+      ? settings.wechat_oauth_open_enabled
+      : undefined
+    wechatOAuthMPEnabled.value = typeof settings.wechat_oauth_mp_enabled === 'boolean'
+      ? settings.wechat_oauth_mp_enabled
+      : undefined
+    oidcOAuthEnabled.value = settings.oidc_oauth_enabled ?? false
+    oidcOAuthProviderName.value = settings.oidc_oauth_provider_name || 'OIDC'
+    passkeyEnabled.value = settings.passkey_enabled === true
+  } catch {
+    settingsFailed.value = true
+  }
+}
+
+async function retryFailed() {
+  retrying.value = true
+  await Promise.all([
+    profileFailed.value && refreshProfile(),
+    settingsFailed.value && loadSettings(),
+  ])
+  retrying.value = false
+}
+
+onMounted(() => {
+  void refreshProfile()
+  void loadSettings()
 })
 </script>

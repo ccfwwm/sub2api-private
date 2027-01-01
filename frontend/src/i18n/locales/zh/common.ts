@@ -1,4 +1,14 @@
 export default {
+  recovery: {
+    slow: '页面加载较慢，请稍候。',
+    settings: '登录配置加载失败，请重试。',
+    captcha: '验证码加载失败，请重试。',
+    retry: '重试',
+    network: '页面资源加载失败，请检查网络后重试。',
+    changed: '网站版本已变化，请保存未提交的内容后刷新页面。',
+    reload: '刷新页面',
+    dismiss: '关闭提示',
+  },
   serviceBilling: {
     pilot_user: "仅限灰度用户 ID（留空向全部用户开放）",
     can_adjust: "允许服务发起冲正",
@@ -303,6 +313,11 @@ export default {
 
   // Auth
   auth: {
+    totp: {
+      loginTitle: '双因素认证',
+      loginHint: '请输入您认证器应用显示的 6 位验证码',
+      loginFailed: '验证失败，请重试',
+    },
     portal: {
       headline: '让 AI 接入你的工作流',
       caption: '管理 API Key、接入模型，并查看每次调用的用量。',

@@ -10,6 +10,11 @@
           {{ t('auth.signInToAccount') }}
         </p>
       </div>
+      <div v-if="settingsFailed" role="alert" class="flex items-center justify-between gap-3 text-sm text-red-600 dark:text-red-300">
+        {{ t('recovery.settings') }}
+        <button type="button" class="btn btn-secondary" @click="loadLoginSettings(true)">{{ t('recovery.retry') }}</button>
+      </div>
+      <p v-else-if="!publicSettingsLoaded" role="status" class="text-sm text-gray-500">{{ t('common.loading') }}</p>
       <!-- Login Form -->
       <form @submit.prevent="handleLogin" class="space-y-5">
         <!-- Email Input -->
@@ -246,12 +251,12 @@ import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
   buildOAuthLoginStartURL,
-  getPublicSettings,
   isTotp2FARequired,
   isWeChatWebOAuthEnabled,
   startOAuthLogin,
   type OAuthLoginStart
 } from '@/api/auth'
+import { usableLoginSettings } from './publicSettings'
 import type {
   ActionCaptchaRequestProof,
   LoginAgreementDocument,
@@ -275,7 +280,8 @@ const isLoading = ref<boolean>(false)
 const passkeyLoading = ref<boolean>(false)
 const errorMessage = ref<string>('')
 const showPassword = ref<boolean>(false)
-const publicSettingsLoaded = ref<boolean>(false)
+const publicSettingsLoaded = ref(false)
+const settingsFailed = ref(false)
 const cooldowns = reactive(new Map<string, number>())
 const cooldownNow = ref(Date.now())
 let cooldownTimer: number | undefined
@@ -420,8 +426,20 @@ onMounted(async () => {
     appStore.showWarning(message)
   }
 
+  await loadLoginSettings()
+})
+
+// Treat an incomplete or stale boot payload as a cache miss. In particular,
+// missing verification or agreement flags must never mean disabled.
+async function loadLoginSettings(force = false) {
+  settingsFailed.value = false
   try {
-    const settings = await getPublicSettings()
+    const incomplete = appStore.publicSettingsLoaded && !usableLoginSettings(appStore.cachedPublicSettings)
+    const settings = await appStore.fetchPublicSettings(force || incomplete)
+    if (!usableLoginSettings(settings)) {
+      settingsFailed.value = true
+      return
+    }
     registrationEnabled.value = settings.registration_enabled === true
     turnstileEnabled.value = settings.turnstile_enabled
     turnstileSiteKey.value = settings.turnstile_site_key || ''
@@ -440,18 +458,14 @@ onMounted(async () => {
     oidcOAuthProviderName.value = settings.oidc_oauth_provider_name || 'OIDC'
     githubOAuthEnabled.value = settings.github_oauth_enabled
     googleOAuthEnabled.value = settings.google_oauth_enabled
-    backendModeEnabled.value = settings.backend_mode_enabled
     passwordResetEnabled.value = settings.password_reset_enabled
     passkeyEnabled.value = settings.passkey_enabled === true
     applyLoginAgreementSettings(settings)
-  } catch (error) {
-    console.error('Failed to load public settings:', error)
-    loginAgreementEnabled.value = false
-    agreementAccepted.value = true
-  } finally {
     publicSettingsLoaded.value = true
+  } catch {
+    settingsFailed.value = true
   }
-})
+}
 
 // ==================== Login Agreement ====================
 
@@ -556,6 +570,7 @@ async function acquireActionProof(): Promise<boolean> {
 // ==================== Validation ====================
 
 function validateForm(): boolean {
+  if (!publicSettingsLoaded.value) return false
   // Reset errors
   errors.email = ''
   errors.password = ''
@@ -667,6 +682,7 @@ async function handleLogin(): Promise<void> {
 }
 
 async function handlePasskeyLogin(): Promise<void> {
+  if (!publicSettingsLoaded.value) return
   if (agreementGateActive.value) {
     appStore.showWarning(t('legal.loginAgreementPrompt.loginRequiredWarning'))
     if (loginAgreementMode.value !== 'checkbox') {
@@ -765,7 +781,7 @@ async function handle2FAVerify(code: string): Promise<void> {
     await router.push(redirectTo)
   } catch (error: unknown) {
     const err = error as { message?: string; response?: { data?: { message?: string } } }
-    const message = err.response?.data?.message || err.message || t('profile.totp.loginFailed')
+    const message = err.response?.data?.message || err.message || t('auth.totp.loginFailed')
 
     if (totpModalRef.value) {
       totpModalRef.value.setError(message)

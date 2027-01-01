@@ -382,22 +382,12 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 	stats := &UserDashboardStats{}
 	today := timezone.Today()
 
-	// API Key 统计
-	if err := scanSingleRow(
-		ctx,
-		r.sql,
-		"SELECT COUNT(*) FROM api_keys WHERE user_id = $1 AND deleted_at IS NULL",
-		[]any{userID},
-		&stats.TotalAPIKeys,
-	); err != nil {
-		return nil, err
-	}
-	if err := scanSingleRow(
-		ctx,
-		r.sql,
-		"SELECT COUNT(*) FROM api_keys WHERE user_id = $1 AND status = $2 AND deleted_at IS NULL",
+	// 同一次扫描拿到相同快照下的总数和活跃数，保留软删除过滤。
+	if err := scanSingleRow(ctx, r.sql, `
+		SELECT COUNT(*), COUNT(*) FILTER (WHERE status = $2)
+		FROM api_keys WHERE user_id = $1 AND deleted_at IS NULL`,
 		[]any{userID, service.StatusActive},
-		&stats.ActiveAPIKeys,
+		&stats.TotalAPIKeys, &stats.ActiveAPIKeys,
 	); err != nil {
 		return nil, err
 	}
@@ -464,7 +454,7 @@ func (r *usageLogRepository) GetUserDashboardStats(ctx context.Context, userID i
 	}
 	stats.TodayTokens = stats.TodayInputTokens + stats.TodayOutputTokens + stats.TodayCacheCreationTokens + stats.TodayCacheReadTokens
 
-	// 性能指标：RPM 和 TPM（最近1分钟，仅统计该用户的请求）
+	// 性能指标：RPM 和 TPM（最近5分钟，仅统计该用户的请求）
 	rpm, tpm, err := r.getPerformanceStats(ctx, userID)
 	if err != nil {
 		return nil, err

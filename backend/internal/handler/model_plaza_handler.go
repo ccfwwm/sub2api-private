@@ -172,10 +172,15 @@ func attachModelPlazaMediaCatalog(
 	ctx context.Context,
 	groups []modelPlazaGroup,
 	load func(context.Context, int64) ([]media.CatalogEntry, error),
-	requestID, clientRequestID string,
+	requestID, clientRequestID string, unified bool,
 ) ([]modelPlazaGroup, bool) {
 	partial := false
 	for i := range groups {
+		// UnifiedMediaConfig returns an empty catalog for every other platform.
+		// Use the active group snapshot instead of reloading each text group.
+		if unified && groups[i].Platform != service.PlatformImageVideo && groups[i].Platform != service.PlatformComposite {
+			continue
+		}
 		catalog, err := load(ctx, groups[i].ID)
 		if err != nil {
 			partial = true
@@ -211,29 +216,10 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 		return
 	}
 
-	groups, err := h.plazaService.ListGroups(c.Request.Context())
+	groups, err := h.plazaService.ListCatalogGroups(c.Request.Context(), h.media != nil)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
-	}
-	if h.media != nil {
-		// Merge legacy channel models onto all active groups. This preserves the
-		// old plaza catalog while allowing media-only groups to be displayed.
-		all, mergeErr := h.plazaService.ListActiveGroups(c.Request.Context())
-		if mergeErr != nil {
-			response.ErrorFrom(c, mergeErr)
-			return
-		}
-		legacy := make(map[int64][]service.PlazaModel, len(groups))
-		for _, group := range groups {
-			legacy[group.ID] = group.Models
-		}
-		for i := range all {
-			if models, ok := legacy[all[i].ID]; ok {
-				all[i].Models = models
-			}
-		}
-		groups = all
 	}
 
 	// allowedGroups == nil 表示匿名；登录用户恒为非 nil（可能为空集合）。
@@ -259,13 +245,14 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 
 	// Localized text varies by request language; preserve CORS's existing Vary values.
 	c.Writer.Header().Add("Vary", "Accept-Language")
+	c.Header("Cache-Control", "private, no-store")
 	out := toLocalizedModelPlazaGroups(visible, userRates, c.GetHeader("Accept-Language"))
 	var notices []string
 	if h.media != nil {
 		requestID, _ := c.Request.Context().Value(ctxkey.RequestID).(string)
 		clientRequestID, _ := c.Request.Context().Value(ctxkey.ClientRequestID).(string)
 		var partial bool
-		out, partial = attachModelPlazaMediaCatalog(c.Request.Context(), out, h.media.Engine.Catalog, requestID, clientRequestID)
+		out, partial = attachModelPlazaMediaCatalog(c.Request.Context(), out, h.media.Engine.Catalog, requestID, clientRequestID, h.media.Engine.Config != nil)
 		if partial {
 			notices = []string{modelPlazaPartialMediaNotice}
 		}

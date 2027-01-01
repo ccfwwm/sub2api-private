@@ -82,6 +82,24 @@ function cardPlatforms(w: VueWrapper): string[] {
 }
 
 describe('UserDashboardStats 按平台拆分', () => {
+  it('统计暂缺时仍展示余额和平台配额，不显示虚假的零用量', async () => {
+    const wrapper = mount(UserDashboardStats, {
+      props: {
+        stats: null, loading: true, balance: 18, isSimple: false,
+        platformQuotas: [quota({ platform: 'openai', daily_limit_usd: 5, daily_usage_usd: 1 })],
+      },
+      global: { stubs: { Icon: true } },
+    })
+    expect(wrapper.text()).toContain('dashboard.balance')
+    expect(cardPlatforms(wrapper)).toEqual(['openai'])
+    expect(wrapper.get('[data-testid="platform-card"]').text()).toContain('—')
+    expect(wrapper.findAll('[aria-busy="true"]')).toHaveLength(7)
+    await wrapper.setProps({ loading: false })
+    expect(wrapper.text()).not.toContain('dashboard.todayRequests')
+    expect(wrapper.text()).toContain('dashboard.platformQuota.title')
+    wrapper.unmount()
+  })
+
   it('只有用量的平台才产生卡片；三档全空的限额记录不产生卡片', () => {
     const w = mountStats(
       makeStats({ total_actual_cost: 0.03, today_actual_cost: 0.03, by_platform: [usage('grok', 0.03)] }),

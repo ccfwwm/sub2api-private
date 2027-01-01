@@ -106,6 +106,12 @@ func NewModelPlazaService(
 //
 // 可见性过滤（专属分组）不在此层做，由 handler 按登录态裁剪。
 func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error) {
+	return s.ListCatalogGroups(ctx, false)
+}
+
+// ListCatalogGroups includes empty groups for media enrichment without a second
+// group query. Both kinds of model use the same localized metadata and rates.
+func (s *ModelPlazaService) ListCatalogGroups(ctx context.Context, includeMediaOnly bool) ([]PlazaGroup, error) {
 	channels, err := s.channelRepo.ListAll(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list channels: %w", err)
@@ -124,26 +130,7 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 	order := make([]int64, 0, len(groups))
 	for i := range groups {
 		g := &groups[i]
-		byGroup[g.ID] = &PlazaGroup{
-			ID:                        g.ID,
-			Name:                      g.Name,
-			Description:               g.Description,
-			I18n:                      g.I18n,
-			Platform:                  g.Platform,
-			MediaAvailability:         NormalizeMediaAvailability(g.MediaAvailability),
-			SubscriptionType:          g.SubscriptionType,
-			RateMultiplier:            g.RateMultiplier,
-			PeakRateEnabled:           g.PeakRateEnabled,
-			PeakStart:                 g.PeakStart,
-			PeakEnd:                   g.PeakEnd,
-			PeakRateMultiplier:        g.PeakRateMultiplier,
-			IsExclusive:               g.IsExclusive,
-			ImageRateIndependent:      g.ImageRateIndependent,
-			ImageRateMultiplier:       g.ImageRateMultiplier,
-			VideoRateIndependent:      g.VideoRateIndependent,
-			VideoRateMultiplier:       g.VideoRateMultiplier,
-			LongContextPricingEnabled: g.LongContextPricingEnabled,
-		}
+		byGroup[g.ID] = plazaGroupMetadata(g)
 		groupEnt[g.ID] = g
 		order = append(order, g.ID)
 	}
@@ -204,7 +191,7 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 	out := make([]PlazaGroup, 0, len(order))
 	for _, gid := range order {
 		pg := byGroup[gid]
-		if len(pg.Models) == 0 {
+		if !includeMediaOnly && len(pg.Models) == 0 {
 			continue
 		}
 		sort.SliceStable(pg.Models, func(i, j int) bool {
@@ -230,6 +217,30 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 	return out, nil
 }
 
+func plazaGroupMetadata(g *Group) *PlazaGroup {
+	return &PlazaGroup{
+		ID:                        g.ID,
+		Name:                      g.Name,
+		Description:               g.Description,
+		I18n:                      g.I18n,
+		Platform:                  g.Platform,
+		MediaAvailability:         NormalizeMediaAvailability(g.MediaAvailability),
+		SubscriptionType:          g.SubscriptionType,
+		RateMultiplier:            g.RateMultiplier,
+		PeakRateEnabled:           g.PeakRateEnabled,
+		PeakStart:                 g.PeakStart,
+		PeakEnd:                   g.PeakEnd,
+		PeakRateMultiplier:        g.PeakRateMultiplier,
+		IsExclusive:               g.IsExclusive,
+		ImageRateIndependent:      g.ImageRateIndependent,
+		ImageRateMultiplier:       g.ImageRateMultiplier,
+		VideoRateIndependent:      g.VideoRateIndependent,
+		VideoRateMultiplier:       g.VideoRateMultiplier,
+		LongContextPricingEnabled: g.LongContextPricingEnabled,
+		Models:                    []PlazaModel{},
+	}
+}
+
 // ListActiveGroups returns active group metadata even when the legacy channel
 // catalog is empty. Media-only profiles use this path so the model plaza can
 // render a group that has no legacy text-model channel attached.
@@ -241,17 +252,7 @@ func (s *ModelPlazaService) ListActiveGroups(ctx context.Context) ([]PlazaGroup,
 	out := make([]PlazaGroup, 0, len(groups))
 	for i := range groups {
 		g := &groups[i]
-		out = append(out, PlazaGroup{
-			ID: g.ID, Name: g.Name, Description: g.Description, Platform: g.Platform,
-			MediaAvailability: NormalizeMediaAvailability(g.MediaAvailability),
-			SubscriptionType:  g.SubscriptionType, RateMultiplier: g.RateMultiplier,
-			PeakRateEnabled: g.PeakRateEnabled, PeakStart: g.PeakStart, PeakEnd: g.PeakEnd,
-			PeakRateMultiplier: g.PeakRateMultiplier, IsExclusive: g.IsExclusive,
-			ImageRateIndependent: g.ImageRateIndependent, ImageRateMultiplier: g.ImageRateMultiplier,
-			VideoRateIndependent: g.VideoRateIndependent, VideoRateMultiplier: g.VideoRateMultiplier,
-			LongContextPricingEnabled: g.LongContextPricingEnabled,
-			Models:                    []PlazaModel{},
-		})
+		out = append(out, *plazaGroupMetadata(g))
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].RateMultiplier != out[j].RateMultiplier {

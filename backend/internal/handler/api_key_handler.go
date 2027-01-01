@@ -147,6 +147,42 @@ func (h *APIKeyHandler) List(c *gin.Context) {
 	response.Paginated(c, out, result.Total, page, pageSize)
 }
 
+func (h *APIKeyHandler) ListOptions(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	beforeID, err := strconv.ParseInt(c.DefaultQuery("before_id", "0"), 10, 64)
+	search := strings.TrimSpace(c.Query("search"))
+	if err != nil || beforeID < 0 || len([]rune(search)) > 100 {
+		response.BadRequest(c, "Invalid API key filter")
+		return
+	}
+	items, next, err := h.apiKeyService.ListKeyOptions(c.Request.Context(), subject.UserID, beforeID, search)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"items": items, "next_before_id": next})
+}
+
+func (h *APIKeyHandler) BatchImageAccess(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	allowed, err := h.apiKeyService.HasBatchImageKey(c.Request.Context(), subject.UserID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"allowed": allowed})
+}
+
 // GetByID handles getting a single API key
 // GET /api/v1/api-keys/:id
 func (h *APIKeyHandler) GetByID(c *gin.Context) {

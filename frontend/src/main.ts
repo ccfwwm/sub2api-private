@@ -1,7 +1,11 @@
-import { createApp } from 'vue'
+import { createApp, watch } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
+import { clearInitialData, prepareInitialData } from './router/initialData'
+import { useAuthStore } from '@/stores/auth'
+import { keysAPI } from '@/api/keys'
+import { usageAPI } from '@/api/usage'
 import i18n, { initI18n } from './i18n'
 import { useAppStore } from '@/stores/app'
 import { updateFavicon } from '@/utils/branding'
@@ -23,27 +27,10 @@ function initIOSViewportZoomFix() {
   viewport.setAttribute('content', `${content}, maximum-scale=1.0`)
 }
 
-function initVitePreloadErrorRecovery() {
-  // 热升级/滚动发版后，已打开的旧标签页按需加载已被新版本替换的静态资源时，
-  // 后端对缺失的 /assets/* 返回 404 + no-store，此处与 router.onError 共享
-  // 10 秒防死循环保护，自动刷新一次拉取最新 index.html。
-  window.addEventListener('vite:preloadError', (event) => {
-    const reloadKey = 'chunk_reload_attempted'
-    const lastReload = sessionStorage.getItem(reloadKey)
-    const now = Date.now()
-    if (!lastReload || now - parseInt(lastReload, 10) > 10000) {
-      event.preventDefault()
-      sessionStorage.setItem(reloadKey, now.toString())
-      window.location.reload()
-    }
-  })
-}
-
 async function bootstrap() {
   // Apply theme class globally before app mount to keep all routes consistent.
   initTheme()
   initIOSViewportZoomFix()
-  initVitePreloadErrorRecovery()
 
   const app = createApp(App)
   const pinia = createPinia()
@@ -60,14 +47,36 @@ async function bootstrap() {
   }
   updateFavicon(appStore.siteLogo)
 
-  await initI18n()
-
-  app.use(router)
+  // Start locale and route downloads together. Await the messages for the
+  // final route (including auth redirects) before its components render.
   app.use(i18n)
+  const auth = useAuthStore()
+  watch([() => auth.user?.id, () => auth.user?.role, () => auth.token], clearInitialData, { flush: 'sync' })
+  router.onError(clearInitialData)
+  router.afterEach((_to, _from, failure) => { if (failure) clearInitialData() })
+  // Runs after the access/feature/compliance guards in router/index.ts.
+  router.beforeEach(async (to, from) => {
+    clearInitialData()
+    if (auth.isAuthenticated && to.path !== from.path && to.meta.requiresAuth === true) {
+      prepareInitialData(to.path, keysAPI, usageAPI)
+    }
+    // beforeResolve handles an import failure on the foreground navigation.
+    void initI18n(to.path).catch(() => {})
+    // Allow Axios interceptors to dispatch the first page before module
+    // preloads consume the connection pool on HTTP/1.1.
+    if (['/keys', '/usage'].includes(to.path) && to.path !== from.path && auth.isAuthenticated) {
+      await new Promise(resolve => setTimeout(resolve, 4))
+    }
+  })
+  router.beforeResolve(to => initI18n(to.path))
+  app.use(router)
 
   // 等待路由器完成初始导航后再挂载，避免竞态条件导致的空白渲染
   await router.isReady()
   app.mount('#app')
 }
 
-bootstrap()
+void bootstrap().catch(() => {
+  // The inline fallback also works when the entry script itself is missing.
+  document.getElementById('boot')?.classList.add('failed')
+})

@@ -327,6 +327,22 @@ describe('useAppStore', () => {
   // --- 公开设置 ---
 
   describe('公开设置加载', () => {
+    it('does not repopulate a cleared config with an old injection or stale request', async () => {
+      const deferred = createDeferred<PublicSettings>()
+      const store = useAppStore()
+      window.__APP_CONFIG__ = createPublicSettings({ version: 'old' })
+      store.initFromInjectedConfig()
+      vi.mocked(getPublicSettings).mockReturnValueOnce(deferred.promise)
+      const old = store.fetchPublicSettings(true)
+      store.clearPublicSettingsCache()
+      expect(window.__APP_CONFIG__).toBeUndefined()
+      vi.mocked(getPublicSettings).mockResolvedValueOnce(createPublicSettings({ version: 'new' }))
+      await store.fetchPublicSettings()
+      deferred.resolve(createPublicSettings({ version: 'stale' }))
+      await expect(old).resolves.toBeNull()
+      expect(store.cachedPublicSettings?.version).toBe('new')
+    })
+
     it('并发调用复用并等待同一个请求，包括 force 调用', async () => {
       const deferred = createDeferred<PublicSettings>()
       vi.mocked(getPublicSettings).mockReturnValue(deferred.promise)

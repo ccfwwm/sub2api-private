@@ -12,6 +12,11 @@
         </p>
       </div>
 
+      <div v-if="settingsFailed" role="alert" class="space-y-2 text-sm text-red-600">
+        <p>{{ t('recovery.settings') }}</p>
+        <button type="button" class="btn btn-secondary" @click="loadAuthSettings(true)">{{ t('recovery.retry') }}</button>
+      </div>
+
       <!-- No Data Warning -->
       <div
         v-if="!hasRegisterData"
@@ -108,7 +113,7 @@
         <!-- Submit Button -->
         <button
           type="submit"
-          :disabled="isLoading || !verifyCode || (pendingOAuthCreateTurnstileRequired && !createAccountTurnstileToken)"
+          :disabled="!settingsReady || isLoading || !verifyCode || (pendingOAuthCreateTurnstileRequired && !createAccountTurnstileToken)"
           class="btn btn-primary w-full"
         >
           <svg
@@ -150,7 +155,7 @@
             type="button"
             @click="handleResendCode"
             :disabled="
-              isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)
+              !settingsReady || isSendingCode || (turnstileEnabled && showResendTurnstile && !resendTurnstileToken)
             "
             class="text-sm text-primary-600 transition-colors hover:text-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-400 dark:hover:text-primary-300"
           >
@@ -178,6 +183,7 @@
 </template>
 
 <script setup lang="ts">
+import { readAuthSettings } from './publicSettings'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { studioAuthLink } from './studioRedirect'
@@ -188,7 +194,6 @@ import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
   persistOAuthTokenContext,
-  getPublicSettings,
   isOAuthLoginCompletion,
   type PendingOAuthSendVerifyCodeResponse,
   sendPendingOAuthVerifyCode,
@@ -362,8 +367,15 @@ onMounted(async () => {
   }
 
   // Load public settings
+  await loadAuthSettings()
+})
+
+const settingsFailed = ref(false)
+const settingsReady = ref(false)
+async function loadAuthSettings(retry = false) {
+  settingsFailed.value = false
   try {
-    const settings = await getPublicSettings()
+    const settings = await readAuthSettings(appStore, retry)
     turnstileEnabled.value = settings.turnstile_enabled
     turnstileSiteKey.value = settings.turnstile_site_key || ''
     tencentCaptchaEnabled.value = settings.tencent_captcha_enabled === true
@@ -379,14 +391,17 @@ onMounted(async () => {
     )
     emailDomainQuotaEnabled.value = settings.registration_email_domain_quota_enabled === true
   } catch (error) {
+    settingsFailed.value = true
     console.error('Failed to load public settings:', error)
+    return
   }
 
+  settingsReady.value = true
   // Auto-send verification code if we have valid data
   if (hasRegisterData.value) {
     await sendCode()
   }
-})
+}
 
 onUnmounted(() => {
   if (countdownTimer) {
@@ -620,6 +635,7 @@ function clearStoredCaptchaProof(): void {
 // ==================== Handlers ====================
 
 async function handleResendCode(): Promise<void> {
+  if (!settingsReady.value) return
   // Turnstile stays staged; Tencent is acquired from this action.
   if (turnstileEnabled.value && !showResendTurnstile.value) {
     showResendTurnstile.value = true
@@ -655,6 +671,7 @@ function validateForm(): boolean {
 }
 
 async function handleVerify(): Promise<void> {
+  if (!settingsReady.value) return
   errorMessage.value = ''
 
   if (!validateForm()) {

@@ -15,7 +15,12 @@
       </div>
 
       <!-- Table -->
-      <OrderTable :orders="orders" :loading="loading">
+      <UserReadError
+        v-if="loadFailed"
+        :message="t('userLoading.unavailable', { section: t('payment.orders.title') })"
+        @retry="fetchOrders"
+      />
+      <OrderTable v-else :orders="orders" :loading="loading">
         <template #actions="{ row }">
           <div class="flex items-center gap-2">
             <button v-if="row.status === 'PENDING'" @click="handleCancel(row.id)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-yellow-600 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20">
@@ -32,7 +37,7 @@
 
       <!-- Pagination -->
       <Pagination
-        v-if="pagination.total > 0"
+        v-if="!loadFailed && pagination.total > 0"
         :page="pagination.page"
         :total="pagination.total"
         :page-size="pagination.page_size"
@@ -81,8 +86,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
+import UserReadError from '@/components/user/UserReadError.vue'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores'
 import { paymentAPI } from '@/api/payment'
@@ -99,7 +105,10 @@ const { t } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
 
-const loading = ref(false)
+const loading = ref(true)
+const loadFailed = ref(false)
+let ordersRequest = 0
+onBeforeUnmount(() => { ordersRequest++ })
 const actionLoading = ref(false)
 const orders = ref<PaymentOrder[]>([])
 const refundEligibleProviders = ref<Set<string>>(new Set())
@@ -118,19 +127,24 @@ const statusFilters = computed(() => [
 ])
 
 async function fetchOrders() {
+  const request = ++ordersRequest
   loading.value = true
+  loadFailed.value = false
   try {
     const res = await paymentAPI.getMyOrders({
       page: pagination.page,
       page_size: pagination.page_size,
       status: currentFilter.value || undefined,
     })
+    if (request !== ordersRequest) return
     orders.value = res.data.items || []
     pagination.total = res.data.total || 0
   } catch (err: unknown) {
+    if (request !== ordersRequest) return
+    loadFailed.value = true
     appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
   } finally {
-    loading.value = false
+    if (request === ordersRequest) loading.value = false
   }
 }
 

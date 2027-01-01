@@ -1,0 +1,2 @@
+# Used only by the disposable media retention fixture in deployment tests.
+cryptography==50.0.2

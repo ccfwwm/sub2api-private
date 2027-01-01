@@ -7,12 +7,17 @@
     >
       {{ t('auth.captchaLoading') }}
     </div>
-    <div ref="containerRef" class="turnstile-container"></div>
+    <div v-else-if="failed" role="alert" class="flex items-center justify-between gap-2 text-sm text-red-600 dark:text-red-300">
+      {{ t('recovery.captcha') }}
+      <button type="button" class="btn btn-secondary" @click="initialize">{{ t('recovery.retry') }}</button>
+    </div>
+    <div v-show="!failed" ref="containerRef" class="turnstile-container"></div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { loadTurnstile } from '@/utils/turnstile'
 import { useI18n } from 'vue-i18n'
 
 interface TurnstileRenderOptions {
@@ -61,41 +66,7 @@ const containerRef = ref<HTMLElement | null>(null)
 const widgetId = ref<string | null>(null)
 const scriptLoaded = ref(false)
 
-const loadScript = (): Promise<void> => {
-  return new Promise((resolve, reject) => {
-    if (window.turnstile) {
-      scriptLoaded.value = true
-      resolve()
-      return
-    }
-
-    // Check if script is already loading
-    const existingScript = document.querySelector('script[src*="turnstile"]')
-    if (existingScript) {
-      window.onTurnstileLoad = () => {
-        scriptLoaded.value = true
-        resolve()
-      }
-      return
-    }
-
-    const script = document.createElement('script')
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad'
-    script.async = true
-    script.defer = true
-
-    window.onTurnstileLoad = () => {
-      scriptLoaded.value = true
-      resolve()
-    }
-
-    script.onerror = () => {
-      reject(new Error('Failed to load Turnstile script'))
-    }
-
-    document.head.appendChild(script)
-  })
-}
+const failed = ref(false)
 
 const renderWidget = () => {
   if (!window.turnstile || !containerRef.value || !props.siteKey) {
@@ -140,21 +111,26 @@ const reset = () => {
 // Expose reset method to parent
 defineExpose({ reset })
 
-onMounted(async () => {
+async function initialize() {
   if (!props.siteKey) {
     return
   }
 
   try {
-    await loadScript()
+    failed.value = false
+    loading.value = true
+    await loadTurnstile()
+    scriptLoaded.value = true
     renderWidget()
-  } catch (error) {
-    console.error('Failed to initialize Turnstile:', error)
+  } catch {
+    failed.value = true
     emit('error')
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(initialize)
 
 onUnmounted(() => {
   if (window.turnstile && widgetId.value) {

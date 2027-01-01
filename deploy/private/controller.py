@@ -149,6 +149,11 @@ def validate_manifest(manifest, version):
     return f"{IMAGE}@{manifest['digest']}"
 
 
+def docs_revision(manifest):
+    # Only schema 2 binds the documentation image to its own source.
+    return manifest["docs_commit"] if manifest.get("schema") == 2 else manifest["commit"]
+
+
 def manifest_images(manifest, version):
     """Return the immutable application and optional docs image references."""
     application = validate_manifest(manifest, version)
@@ -361,7 +366,7 @@ class Controller:
         if docs_image:
             run(["docker", "pull", docs_image])
             docs_labels = json.loads(run(["docker", "image", "inspect", docs_image]))[0]["Config"].get("Labels", {})
-            if docs_labels.get("org.opencontainers.image.revision") != manifest["commit"]:
+            if docs_labels.get("org.opencontainers.image.revision") != docs_revision(manifest):
                 raise ValueError("documentation image revision differs from release manifest")
             job["docs_image"] = docs_image
         self.save(job, "backing_up")

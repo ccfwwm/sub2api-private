@@ -284,15 +284,22 @@ let pollTimer: ReturnType<typeof setInterval> | null = null
 
 function startPolling() {
   const orderId = Number(route.query.order_id)
-  if (!orderId || disposed) return
+  if (!orderId || disposed || pollTimer) return
+  let inFlight = false
   pollTimer = setInterval(async () => {
-    const o = await paymentStore.pollOrderStatus(orderId)
-    if (!o) return
-    if (o.status === 'COMPLETED' || o.status === 'PAID') {
-      if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
-      stripeSuccess.value = true
-      wechatQrUrl.value = ''
-      scheduleClose()
+    if (inFlight || disposed) return
+    inFlight = true
+    try {
+      const order = await paymentStore.pollOrderStatus(orderId)
+      if (!order || disposed) return
+      if (order.status === 'COMPLETED' || order.status === 'PAID') {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+        stripeSuccess.value = true
+        wechatQrUrl.value = ''
+        scheduleClose()
+      }
+    } finally {
+      inFlight = false
     }
   }, 3000)
 }

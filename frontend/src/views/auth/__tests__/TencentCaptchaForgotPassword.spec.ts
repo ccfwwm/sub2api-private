@@ -18,6 +18,7 @@ vi.mock('vue-i18n', async () => {
 
 vi.mock('@/stores', () => ({
   useAppStore: () => ({
+    fetchPublicSettings: () => getPublicSettingsMock(),
     showError: vi.fn(),
     showSuccess: vi.fn()
   })

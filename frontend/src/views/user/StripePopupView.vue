@@ -83,6 +83,8 @@ const error = ref('')
 const success = ref(false)
 const hint = ref(t('payment.stripePopup.redirecting'))
 
+const lifetime = new AbortController()
+let closeTimer: ReturnType<typeof setTimeout> | null = null
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let initTimeoutTimer: ReturnType<typeof setTimeout> | null = null
 let messageHandler: ((event: MessageEvent) => void) | null = null
@@ -123,6 +125,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  lifetime.abort()
+  if (closeTimer) clearTimeout(closeTimer)
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
   clearInitTimeout()
   if (messageHandler) {
@@ -138,7 +142,9 @@ async function initStripe(clientSecret: string, publishableKey: string) {
   }
   try {
     const { loadStripe } = await import('@stripe/stripe-js/pure')
+    if (lifetime.signal.aborted) return
     const stripe = await loadStripe(publishableKey)
+    if (lifetime.signal.aborted) return
     if (!stripe) { error.value = t('payment.stripeLoadFailed'); return }
 
     const returnUrl = window.location.origin + '/payment/result?order_id=' + orderId + '&status=success'
@@ -153,11 +159,12 @@ async function initStripe(clientSecret: string, publishableKey: string) {
       const result = await (stripe as unknown as StripeWithWechatPay).confirmWechatPayPayment(clientSecret, {
         payment_method_options: { wechat_pay: { client: isMobileDevice() ? 'mobile_web' : 'web' } },
       })
+      if (lifetime.signal.aborted) return
       if (result.error) {
         error.value = result.error.message || t('payment.result.failed')
       } else if (result.paymentIntent?.status === 'succeeded') {
         success.value = true
-        setTimeout(closeWindow, 2000)
+        closeTimer = setTimeout(closeWindow, 2000)
       } else {
         // Payment not completed (user closed QR dialog)
         startPolling()
@@ -181,14 +188,17 @@ function startPolling() {
       const res = await fetch(buildApiUrl(`/payment/orders/${orderId}`), {
         headers: token ? { Authorization: 'Bearer ' + token } : {},
         credentials: 'include',
+        cache: 'no-store',
+        signal: lifetime.signal,
       })
       if (!res.ok) return
       const data = await res.json()
+      if (lifetime.signal.aborted) return
       const status = data?.data?.status
       if (status === 'COMPLETED' || status === 'PAID') {
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
         success.value = true
-        setTimeout(closeWindow, 2000)
+        closeTimer = setTimeout(closeWindow, 2000)
       }
     } catch { /* ignore */ } finally {
       inFlight = false

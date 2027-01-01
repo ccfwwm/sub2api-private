@@ -761,3 +761,9 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin, .animate-pulse, .skeleton, .spinner {
+    animation: none !important;
+  }
+}

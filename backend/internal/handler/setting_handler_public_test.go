@@ -270,3 +270,18 @@ func TestSettingHandler_GetPublicSettings_ExposesWeChatOAuthModeCapabilities(t *
 	require.True(t, resp.Data.WeChatOAuthOpenEnabled)
 	require.True(t, resp.Data.WeChatOAuthMPEnabled)
 }
+
+func TestSettingHandlerWiresInjectedBuildVersion(t *testing.T) {
+	svc := service.NewSettingService(&settingHandlerPublicRepoStub{values: map[string]string{}}, &config.Config{})
+	handler := ProvideSettingHandler(svc, BuildInfo{Version: "1.5.24"}, nil)
+	injected, err := svc.GetPublicSettingsForInjection(context.Background())
+	require.NoError(t, err)
+	raw, err := json.Marshal(injected)
+	require.NoError(t, err)
+	var result struct {
+		Version string `json:"version"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &result))
+	require.Equal(t, handler.version, result.Version)
+	require.Equal(t, "1.5.24", result.Version)
+}

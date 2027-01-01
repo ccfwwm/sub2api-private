@@ -2,7 +2,6 @@
   <aside class="auth-nebula" :aria-label="siteName">
     <div class="auth-nebula-space" aria-hidden="true"></div>
     <div class="auth-nebula-orbit">
-      <img class="auth-nebula-logo" :src="siteLogo" alt="" width="56" height="56" />
       <HomeOrbit :show-model-plaza-entry="false" />
     </div>
     <div class="auth-nebula-copy">
@@ -18,7 +17,7 @@
 import { useI18n } from 'vue-i18n'
 import HomeOrbit from '@/views/HomeOrbit.vue'
 
-defineProps<{ siteName: string; siteLogo: string; subtitle?: string }>()
+defineProps<{ siteName: string; subtitle?: string }>()
 
 const { t } = useI18n()
 </script>
@@ -55,10 +54,10 @@ const { t } = useI18n()
 .auth-nebula-orbit { position: absolute; inset: 20px 0 220px; display: grid; place-items: center; }
 .auth-nebula-orbit :deep(.hero-map) { width: 100%; margin: 0; }
 .auth-nebula-orbit :deep(.map-stage) { height: 100%; min-height: 360px; }
-.auth-nebula-orbit :deep(.earth) { width: min(55%, 300px); }
+.auth-nebula-orbit :deep(.earth) { width: min(48%, 230px); }
+.auth-nebula-orbit :deep(.satellite.deepseek) { margin-top: -10px; }
 .auth-nebula-orbit :deep(.satellite-name) { font-size: clamp(12px, 1.1vw, 17px); }
 .auth-nebula-orbit :deep(.satellite-details) { display: none; }
-.auth-nebula-logo { position: absolute; z-index: 6; top: 12px; left: 50%; width: 56px; height: 56px; transform: translateX(-50%); border: 1px solid #9fdcff99; border-radius: 16px; background: #f7fcff; box-shadow: 0 0 32px #62dfff80; object-fit: contain; }
 
 .auth-nebula-copy { position: relative; max-width: 460px; }
 .auth-nebula-label { color: #9fecf7; font-size: 13px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
@@ -66,15 +65,21 @@ const { t } = useI18n()
 .auth-nebula-caption { max-width: 350px; color: #b9cbe1; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
 
 @media (max-width: 800px) {
-  .auth-nebula { min-height: 350px; padding: 22px 22px 24px; border-radius: 16px; }
-  .auth-nebula-orbit { inset: 10px 0 120px; }
-  .auth-nebula-orbit :deep(.map-stage) { min-height: 220px; }
-  .auth-nebula-orbit :deep(.earth) { width: min(48%, 220px); }
-  .auth-nebula-logo { width: 42px; height: 42px; border-radius: 12px; }
+  .auth-nebula { min-height: 300px; padding: 16px 20px; border-radius: 16px; }
+  .auth-nebula-orbit { inset: 8px 0 84px; }
+  .auth-nebula-orbit :deep(.map-stage) { min-height: 202px; }
+  .auth-nebula-orbit :deep(.earth) { width: min(36%, 127px); }
+  .auth-nebula-orbit :deep(.satellite.deepseek) { margin-top: -4px; }
   .auth-nebula-space::after { background: linear-gradient(90deg, #071428 3%, #071428a8 41%, transparent 81%); }
-  .auth-nebula-copy { max-width: min(240px, 83%); }
-  .auth-nebula-headline { margin-bottom: 0; font-size: clamp(23px, 5.3vw, 31px); }
+  .auth-nebula-copy { max-width: 100%; }
+  .auth-nebula-headline { margin-bottom: 0; font-size: clamp(20px, 5.3vw, 28px); }
   .auth-nebula-caption { display: none; }
+}
+
+@media (max-width: 800px) and (max-height: 740px) {
+  .auth-nebula { min-height: 218px; }
+  .auth-nebula-orbit { inset: 6px 0; }
+  .auth-nebula-copy { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

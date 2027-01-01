@@ -5,8 +5,9 @@
       <span class="badge badge-gray">{{ t('dashboard.last7Days') }}</span>
     </div>
     <div class="p-6">
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <LoadingSpinner size="lg" />
+      <div v-if="loading" class="space-y-3" role="status">
+        <span class="sr-only">{{ t('common.loading') }}</span>
+        <div v-for="n in 5" :key="n" aria-hidden="true" class="h-14 rounded-xl bg-gray-100 motion-safe:animate-pulse dark:bg-dark-700" />
       </div>
       <div v-else-if="data.length === 0" class="py-8">
         <EmptyState :title="t('dashboard.noUsageRecords')" :description="t('dashboard.startUsingApi')" />
@@ -42,7 +43,6 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'

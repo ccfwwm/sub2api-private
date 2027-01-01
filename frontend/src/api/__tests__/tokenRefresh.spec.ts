@@ -127,6 +127,30 @@ describe('refreshAuthTokens', () => {
     })
   })
 
+  it.each([{ status: 401, data: { reason: 'REFRESH_TOKEN_EXPIRED' } }, { status: 429 }])(
+    'finishes definitive expiry and throttling without the 31 second wait', async response => {
+      vi.useFakeTimers()
+      seedSession()
+      mockedPost.mockRejectedValueOnce({ response })
+      const { refreshAuthTokens } = await import('@/api/tokenRefresh')
+      const rejected = expect(refreshAuthTokens()).rejects.toEqual({ response })
+      await vi.advanceTimersByTimeAsync(1100)
+      await rejected
+    }
+  )
+
+  it('stops waiting for an uncoordinated peer when the user signs out', async () => {
+    vi.useFakeTimers()
+    seedSession()
+    mockedPost.mockRejectedValueOnce({ response: { status: 401 } })
+    const { refreshAuthTokens } = await import('@/api/tokenRefresh')
+    const rejected = expect(refreshAuthTokens()).rejects.toMatchObject({ response: { status: 401 } })
+    await vi.advanceTimersByTimeAsync(50)
+    localStorage.clear()
+    await vi.advanceTimersByTimeAsync(50)
+    await rejected
+  })
+
   it('waits for a slow peer after losing a refresh-token race without Web Locks', async () => {
     vi.useFakeTimers()
     seedSession()

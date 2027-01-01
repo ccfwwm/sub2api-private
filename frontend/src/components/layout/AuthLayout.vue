@@ -10,7 +10,7 @@
         <LocaleSwitcher :show-flags="false" />
       </div>
     </header>
-    <AuthNebula v-if="portal" :site-name="portalSiteName" :site-logo="portalLogo" :subtitle="customSubtitle" />
+    <AuthNebula v-if="portal" :site-name="portalSiteName" :subtitle="customSubtitle" />
     <!-- Background -->
     <div
       v-if="!portal"
@@ -192,7 +192,11 @@ onMounted(() => {
 @media (max-width: 800px) {
   .auth-portal { width: min(560px, calc(100% - 36px)); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
   .auth-portal-header { min-height: 63px; }
-  .auth-portal-form { padding: 18px 0 0; }
+  .auth-portal-form { align-self: start; padding: 18px 0 0; }
   .auth-portal-card { border-radius: 16px; }
+}
+@media (max-width: 800px) and (max-height: 740px) {
+  .auth-portal-form { padding-top: 12px; }
+  .auth-portal-card { padding: 16px; }
 }
 </style>

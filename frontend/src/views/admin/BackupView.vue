@@ -1,7 +1,9 @@
 <template>
     <div class="space-y-6">
       <!-- S3 Storage Config -->
-      <div class="card p-6">
+      <SettingsLoadError v-if="configStatus.s3 === 'failed'" @retry="loadS3Config" />
+      <fieldset :disabled="savingS3 || configStatus.s3 !== 'ready'" class="card min-w-0 p-6">
+        <LoadingSpinner v-if="configStatus.s3 === 'loading'" size="sm" />
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -52,10 +54,12 @@
             {{ savingS3 ? t('common.loading') : t('common.save') }}
           </button>
         </div>
-      </div>
+      </fieldset>
 
       <!-- Async image object storage -->
-      <div class="card p-6">
+      <SettingsLoadError v-if="configStatus.images === 'failed'" @retry="loadImageStorageConfig" />
+      <fieldset :disabled="savingImageStorage || configStatus.images !== 'ready'" class="card min-w-0 p-6">
+        <LoadingSpinner v-if="configStatus.images === 'loading'" size="sm" />
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -127,10 +131,12 @@
             {{ savingImageStorage ? t('common.loading') : t('common.save') }}
           </button>
         </div>
-      </div>
+      </fieldset>
 
       <!-- Schedule Config -->
-      <div class="card p-6" data-testid="backup-schedule">
+      <SettingsLoadError v-if="configStatus.schedule === 'failed'" @retry="loadSchedule" />
+      <fieldset :disabled="savingSchedule || configStatus.schedule !== 'ready'" class="card min-w-0 p-6" data-testid="backup-schedule">
+        <LoadingSpinner v-if="configStatus.schedule === 'loading'" size="sm" />
         <div class="mb-4">
           <h3 class="text-base font-semibold text-gray-900 dark:text-white">
             {{ t('admin.backup.schedule.title') }}
@@ -173,7 +179,7 @@
             {{ savingSchedule ? t('common.loading') : t('common.save') }}
           </button>
         </div>
-      </div>
+      </fieldset>
 
       <!-- Backup Operations -->
       <div class="card p-6">
@@ -191,7 +197,7 @@
               <label class="text-xs text-gray-600 dark:text-gray-400">{{ t('admin.backup.operations.expireDays') }}</label>
               <input v-model.number="manualExpireDays" type="number" min="0" class="input w-20 text-xs" />
             </div>
-            <button type="button" class="btn btn-primary btn-sm" :disabled="creatingBackup" @click="createBackup">
+            <button type="button" class="btn btn-primary btn-sm" :disabled="creatingBackup || loadingBackups" @click="createBackup">
               {{ creatingBackup ? t('admin.backup.operations.backing') : t('admin.backup.operations.createBackup') }}
             </button>
             <button type="button" class="btn btn-secondary btn-sm" :disabled="loadingBackups" @click="loadBackups">
@@ -414,7 +420,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import SettingsLoadError from './settings/SettingsLoadError.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api'
 import { useAppStore } from '@/stores'
@@ -430,6 +438,10 @@ import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import BackupArchiveSettings from '@/components/admin/BackupArchiveSettings.vue'
 
+const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true })
+const configStatus = reactive<Record<'s3' | 'images' | 'schedule', 'loading' | 'ready' | 'failed'>>({
+  s3: 'loading', images: 'loading', schedule: 'loading'
+})
 const { t } = useI18n()
 const appStore = useAppStore()
 const backupStepUp = useStepUp()
@@ -538,6 +550,19 @@ const pollingTimer = ref<ReturnType<typeof setInterval> | null>(null)
 const restoringPollingTimer = ref<ReturnType<typeof setInterval> | null>(null)
 const MAX_POLL_COUNT = 900
 let disposed = false
+let initialized = false
+let listRequest = 0
+let submittingBackup = false
+let submittingRestore = false
+
+function isVisible() {
+  return props.active && !document.hidden && !disposed
+}
+
+function invalidateList() {
+  listRequest++
+  loadingBackups.value = false
+}
 
 function updateRecordInList(updated: BackupRecord) {
   const idx = backups.value.findIndex(r => r.id === updated.id)
@@ -547,18 +572,22 @@ function updateRecordInList(updated: BackupRecord) {
 }
 
 function startPolling(backupId: string) {
-  if (disposed) return
+  if (!isVisible()) return
   stopPolling()
   let count = 0
-  pollingTimer.value = setInterval(async () => {
+  let checking = false
+  const timer = setInterval(async () => {
+    if (checking || !isVisible()) return
     if (count++ >= MAX_POLL_COUNT) {
       stopPolling()
       creatingBackup.value = false
       appStore.showWarning(t('admin.backup.operations.backupRunning'))
       return
     }
+    checking = true
     try {
       const record = await adminAPI.backup.getBackup(backupId)
+      if (!isVisible() || pollingTimer.value !== timer) return
       updateRecordInList(record)
       if (record.status === 'completed' || record.status === 'failed') {
         stopPolling()
@@ -572,8 +601,11 @@ function startPolling(backupId: string) {
       }
     } catch {
       // 轮询失败时不中断
+    } finally {
+      checking = false
     }
   }, 2000)
+  pollingTimer.value = timer
 }
 
 function stopPolling() {
@@ -584,18 +616,22 @@ function stopPolling() {
 }
 
 function startRestorePolling(backupId: string) {
-  if (disposed) return
+  if (!isVisible()) return
   stopRestorePolling()
   let count = 0
-  restoringPollingTimer.value = setInterval(async () => {
+  let checking = false
+  const timer = setInterval(async () => {
+    if (checking || !isVisible()) return
     if (count++ >= MAX_POLL_COUNT) {
       stopRestorePolling()
       restoringId.value = ''
       appStore.showWarning(t('admin.backup.operations.restoreRunning'))
       return
     }
+    checking = true
     try {
       const record = await adminAPI.backup.getBackup(backupId)
+      if (!isVisible() || restoringPollingTimer.value !== timer) return
       updateRecordInList(record)
       if (record.restore_status === 'completed' || record.restore_status === 'failed') {
         stopRestorePolling()
@@ -609,8 +645,11 @@ function startRestorePolling(backupId: string) {
       }
     } catch {
       // 轮询失败时不中断
+    } finally {
+      checking = false
     }
   }, 2000)
+  restoringPollingTimer.value = timer
 }
 
 function stopRestorePolling() {
@@ -621,24 +660,20 @@ function stopRestorePolling() {
 }
 
 function handleVisibilityChange() {
-  if (document.hidden) {
+  if (!isVisible()) {
+    invalidateList()
     stopPolling()
     stopRestorePolling()
-  } else {
-    // 标签页恢复时刷新列表，检查是否仍有活跃操作
-    loadBackups().then(() => {
-      const running = backups.value.find(r => r.status === 'running')
-      if (running) {
-        creatingBackup.value = true
-        startPolling(running.id)
-      }
-      const restoring = backups.value.find(r => r.restore_status === 'running')
-      if (restoring) {
-        restoringId.value = restoring.id
-        startRestorePolling(restoring.id)
-      }
-    })
+    return
   }
+  // Keep the three configuration drafts intact when returning to the tab.
+  if (!initialized) {
+    initialized = true
+    void loadS3Config()
+    void loadImageStorageConfig()
+    void loadSchedule()
+  }
+  void loadBackups()
 }
 
 // R2 guide
@@ -654,6 +689,7 @@ const r2ConfigRows = computed(() => [
 ])
 
 async function loadS3Config() {
+  configStatus.s3 = 'loading'
   try {
     const cfg = await adminAPI.backup.getS3Config()
     s3Form.value = {
@@ -666,12 +702,14 @@ async function loadS3Config() {
       force_path_style: cfg.force_path_style,
     }
     s3SecretConfigured.value = Boolean(cfg.access_key_id)
-  } catch (error) {
-    appStore.showError((error as { message?: string })?.message || t('errors.networkError'))
+    configStatus.s3 = 'ready'
+  } catch {
+    configStatus.s3 = 'failed'
   }
 }
 
 async function saveS3Config() {
+  if (configStatus.s3 !== 'ready') return
   savingS3.value = true
   try {
     await backupStepUp.run(() => adminAPI.backup.updateS3Config(s3Form.value))
@@ -689,6 +727,7 @@ async function saveS3Config() {
 }
 
 async function loadImageStorageConfig() {
+  configStatus.images = 'loading'
   try {
     const { config, secret_configured } = await adminAPI.backup.getImageStorageConfig()
     imageStorageForm.value = {
@@ -698,12 +737,14 @@ async function loadImageStorageConfig() {
       secret_access_key: '',
     }
     imageStorageSecretConfigured.value = secret_configured
-  } catch (error) {
-    appStore.showError((error as { message?: string })?.message || t('errors.networkError'))
+    configStatus.images = 'ready'
+  } catch {
+    configStatus.images = 'failed'
   }
 }
 
 async function saveImageStorageConfig() {
+  if (configStatus.images !== 'ready') return
   savingImageStorage.value = true
   try {
     await backupStepUp.run(() => adminAPI.backup.updateImageStorageConfig(imageStorageForm.value))
@@ -753,6 +794,7 @@ async function testS3() {
 }
 
 async function loadSchedule() {
+  configStatus.schedule = 'loading'
   try {
     const cfg = await adminAPI.backup.getSchedule()
     scheduleForm.value = {
@@ -768,12 +810,14 @@ async function loadSchedule() {
       retain_count: cfg.monthly_archive?.retain_count ?? 0,
     }
     savedArchive.value = cloneArchive(archiveForm.value)
-  } catch (error) {
-    appStore.showError((error as { message?: string })?.message || t('errors.networkError'))
+    configStatus.schedule = 'ready'
+  } catch {
+    configStatus.schedule = 'failed'
   }
 }
 
 async function saveSchedule() {
+  if (configStatus.schedule !== 'ready') return
   if (scheduleValidationError.value) return
   savingSchedule.value = true
   try {
@@ -789,23 +833,42 @@ async function saveSchedule() {
 }
 
 async function loadBackups() {
+  if (!isVisible()) return
+  const request = ++listRequest
   loadingBackups.value = true
   try {
     const result = await adminAPI.backup.listBackups()
+    if (!isVisible() || request !== listRequest) return
     backups.value = result.items || []
+    if (!submittingBackup) {
+      const running = backups.value.find(r => r.status === 'running')
+      creatingBackup.value = !!running
+      if (running) startPolling(running.id)
+      else stopPolling()
+    }
+    if (!submittingRestore) {
+      const restoring = backups.value.find(r => r.restore_status === 'running')
+      restoringId.value = restoring?.id || ''
+      if (restoring) startRestorePolling(restoring.id)
+      else stopRestorePolling()
+    }
   } catch (error) {
-    appStore.showError((error as { message?: string })?.message || t('errors.networkError'))
+    if (isVisible() && request === listRequest) {
+      appStore.showError((error as { message?: string })?.message || t('errors.networkError'))
+    }
   } finally {
-    loadingBackups.value = false
+    if (request === listRequest) loadingBackups.value = false
   }
 }
 
 async function createBackup() {
   creatingBackup.value = true
+  submittingBackup = true
   try {
     const record = await backupStepUp.run(() => adminAPI.backup.createBackup({ expire_days: manualExpireDays.value }))
-    // 插入到列表顶部
-    backups.value.unshift(record)
+    // A list requested before submission cannot replace the accepted job.
+    invalidateList()
+    backups.value = [record, ...backups.value.filter(item => item.id !== record.id)]
     startPolling(record.id)
   } catch (error: any) {
     if (isStepUpCancelled(error)) {
@@ -822,6 +885,8 @@ async function createBackup() {
       appStore.showError(error?.message || t('errors.networkError'))
     }
     creatingBackup.value = false
+  } finally {
+    submittingBackup = false
   }
 }
 
@@ -859,8 +924,10 @@ async function restoreBackup(id: string) {
   const password = window.prompt(t('admin.backup.actions.restorePasswordPrompt'))
   if (!password) return
   restoringId.value = id
+  submittingRestore = true
   try {
     const record = await backupStepUp.run(() => adminAPI.backup.restoreBackup(id, password))
+    invalidateList()
     updateRecordInList(record)
     startRestorePolling(id)
   } catch (error: any) {
@@ -873,6 +940,8 @@ async function restoreBackup(id: string) {
     } else {
       appStore.showError(error?.message || t('errors.networkError'))
     }
+  } finally {
+    submittingRestore = false
   }
 }
 
@@ -915,25 +984,15 @@ function formatDate(value?: string): string {
   return date.toLocaleString()
 }
 
-onMounted(async () => {
+watch(() => props.active, handleVisibilityChange)
+onMounted(() => {
   document.addEventListener('visibilitychange', handleVisibilityChange)
-  await Promise.all([loadS3Config(), loadImageStorageConfig(), loadSchedule(), loadBackups()])
-
-  // 如果有正在 running 的备份，恢复轮询
-  const runningBackup = backups.value.find(r => r.status === 'running')
-  if (runningBackup) {
-    creatingBackup.value = true
-    startPolling(runningBackup.id)
-  }
-  const restoringBackup = backups.value.find(r => r.restore_status === 'running')
-  if (restoringBackup) {
-    restoringId.value = restoringBackup.id
-    startRestorePolling(restoringBackup.id)
-  }
+  handleVisibilityChange()
 })
 
 onBeforeUnmount(() => {
   disposed = true
+  listRequest++
   stopPolling()
   stopRestorePolling()
   document.removeEventListener('visibilitychange', handleVisibilityChange)

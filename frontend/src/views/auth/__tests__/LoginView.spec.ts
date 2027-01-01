@@ -2,9 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '@/views/auth/LoginView.vue'
 
-const { getPublicSettingsMock, pushMock } = vi.hoisted(() => ({
+const { getPublicSettingsMock, pushMock, cache } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
-  pushMock: vi.fn()
+  pushMock: vi.fn(),
+  cache: { publicSettingsLoaded: false, cachedPublicSettings: {} }
 }))
 
 const publicSettings = {
@@ -56,6 +57,9 @@ vi.mock('@/stores', () => ({
     login2FA: vi.fn()
   }),
   useAppStore: () => ({
+    ...cache,
+    fetchPublicSettings: (force: boolean) => cache.publicSettingsLoaded && !force
+      ? Promise.resolve(cache.cachedPublicSettings) : getPublicSettingsMock(force),
     showError: vi.fn(),
     showSuccess: vi.fn(),
     showWarning: vi.fn()
@@ -93,9 +97,43 @@ function mountLogin() {
 
 describe('LoginView registration entry', () => {
   beforeEach(() => {
+    cache.publicSettingsLoaded = false
+    cache.cachedPublicSettings = {}
     getPublicSettingsMock.mockReset()
     pushMock.mockReset()
     getPublicSettingsMock.mockResolvedValue(publicSettings)
+  })
+
+  it('reuses complete injected settings without requesting them again', async () => {
+    cache.publicSettingsLoaded = true
+    cache.cachedPublicSettings = publicSettings
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(getPublicSettingsMock).not.toHaveBeenCalled()
+    expect(wrapper.get('#email').attributes('disabled')).toBeUndefined()
+  })
+
+  it('refetches incomplete settings once and keeps login closed on failure until retry', async () => {
+    cache.publicSettingsLoaded = true
+    cache.cachedPublicSettings = { ...publicSettings, login_agreement_enabled: undefined }
+    getPublicSettingsMock.mockResolvedValueOnce(null)
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(getPublicSettingsMock).toHaveBeenCalledTimes(1)
+    expect(getPublicSettingsMock).toHaveBeenCalledWith(true)
+    expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[role=alert] button').trigger('click')
+    await flushPromises()
+    expect(getPublicSettingsMock).toHaveBeenCalledTimes(2)
+    expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('does not bypass an enabled but incomplete challenge', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, turnstile_enabled: true })
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toContain('recovery.settings')
+    expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined()
   })
 
   it('shows the registration entry when registration is enabled', async () => {

@@ -176,6 +176,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertNotIn('/var/run/docker.sock', overlay.read_text())
         with patch('controller.run', side_effect=[b'', b'[ {"Id":"expected"} ]']) as command, \
              patch.object(self.controller, 'wait_command'), \
+             patch.object(self.controller, 'docs_containers', return_value=[]), \
              patch.object(self.controller, 'inspect', return_value={'Image': 'expected'}):
             self.controller.switch(IMAGE + '@sha256:' + 'a' * 64)
         invocation = command.call_args_list[0].args[0]

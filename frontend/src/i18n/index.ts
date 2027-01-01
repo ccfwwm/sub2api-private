@@ -12,6 +12,16 @@ const localeLoaders: Record<LocaleCode, () => Promise<{ default: LocaleMessages 
   zh: () => import('./locales/zh')
 }
 
+const publicLoaders = {
+  en: () => import('./locales/en/public'),
+  zh: () => import('./locales/zh/public')
+}
+
+const consoleLoaders = {
+  en: () => import('./locales/en/console'),
+  zh: () => import('./locales/zh/console')
+}
+
 function isLocaleCode(value: string): value is LocaleCode {
   return value === 'en' || value === 'zh'
 }
@@ -40,23 +50,36 @@ export const i18n = createI18n({
   warnHtmlMessage: false
 })
 
-const loadedLocales = new Set<LocaleCode>()
+// Each level contains every key of the previous one. Never downgrade a
+// locale if a slow public import finishes after a redirect to the console.
+const loaders = [publicLoaders, consoleLoaders, localeLoaders]
+const loaded = new Map<LocaleCode, number>()
+const inFlight = new Map<string, Promise<void>>()
 
-export async function loadLocaleMessages(locale: LocaleCode): Promise<void> {
-  if (loadedLocales.has(locale)) {
-    return
-  }
-
-  const loader = localeLoaders[locale]
-  const module = await loader()
-  i18n.global.setLocaleMessage(locale, module.default)
-  loadedLocales.add(locale)
+export function loadLocaleMessages(locale: LocaleCode, level = 2): Promise<void> {
+  if ((loaded.get(locale) ?? -1) >= level) return Promise.resolve()
+  const key = locale + level
+  const previous = inFlight.get(key)
+  if (previous) return previous
+  const pending = loaders[level][locale]().then(module => {
+    if ((loaded.get(locale) ?? -1) < level) {
+      i18n.global.setLocaleMessage(locale, module.default)
+      loaded.set(locale, level)
+    }
+  }).finally(() => inFlight.delete(key))
+  inFlight.set(key, pending)
+  return pending
 }
 
-export async function initI18n(): Promise<void> {
-  const current = getLocale()
-  await loadLocaleMessages(current)
-  document.documentElement.setAttribute('lang', current)
+const publicRoutes = new Set(['/', '/home', '/login', '/register', '/forgot-password', '/reset-password', '/email-verify', '/key-usage'])
+function localeLevel(path: string) {
+  if (path === '/admin' || path.startsWith('/admin/')) return 2
+  return publicRoutes.has(path) ? 0 : 1
+}
+
+export async function initI18n(path: string): Promise<void> {
+  await loadLocaleMessages(getLocale(), localeLevel(path))
+  document.documentElement.setAttribute('lang', getLocale())
 }
 
 export async function setLocale(locale: string): Promise<void> {
@@ -64,14 +87,14 @@ export async function setLocale(locale: string): Promise<void> {
     return
   }
 
-  await loadLocaleMessages(locale)
+  const { default: router } = await import('@/router')
+  await loadLocaleMessages(locale, localeLevel(router.currentRoute.value.path))
   i18n.global.locale.value = locale
   localStorage.setItem(LOCALE_KEY, locale)
   document.documentElement.setAttribute('lang', locale)
 
   // 同步更新浏览器页签标题，使其跟随语言切换
   const { resolveRouteDocumentTitle } = await import('@/router/title')
-  const { default: router } = await import('@/router')
   const { useAppStore } = await import('@/stores/app')
   const { useAuthStore } = await import('@/stores/auth')
   const { useAdminSettingsStore } = await import('@/stores/adminSettings')

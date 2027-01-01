@@ -11,6 +11,11 @@
         </p>
       </div>
 
+      <div v-if="settingsFailed" role="alert" class="space-y-2 text-sm text-red-600">
+        <p>{{ t('recovery.settings') }}</p>
+        <button type="button" class="btn btn-secondary" @click="loadAuthSettings(true)">{{ t('recovery.retry') }}</button>
+      </div>
+
       <!-- Registration Disabled Message -->
       <div
         v-if="!registrationEnabled && settingsLoaded"
@@ -373,6 +378,7 @@
 </template>
 
 <script setup lang="ts">
+import { readAuthSettings } from './publicSettings'
 import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { studioAuthLink, studioRedirect } from './studioRedirect'
@@ -388,7 +394,6 @@ import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
   buildOAuthLoginStartURL,
-  getPublicSettings,
   isWeChatWebOAuthEnabled,
   startOAuthLogin,
   type OAuthLoginStart,
@@ -567,11 +572,13 @@ function syncAffiliateReferralCode(): string {
 
 // ==================== Lifecycle ====================
 
-onMounted(async () => {
+onMounted(() => loadAuthSettings())
+const settingsFailed = ref(false)
+async function loadAuthSettings(retry = false) {
+  settingsFailed.value = false
   syncAffiliateReferralCode()
-
   try {
-    const settings = await getPublicSettings()
+    const settings = await readAuthSettings(appStore, retry)
     registrationEnabled.value = settings.registration_enabled
     emailVerifyEnabled.value = settings.email_verify_enabled
     promoCodeEnabled.value = settings.promo_code_enabled
@@ -611,12 +618,11 @@ onMounted(async () => {
     syncAffiliateReferralCode()
   } catch (error) {
     console.error('Failed to load public settings:', error)
-    loginAgreementEnabled.value = false
-    agreementAccepted.value = true
+    settingsFailed.value = true
   } finally {
-    settingsLoaded.value = true
+    settingsLoaded.value = !settingsFailed.value
   }
-})
+}
 
 watch(
   () => [route.query.aff, route.query.aff_code],
@@ -1003,6 +1009,7 @@ function validateForm(): boolean {
 // ==================== Form Handlers ====================
 
 async function handleRegister(): Promise<void> {
+  if (!settingsLoaded.value || !registrationEnabled.value) return
   // Clear previous error
   errorMessage.value = ''
 

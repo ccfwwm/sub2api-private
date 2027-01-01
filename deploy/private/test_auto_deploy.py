@@ -74,22 +74,17 @@ class AutomaticDeployTests(unittest.TestCase):
   self.assertIn("action: ${{ inputs.verify_only && 'verify' || 'stage' }}",caller)
   self.assertNotIn("|| 'deploy'",caller)
 
- def test_release_workflows_publish_every_reviewed_upstream_migration_asset(self):
-  root=Path(__file__).resolve().parents[2]
-  upstream=('242_group_i18n.sql','243_gemini_cached_contents.sql',
-   '244_gemini_cached_contents_channel_usage.sql','245_gemini_cached_contents_mutation_lease.sql',
-   '246_enable_gemini_image_generation_groups.sql','255_channel_monitor_probe_config.sql')
-  release=(root/'.github/workflows/release.yml').read_text(encoding='utf-8')
-  finalize=(root/'.github/workflows/finalize-private-release.yml').read_text(encoding='utf-8')
-  release_inventory=release[release.index('sha256sum deployment.json'):release.index('git rev-parse HEAD > management-source.txt')]
-  finalize_inventory=finalize[finalize.index('sha256sum deployment.json'):finalize.index('sha256sum server-management.tar.gz')]
-  for name in upstream:
-   with self.subTest(name=name):
-    self.assertIn(name,release_inventory)
-    self.assertIn(name,finalize_inventory)
-    self.assertIn(name,release[release.index('      - uses: actions/upload-artifact'):])
-  self.assertIn('242_group_i18n.sql',finalize[finalize.index('gh release create'):])
-  self.assertIn('255_channel_monitor_probe_config.sql',finalize[finalize.index('gh release create'):])
+ def test_regular_and_recovery_workflows_use_same_inventory(self):
+  workflows=Path(__file__).resolve().parents[2]/'.github/workflows'
+  for name in ('release.yml', 'finalize-private-release.yml'):
+   workflow=(workflows/name).read_text()
+   self.assertIn('deploy/private/release_bundle.py bundle',workflow)
+   self.assertIn('deploy/private/verify_release_images.sh',workflow)
+   self.assertIn('sha256sum -c checksums.txt && sha256sum -c management-checksums.txt',workflow)
+   self.assertIn('release-assets/* --verify-tag',workflow)
+   self.assertNotIn('cp backend/migrations/',workflow)
+  self.assertIn('path: release-assets/',(workflows/'release.yml').read_text())
+
  def test_release_assets_downloads_docs_receipt_before_checksum_validation(self):
   version='v1.2.7'; commit='a'*40; docs_name='docs/multimodal/CHANNEL_VERIFICATION_CURRENT.json'
   verification=json.dumps({'version':version,'status':'recorded'}).encode()
@@ -182,7 +177,7 @@ class AutomaticDeployTests(unittest.TestCase):
    target={'services':{'sub2api':{'environment':{}}}}
    job={'id':'a'*32,'immediate':True}
    state={'Id':'fixed','Image':'image','State':{'StartedAt':'fixed'}}
-   with patch('manage.inspect',return_value=state),patch.object(manager.c,'inspect',return_value=state),patch.object(manager,'drain') as drain,patch.object(manager,'switch') as switch,patch.object(manager.c,'wait_command'),patch('manage.run',return_value=b'{"data":{"version":"1.2.0"}}'):
+   with patch.object(manager,'docs_container',return_value=None),patch('manage.inspect',return_value=state),patch.object(manager.c,'inspect',return_value=state),patch.object(manager,'drain') as drain,patch.object(manager,'switch') as switch,patch.object(manager.c,'wait_command'),patch('manage.run',return_value=b'{"data":{"version":"1.2.0"}}'):
     manager.cutover(job,target,{},'v1.2.0')
    drain.assert_not_called();switch.assert_called_once();self.assertEqual(job['status'],'succeeded')
    self.assertEqual(target['services']['sub2api']['stop_grace_period'],'1s')

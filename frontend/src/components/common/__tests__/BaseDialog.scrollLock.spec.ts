@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import BaseDialog from '../BaseDialog.vue'
 
@@ -23,9 +23,10 @@ describe('dialog body scroll lock', () => {
     const first = dialog()
     const second = dialog()
     await second.setProps({ show: false })
+    await vi.waitFor(() => expect(document.querySelectorAll('.modal-overlay')).toHaveLength(1))
     expect(locked()).toBe(true)
     await first.setProps({ show: false })
-    expect(locked()).toBe(false)
+    await vi.waitFor(() => expect(locked()).toBe(false))
   })
 
   it('keeps the lock until the last visible dialog unmounts', () => {
@@ -43,7 +44,7 @@ describe('dialog body scroll lock', () => {
     await wrapper.setProps({ show: true })
     expect(locked()).toBe(true)
     await wrapper.setProps({ show: false })
-    expect(locked()).toBe(false)
+    await vi.waitFor(() => expect(locked()).toBe(false))
     await wrapper.setProps({ show: true })
     wrapper.unmount()
     expect(locked()).toBe(false)

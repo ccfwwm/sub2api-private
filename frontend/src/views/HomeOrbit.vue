@@ -59,6 +59,7 @@
   </figure>
 </template>
 <script setup lang="ts">
+import { limitedConnection } from '@/utils/network'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -109,8 +110,8 @@ let cancelStart: (() => void) | undefined
 let pointer: { id: number; x: number; y: number; sensitivity: number } | undefined
 
 function sync() {
-  const available = visible && !disposed && !document.hidden && !connection?.saveData
-  autoMotion.value = !preference.matches && !connection?.saveData
+  const available = visible && !disposed && !document.hidden && !limitedConnection()
+  autoMotion.value = !preference.matches && !limitedConnection()
   const run = available && ready.value && autoMotion.value && !paused.value && !dragging.value
   map.value?.toggleAttribute('data-running', run)
   globe?.setRunning(run)
@@ -118,7 +119,7 @@ function sync() {
 
   const load = async () => {
     cancelStart = undefined
-    if (disposed || !visible || document.hidden || connection?.saveData || !canvas.value || !stage.value) return
+    if (disposed || !visible || document.hidden || limitedConnection() || !canvas.value || !stage.value) return
     const target = canvas.value
     const container = stage.value
     loading = true

@@ -138,6 +138,42 @@ type apiKeyAllByUserIDLister interface {
 	ListAllByUserID(ctx context.Context, userID int64, filters APIKeyListFilters) ([]APIKey, error)
 }
 
+// APIKeyOption is intentionally limited to the fields required by usage filters.
+type APIKeyOption struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type apiKeyPanelReader interface {
+	ListKeyOptions(ctx context.Context, userID, beforeID int64, search string, limit int) ([]APIKeyOption, error)
+	HasBatchImageKey(ctx context.Context, userID int64) (bool, error)
+}
+
+func (s *APIKeyService) ListKeyOptions(ctx context.Context, userID, beforeID int64, search string) ([]APIKeyOption, int64, error) {
+	repo, ok := s.apiKeyRepo.(apiKeyPanelReader)
+	if !ok {
+		return nil, 0, errors.New("API key options unavailable")
+	}
+	const pageSize = 100
+	options, err := repo.ListKeyOptions(ctx, userID, beforeID, search, pageSize+1)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(options) > pageSize {
+		return options[:pageSize], options[pageSize-1].ID, nil
+	}
+	return options, 0, nil
+}
+
+// HasBatchImageKey controls menu visibility only. Generation still checks the chosen key.
+func (s *APIKeyService) HasBatchImageKey(ctx context.Context, userID int64) (bool, error) {
+	repo, ok := s.apiKeyRepo.(apiKeyPanelReader)
+	if !ok {
+		return false, errors.New("API key access check unavailable")
+	}
+	return repo.HasBatchImageKey(ctx, userID)
+}
+
 // APIKeyRateLimitData holds rate limit usage and window state for an API key.
 type APIKeyRateLimitData struct {
 	// QuotaUsed 是总额度已用量（quota_used）。

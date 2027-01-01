@@ -34,6 +34,24 @@ async function openOrders() {
 }
 
 describe('order status filtering', () => {
+  it('ignores late page results and lets the current failure retry the same page', async () => {
+    const wrapper = await openOrders()
+    let resolve!: (value: unknown) => void
+    api.getMyOrders.mockImplementationOnce(() => new Promise(done => { resolve = done }))
+    wrapper.getComponent(Pagination).vm.$emit('update:page', 3)
+    api.getMyOrders.mockRejectedValueOnce(new Error('offline'))
+    wrapper.getComponent(Pagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    resolve({ data: { total: 400, items: [] } })
+    await flushPromises()
+    expect(wrapper.findComponent(Pagination).exists()).toBe(false)
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(api.getMyOrders).toHaveBeenLastCalledWith({ page: 2, page_size: 20, status: undefined })
+    expect(wrapper.getComponent(Pagination).props('total')).toBe(100)
+    expect(api.getRefundEligibleProviders).toHaveBeenCalledTimes(1)
+  })
+
   it('loads the first page with the selected status', async () => {
     const wrapper = await openOrders()
     const select = wrapper.getComponent(Select)

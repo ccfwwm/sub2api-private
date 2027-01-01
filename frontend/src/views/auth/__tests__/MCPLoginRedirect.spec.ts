@@ -19,7 +19,15 @@ vi.mock('vue-i18n', () => ({
 }))
 vi.mock('@/stores', () => ({
   useAuthStore: () => ({ login, loginWithPasskey: vi.fn(), login2FA: vi.fn(), setToken: vi.fn() }),
-  useAppStore: () => ({ showError: vi.fn(), showSuccess: vi.fn(), showWarning: vi.fn(), cachedPublicSettings: {}, publicSettingsLoaded: true })
+  useAppStore: () => ({
+    fetchPublicSettings: async () => ({
+      registration_enabled: false, login_agreement_enabled: false, aliyun_captcha_enabled: false,
+      linuxdo_oauth_enabled: false, dingtalk_oauth_enabled: false, wechat_oauth_enabled: false,
+      oidc_oauth_enabled: false, turnstile_enabled: false, tencent_captcha_enabled: false,
+      github_oauth_enabled: false, google_oauth_enabled: false, backend_mode_enabled: false,
+      passkey_enabled: false, password_reset_enabled: false
+    }),
+    showError: vi.fn(), showSuccess: vi.fn(), showWarning: vi.fn(), cachedPublicSettings: {}, publicSettingsLoaded: true })
 }))
 vi.mock('@/api/client', () => ({ apiClient: { post: vi.fn() } }))
 vi.mock('@/api/auth', async () => {

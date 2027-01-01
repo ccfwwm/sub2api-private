@@ -17,6 +17,12 @@
       </div>
     </div>
 
+    <template v-if="loading">
+      <div v-for="n in 7" :key="n" class="card h-28 p-4" aria-busy="true">
+        <div class="h-full rounded-lg bg-gray-100 motion-safe:animate-pulse dark:bg-dark-700"></div>
+      </div>
+    </template>
+    <template v-else-if="stats">
     <!-- API Keys -->
     <div class="card p-4">
       <div class="flex items-center gap-3">
@@ -65,10 +71,7 @@
         </div>
       </div>
     </div>
-  </div>
-
-  <!-- Row 2: Token Stats -->
-  <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <!-- Token Stats -->
     <!-- Today Tokens -->
     <div class="card p-4">
       <div class="flex items-center gap-3">
@@ -130,6 +133,7 @@
         </div>
       </div>
     </div>
+    </template>
   </div>
 
   <!-- Row 3: Per-platform breakdown -->
@@ -158,13 +162,13 @@
             {{ item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform) }}
           </span>
           <span class="font-mono text-sm text-purple-600 dark:text-purple-400" :title="t('dashboard.actual')">
-            ${{ formatCost(item.total_actual_cost) }}
+            {{ stats ? '$' + formatCost(item.total_actual_cost) : '—' }}
           </span>
         </div>
         <div class="mt-2 space-y-1 text-xs">
           <div class="flex items-center justify-between">
             <span class="text-gray-500 dark:text-gray-400">{{ t('dashboard.todayCost') }}</span>
-            <span class="font-mono text-gray-900 dark:text-white">${{ formatCost(item.today_actual_cost) }}</span>
+            <span class="font-mono text-gray-900 dark:text-white">{{ stats ? '$' + formatCost(item.today_actual_cost) : '—' }}</span>
           </div>
           <div class="flex items-center justify-between">
             <span class="text-gray-500 dark:text-gray-400">{{ t('dashboard.requests') }}</span>
@@ -242,7 +246,8 @@ interface FusedPlatformCard {
 }
 
 const props = defineProps<{
-  stats: UserStatsType
+  stats: UserStatsType | null
+  loading?: boolean
   balance: number
   isSimple: boolean
   platformQuotas?: PlatformQuotaItem[] | null
