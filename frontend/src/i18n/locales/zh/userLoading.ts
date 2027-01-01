@@ -1,5 +1,6 @@
 export default {
   panelFailed: '此区域暂时无法加载',
+  refreshingUsage: '正在刷新，当前显示 {time} 的使用记录',
   usageCharts: '用量趋势与分布',
   unavailable: '{section}暂时无法加载',
   stale: '正在显示 {time} 的数据',

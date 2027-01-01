@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import { clearInitialData, prepareInitialData } from './router/initialData'
+import { clearUsagePreviews } from './views/user/usagePreview'
 import { useAuthStore } from '@/stores/auth'
 import { keysAPI } from '@/api/keys'
 import { usageAPI } from '@/api/usage'
@@ -51,7 +52,15 @@ async function bootstrap() {
   // final route (including auth redirects) before its components render.
   app.use(i18n)
   const auth = useAuthStore()
-  watch([() => auth.user?.id, () => auth.user?.role, () => auth.token], clearInitialData, { flush: 'sync' })
+  const resetPrivateData = () => {
+    clearInitialData()
+    clearUsagePreviews()
+  }
+  watch([() => auth.user?.id, () => auth.user?.role, () => auth.token], resetPrivateData, { flush: 'sync' })
+  window.addEventListener('storage', ({ key }) => {
+    if (key === null || key === 'auth_token' || key === 'auth_user') resetPrivateData()
+  })
+  window.addEventListener('pagehide', resetPrivateData)
   router.onError(clearInitialData)
   router.afterEach((_to, _from, failure) => { if (failure) clearInitialData() })
   // Runs after the access/feature/compliance guards in router/index.ts.

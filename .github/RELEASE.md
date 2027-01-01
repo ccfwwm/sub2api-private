@@ -68,3 +68,32 @@ does not measure test time. Compare medians for equivalent patch releases,
 recording runner queue time, cache hits, failed attempts and total runner
 minutes separately. Initial goals are 13 minutes through tests and 20 minutes
 through staging. These are performance goals, never permission to skip a gate.
+
+### Optional public delivery check
+
+After the approved rollout, use the same frontend build as the deployed version.
+Run from the repository root with Node 24. The first command checks the three
+public entry points, compares the fingerprinted entry script with the local file
+and reports HTTP/2 timings in milliseconds. TCP includes DNS and any local proxy.
+The first request includes connection setup.
+
+```sh
+node tools/measure_web_delivery.cjs "v$(cat backend/cmd/server/VERSION)"
+```
+
+To check and warm the Hong Kong edge for login, keys and usage, set up
+[the local browser benchmark](../docs/multimodal/WEB_PERFORMANCE_CN.md) first.
+The hk profile uses 320 ms of simulated latency with an independent 165 ms
+mock API delay. Browser scheduling can overlap these delays. The second command
+requires the live version and asset contents to match the local build.
+
+```sh
+sample=$(mktemp)
+node tools/measure_web.cjs backend/internal/web/dist 1 hk usage-return > "$sample" &&
+  node tools/measure_web_delivery.cjs "v$(cat backend/cmd/server/VERSION)" "$sample"
+```
+
+The delivery tool sends no credentials. Only hashed JS and CSS from the local
+sample qualify for additional checks. It never purges caches, requests private
+usage data, switches traffic or changes server settings. A delivery error calls
+for investigation. Do not resubmit deployment to repeat these checks.

@@ -6,7 +6,8 @@ const path = require('node:path')
 const zlib = require('node:zlib')
 const [directory, repetitions = '1', profile = 'desktop', scenario = 'normal'] = process.argv.slice(2)
 const dir = path.resolve(directory)
-const weak = profile === 'weak'
+const hk = profile === 'hk'
+const weak = profile === 'weak' || hk
 const mobile = weak || profile === 'mobile'
 const settings = {
   api_base_url: '', custom_endpoints: [], hide_ccs_import_button: false, site_name: 'Benchmark', version: '1.0.0', registration_enabled: false, backend_mode_enabled: false,
@@ -62,7 +63,7 @@ const server = http.createServer((req, res) => {
     body = assets.get(filename)
   }
   const type = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.html': 'text/html' }
-  const delay = endpoint === '/usage/dashboard/stats' ? (scenario === 'slow' ? 5000 : 700) : apiCall ? 100 : 0
+  const delay = endpoint === '/usage/dashboard/stats' ? (scenario === 'slow' ? 5000 : 700) : apiCall ? (hk ? 165 : 100) : 0
   setTimeout(() => {
     res.writeHead(200, { 'Content-Type': apiCall ? 'application/json' : type[path.extname(filename)] || 'application/octet-stream',
       'Cache-Control': apiCall || entry ? 'no-store' : 'public,max-age=31536000,immutable',
@@ -88,7 +89,7 @@ async function run() {
         await cdp.send('Network.enable')
         await cdp.send('Network.setBlockedURLs', { urls: ['https://*'] })
         await cdp.send('Network.emulateNetworkConditions', {
-          offline: false, latency: weak ? 160 : 30, downloadThroughput: weak ? 220000 : 2500000, uploadThroughput: 750000
+          offline: false, latency: hk ? 320 : weak ? 160 : 30, downloadThroughput: weak ? 220000 : 2500000, uploadThroughput: 750000
         })
         await p.addInitScript(limited => {
           window.samples = { long: 0, cls: 0 }
@@ -156,7 +157,7 @@ async function run() {
         await p.waitForFunction(() => document.body.textContent.includes('KeyFixture'))
         const keys = Date.now() - before
         let usagePage
-        if (scenario === 'usage') {
+        if (scenario === 'usage' || scenario === 'usage-return') {
           // Allow the keys page to finish its own requests before counting.
           await p.waitForTimeout(600)
           const endpoints = []
@@ -171,7 +172,25 @@ async function run() {
           await p.waitForFunction(() => location.pathname === '/usage' && document.body.textContent.includes('UsageFixture'))
           const visible = Date.now() - clicked
           await p.waitForTimeout(500)
-          usagePage = { visible, endpoints }
+          usagePage = { visible, endpoints: [...endpoints] }
+          if (scenario === 'usage-return') {
+            await p.locator('a[href="/keys"]').first().evaluate(el => el.click())
+            await p.waitForFunction(() => location.pathname === '/keys' && document.body.textContent.includes('KeyFixture'))
+            await p.waitForTimeout(600)
+            endpoints.length = 0
+            const returned = Date.now()
+            const fresh = p.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/usage' && r.status() === 200)
+            await usageLink.evaluate(el => el.click())
+            await p.waitForFunction(() => location.pathname === '/usage' && document.body.textContent.includes('UsageFixture'))
+            usagePage.returnVisible = Date.now() - returned
+            await fresh
+            await p.waitForFunction(() => !document.querySelector('[data-testid="usage-preview"]'))
+            usagePage.returnFresh = Date.now() - returned
+            usagePage.returnEndpoints = [...endpoints]
+            usagePage.assets = await p.evaluate(() => [...new Set(performance.getEntriesByType('resource')
+              .map(r => new URL(r.name).pathname)
+              .filter(name => /^\/assets\/[\w.-]+-[\w-]{8,}\.(?:css|js)$/.test(name)))])
+          }
         }
         console.log(JSON.stringify({ cold, warm, recent, keys, config, lists, usagePage }))
       } catch(e) {

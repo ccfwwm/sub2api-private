@@ -342,6 +342,8 @@ func TestUserUsageStatsUsesScopedFilters(t *testing.T) {
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
+	require.Equal(t, "private, no-store", rec.Header().Get("Cache-Control"))
+	require.Regexp(t, `^app;dur=[0-9]+\.[0-9]$`, rec.Header().Get("Server-Timing"))
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Equal(t, int64(42), repo.statsFilters.UserID)
 	require.Equal(t, int64(9), repo.statsFilters.GroupID)

@@ -29,6 +29,8 @@ func TestUserUsageListSortDefaults(t *testing.T) {
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
+	require.Equal(t, "private, no-store", rec.Header().Get("Cache-Control"))
+	require.Regexp(t, `^app;dur=[0-9]+\.[0-9]$`, rec.Header().Get("Server-Timing"))
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Equal(t, "created_at", repo.listParams.SortBy)
 	require.Equal(t, "desc", repo.listParams.SortOrder)

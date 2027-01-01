@@ -257,25 +257,31 @@
 
       <template v-if="activeTab === 'usage'">
         <UserReadError v-if="logsFailed" data-testid="logs-failed" :message="t('usage.failedToLoad')" @retry="loadLogs" />
-        <UsageTable
-          v-else
-          flat
-          :data="usageLogs"
-          :loading="loading"
-          :columns="visibleColumns"
-          :server-side-sort="true"
-          :show-account-billing="false"
-          :show-upstream-endpoint="false"
-          :default-sort-key="sortState.sort_by"
-          :default-sort-order="sortState.sort_order"
-          @sort="handleSort"
-          @ipGeoBatchFailed="handleIpGeoBatchFailed"
-        />
+        <div v-else class="relative">
+          <div v-if="preview" class="absolute bottom-full right-0 flex h-6 items-center gap-2 text-xs text-gray-500 dark:text-gray-400"
+            role="status" data-testid="usage-preview">
+            <Icon name="refresh" size="sm" class="motion-safe:animate-spin" />
+            {{ t('userLoading.refreshingUsage', { time: new Date(preview.savedAt).toLocaleTimeString() }) }}
+          </div>
+          <UsageTable
+            flat
+            :data="preview?.items ?? usageLogs"
+            :loading="loading && !preview"
+            :columns="visibleColumns"
+            :server-side-sort="true"
+            :show-account-billing="false"
+            :show-upstream-endpoint="false"
+            :default-sort-key="sortState.sort_by"
+            :default-sort-order="sortState.sort_order"
+            @sort="handleSort"
+            @ipGeoBatchFailed="handleIpGeoBatchFailed"
+          />
+        </div>
 
         <Pagination
-          v-if="pagination.total > 0"
+          v-if="(preview?.total ?? pagination.total) > 0"
           :page="pagination.page"
-          :total="pagination.total"
+          :total="preview?.total ?? pagination.total"
           :page-size="pagination.page_size"
           @update:page="handlePageChange"
           @update:pageSize="handlePageSizeChange"
@@ -311,8 +317,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { usagePreview } from './usagePreview'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { keysAPI, usageAPI, userGroupsAPI } from '@/api'
@@ -360,7 +367,9 @@ type DistributionMetric = 'tokens' | 'actual_cost'
 type EndpointSource = 'inbound' | 'upstream' | 'path'
 
 const usageStats = ref<UsageStatsResponse | null>(null)
-const usageLogs = ref<UsageLog[]>([])
+const usageLogs = shallowRef<UsageLog[]>([])
+const pendingPreview = shallowRef<ReturnType<typeof usagePreview>>()
+const preview = computed(() => loading.value ? pendingPreview.value?.page : undefined)
 const showKeyCosts = ref(false)
 const costRefreshId = ref(0)
 const CHARTS_PREFERENCE = 'user-usage-charts-expanded'
@@ -573,20 +582,29 @@ const loadLogs = async () => {
   usageLogs.value = []
   logsReady = false
   logsFailed.value = false
+  const params = buildUsageListParams(pagination.page, pagination.page_size)
+  const page = usagePreview(params)
+  pendingPreview.value = page
   loading.value = true
   try {
-    const params = buildUsageListParams(pagination.page, pagination.page_size)
     const firstPage = initialLogs.take(JSON.stringify(params), controller.signal)
     const res = await (firstPage ?? usageAPI.query(params, { signal: controller.signal }))
     if (!controller.signal.aborted) {
+      page.remember(res)
       usageLogs.value = res.items
       pagination.total = res.total
       logsReady = true
     }
   } catch {
-    if (!controller.signal.aborted) logsFailed.value = true
+    if (!controller.signal.aborted) {
+      page.forget()
+      logsFailed.value = true
+    }
   } finally {
-    if (abortController === controller) loading.value = false
+    if (abortController === controller) {
+      pendingPreview.value = undefined
+      loading.value = false
+    }
   }
 }
 

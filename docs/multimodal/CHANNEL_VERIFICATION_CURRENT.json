@@ -1,15 +1,15 @@
 {
-  "version": "v1.5.25",
+  "version": "v1.5.26",
   "status": "recorded",
-  "acceptance_state": "v1.5.25 本地验证覆盖用户页面加载、使用记录、Web 升级判断和发布打包。下方渠道案例和费用均为历史数据，未重新调用模型。",
+  "acceptance_state": "v1.5.26 检查使用记录回访预览、会话隔离、实时刷新和 Web 静态资源分发。下方渠道案例和费用均为历史数据。",
   "previous_production_verified_at": "2026-11-01T20:36:54Z",
-  "verified_at": "2027-01-01T05:15:57Z",
+  "verified_at": "2027-01-01T06:21:27Z",
   "new_paid_submissions": 0,
   "requests_attempted": 0,
   "credentials_recorded": false,
-  "environment": "Local production-mode frontend build, mock browser tests and release checks. Read-only public website baseline on v1.5.24. No provider calls.",
-  "source_release": "v1.5.24",
-  "reuse_scope": "仅复用 v1.5.24 所载历史渠道案例及原始时间。顶层验证时间为此次发布资料复核时间，未提交新的付费请求。",
+  "environment": "Local HTTP handler, frontend tests and synthetic browser checks. Read-only delivery checks on v1.5.25. No provider requests.",
+  "source_release": "v1.5.25",
+  "reuse_scope": "沿用 v1.5.25 所载历史渠道案例及各自的原始时间。顶层时间为本次发布资料复核时间，未重新提交模型请求。",
   "prior_cases_source_release": "v1.3.19",
   "reused_for_release": true,
   "cases": [
@@ -243,7 +243,7 @@
       "credentials_recorded": false
     }
   ],
-  "source_release_commit": "8f38575c2d6dc142abe4fe159a299edc9354b8db",
+  "source_release_commit": "a169202e73dadfb6662c88a358b98899521867ce",
   "previous_production": {
     "automatic_job": "b7d487f997df49d9a3d6c6bb0f42aca7",
     "manager_job": "9588e292f20f4b8b81cc80db1b8bd9ac",

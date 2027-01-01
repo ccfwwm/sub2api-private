@@ -1,5 +1,6 @@
 export default {
   panelFailed: 'Could not load this section',
+  refreshingUsage: 'Refreshing usage records. Showing data from {time}.',
   usageCharts: 'Usage trends and breakdowns',
   unavailable: 'Could not load {section}',
   stale: 'Showing data from {time}',

@@ -117,6 +117,10 @@
             :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
             :title="sidebarCollapsed ? item.label : undefined"
             :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined"
+            @pointerenter="scheduleUsageCode(item.path)"
+            @pointerleave="cancelUsageCode"
+            @focus="scheduleUsageCode(item.path)"
+            @blur="cancelUsageCode"
             @click="handleMenuItemClick(item.path)"
           >
             <span v-if="item.iconSvg" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0', 'sidebar-svg-icon']" v-html="sanitizeSvg(item.iconSvg)"></span>
@@ -137,6 +141,10 @@
             :class="{ 'sidebar-link-active': isActive(item.path), 'sidebar-link-collapsed': sidebarCollapsed }"
             :title="sidebarCollapsed ? item.label : undefined"
             :data-tour="item.path === '/keys' ? 'sidebar-my-keys' : undefined"
+            @pointerenter="scheduleUsageCode(item.path)"
+            @pointerleave="cancelUsageCode"
+            @focus="scheduleUsageCode(item.path)"
+            @blur="cancelUsageCode"
             @click="handleMenuItemClick(item.path)"
           >
             <span v-if="item.iconSvg" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0', 'sidebar-svg-icon']" v-html="sanitizeSvg(item.iconSvg)"></span>
@@ -190,6 +198,7 @@
 <script setup lang="ts">
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import VersionBadge from '@/components/common/VersionBadge.vue'
@@ -240,6 +249,14 @@ const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
+const { warmUsageCode } = useRoutePrefetch(router)
+let usageIntent: ReturnType<typeof setTimeout> | undefined
+const cancelUsageCode = () => clearTimeout(usageIntent)
+function scheduleUsageCode(path: string) {
+  cancelUsageCode()
+  if (path === '/usage' && route.path !== path) usageIntent = setTimeout(warmUsageCode, 100)
+}
+
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
@@ -1041,6 +1058,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelUsageCode()
   if (sidebarNavRef.value) {
     appStore.sidebarScrollTop = sidebarNavRef.value.scrollTop
   }

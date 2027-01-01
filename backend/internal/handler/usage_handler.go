@@ -267,9 +267,17 @@ func derefTime(value *time.Time) time.Time {
 	return *value
 }
 
+// Measure handler work up to serialization, without exposing query or user identifiers.
+func usageServerTiming(c *gin.Context, start time.Time) {
+	duration := float64(time.Since(start)) / float64(time.Millisecond)
+	c.Writer.Header().Add("Server-Timing", "app;dur="+strconv.FormatFloat(duration, 'f', 1, 64))
+}
+
 // List handles listing usage records with pagination
 // GET /api/v1/usage
 func (h *UsageHandler) List(c *gin.Context) {
+	start := time.Now()
+	c.Header("Cache-Control", "private, no-store")
 	page, pageSize := response.ParsePagination(c)
 	parsed, ok := h.parseUserUsageFilters(c, false)
 	if !ok {
@@ -289,7 +297,9 @@ func (h *UsageHandler) List(c *gin.Context) {
 		return
 	}
 
-	response.Paginated(c, h.userUsageLogs(c, records), result.Total, page, pageSize)
+	items := h.userUsageLogs(c, records)
+	usageServerTiming(c, start)
+	response.Paginated(c, items, result.Total, page, pageSize)
 }
 
 // ListErrors handles listing the current user's failed requests (redacted).
@@ -439,6 +449,8 @@ func (h *UsageHandler) GetByID(c *gin.Context) {
 // Stats handles getting usage statistics
 // GET /api/v1/usage/stats
 func (h *UsageHandler) Stats(c *gin.Context) {
+	start := time.Now()
+	c.Header("Cache-Control", "private, no-store")
 	parsed, ok := h.parseUserUsageFilters(c, true)
 	if !ok {
 		return
@@ -456,6 +468,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 	stats.UpstreamEndpoints = nil
 	stats.EndpointPaths = nil
 
+	usageServerTiming(c, start)
 	response.Success(c, stats)
 }
 

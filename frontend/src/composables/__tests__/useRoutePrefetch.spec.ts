@@ -85,6 +85,29 @@ describe('useRoutePrefetch', () => {
     })
   })
 
+  it('warms only usage code once and skips data saver', async () => {
+    const load = vi.fn().mockResolvedValue({})
+    const routes = mockRouter.getRoutes()
+    const usage = routes.find(route => route.path === '/usage')!
+    usage.components!.default = load
+    const { warmUsageCode } = useRoutePrefetch(mockRouter)
+    const saved = Object.getOwnPropertyDescriptor(navigator, 'connection')
+    try {
+      Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } })
+      warmUsageCode()
+      expect(load).not.toHaveBeenCalled()
+      Object.defineProperty(navigator, 'connection', { configurable: true, value: { effectiveType: '3g' } })
+      warmUsageCode()
+      warmUsageCode()
+      await Promise.resolve()
+      expect(load).toHaveBeenCalledTimes(1)
+      expect(routes[0].components!.default).not.toHaveBeenCalled()
+    } finally {
+      if (saved) Object.defineProperty(navigator, 'connection', saved)
+      else Reflect.deleteProperty(navigator, 'connection')
+    }
+  })
+
   describe('_getPrefetchConfig', () => {
     it('管理员 dashboard 应该返回正确的预加载配置', () => {
       const { _getPrefetchConfig } = useRoutePrefetch(mockRouter)

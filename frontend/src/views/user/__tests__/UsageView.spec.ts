@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import UsageView from '../UsageView.vue'
+import { clearUsagePreviews, usagePreview } from '../usagePreview'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
@@ -224,6 +225,91 @@ describe('user UsageView', () => {
     listMyErrorRequests.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
     list.mockResolvedValue({ items: [{ id: 1, name: 'demo-key' }], next_before_id: 0 })
     getAvailable.mockResolvedValue([{ id: 1, name: 'default' }])
+  })
+
+  describe('short-lived in-memory previews', () => {
+    beforeEach(() => {
+      localStorage.setItem('auth_user', JSON.stringify({ id: 17 }))
+      localStorage.setItem('auth_token', 'test-session')
+    })
+    afterEach(() => {
+      clearUsagePreviews()
+      localStorage.removeItem('auth_token')
+      localStorage.removeItem('auth_user')
+      vi.useRealTimers()
+    })
+
+    it('shows the last matching page while revalidating, then renders fresh data', async () => {
+      const first = mountUsageView()
+      await flushPromises()
+      first.unmount()
+      let finish!: (response: unknown) => void
+      query.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      const returning = mountUsageView()
+      await flushPromises()
+      expect(query).toHaveBeenCalledTimes(2)
+      expect(getStats).toHaveBeenCalledTimes(2)
+      expect(returning.find('[data-testid="usage-preview"]').exists()).toBe(true)
+      const table = () => returning.findComponent(UsageTable)
+      expect(table().props('data')).toEqual([usageLog])
+      expect(table().props('loading')).toBe(false)
+      finish({ items: [{ ...usageLog, id: 2 }], total: 1 })
+      await flushPromises()
+      expect(returning.find('[data-testid="usage-preview"]').exists()).toBe(false)
+      expect(table().props('data')).toEqual([expect.objectContaining({ id: 2 })])
+      returning.unmount()
+    })
+
+    it('does not reuse a failed refresh or show a page under different filters', async () => {
+      const first = mountUsageView()
+      await flushPromises()
+      first.unmount()
+      const filters = query.mock.calls[0][0]
+      expect(usagePreview({ ...filters, model: 'other' }).page).toBeUndefined()
+      expect(usagePreview({ ...filters, page: 2 }).page).toBeUndefined()
+      query.mockRejectedValueOnce({ status: 403 })
+      const returning = mountUsageView()
+      await flushPromises()
+      expect(returning.find('[data-testid="logs-failed"]').exists()).toBe(true)
+      expect(usagePreview(filters).page).toBeUndefined()
+      returning.unmount()
+    })
+
+    it('drops all snapshots on session reset and rejects late responses', async () => {
+      const first = mountUsageView()
+      await flushPromises()
+      const params = query.mock.calls[0][0]
+      const old = usagePreview(params)
+      const page = old.page!
+      expect(page).toBeDefined()
+      localStorage.setItem('auth_user', JSON.stringify({ id: 99 }))
+      expect(usagePreview(params).page).toBeUndefined()
+      expect(old.page).toBeUndefined()
+      localStorage.setItem('auth_user', JSON.stringify({ id: 17 }))
+      clearUsagePreviews()
+      old.remember(page)
+      expect(usagePreview(params).page).toBeUndefined()
+      first.unmount()
+    })
+
+    it('expires after 30 seconds, keeps at most three pages and excludes large pages', async () => {
+      const first = mountUsageView()
+      await flushPromises()
+      const params = query.mock.calls[0][0]
+      const data = usagePreview(params).page!
+      expect(data).toBeDefined()
+      first.unmount()
+      vi.useFakeTimers()
+      for (const page of [2, 3, 4]) usagePreview({ ...params, page }).remember(data)
+      expect(usagePreview(params).page).toBeUndefined()
+      const large = { ...params, page_size: 100 }
+      usagePreview(large).remember(data)
+      expect(usagePreview(large).page).toBeUndefined()
+      const latest = usagePreview({ ...params, page: 4 })
+      expect(latest.page).toBeDefined()
+      vi.advanceTimersByTime(30_000)
+      expect(latest.page).toBeUndefined()
+    })
   })
 
   it('only queries spending when open, follows filters and aborts on collapse', async () => {

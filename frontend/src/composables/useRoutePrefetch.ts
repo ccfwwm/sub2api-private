@@ -196,7 +196,19 @@ export function useRoutePrefetch(router?: Router) {
     return importFns
   }
 
+  // Pointer and keyboard intent only warm the route module. Access guards
+  // still run before any user data is requested.
+  let warmingUsage = false
+  const warmUsageCode = () => {
+    if (warmingUsage || document.hidden || limitedConnection(true)) return
+    const load = getComponentImporter('/usage')
+    if (!load) return
+    warmingUsage = true
+    void prefetchComponent(load).then(ok => { warmingUsage = ok })
+  }
+
   return {
+    warmUsageCode,
     prefetchedRoutes: readonly(prefetchedRoutes),
     triggerPrefetch,
     cancelPendingPrefetch,
