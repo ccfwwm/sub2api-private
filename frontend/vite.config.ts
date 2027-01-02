@@ -129,6 +129,12 @@ export default defineConfig(({ mode }) => {
          */
         onlyExplicitManualChunks: true,
         manualChunks(id: string) {
+          // Reuse the same small header, product icons and orbit on public pages
+          // and dashboards. Keep the WebGL renderer behind its idle import.
+          if (/\/(views\/(HomeOrbit|HomeProductMark)|components\/layout\/PublicHeader)\.vue(\?|$)/.test(id)
+            || /\/(views\/home-orbit\.css|components\/layout\/public-entry\.css|assets\/landing\/orbit\/globe-poster-mobile\.webp)(\?|$)/.test(id)) {
+            return 'site-identity'
+          }
           // Keep the small shared sign-in and signup controls together.
           // These files otherwise require several round trips on HTTP/1.1.
           if (/\/components\/(CaptchaChallenge|TurnstileWidget|TencentCaptchaGate|AliyunCaptchaWidget)\.vue(\?|$)/.test(id)

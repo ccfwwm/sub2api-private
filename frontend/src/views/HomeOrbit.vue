@@ -19,7 +19,8 @@
       >
         <span class="orbit-seed" aria-hidden="true"></span>
         <img
-          class="earth-poster" :class="{ loaded: posterReady }" :src="dashboard && limitedConnection() ? seed : poster"
+          v-if="!dashboard || !limitedConnection()"
+          class="earth-poster" :class="{ loaded: posterReady }" :src="poster"
           width="384" height="384" alt="" draggable="false" fetchpriority="low" decoding="async"
           @load="posterReady = true" @error="posterReady = false"
         >
@@ -68,7 +69,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { limitedConnection } from '@/utils/network'
-import seed from '@/assets/landing/orbit/globe-seed.webp'
 import poster from '@/assets/landing/orbit/globe-poster-mobile.webp'
 import type { Globe } from './home-orbit-renderer'
 

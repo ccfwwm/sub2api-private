@@ -126,9 +126,12 @@ const subtitles = {
   .hero-content:has(.launchers) { grid-template-columns: minmax(425px, 29%) minmax(0,1fr) 20%; gap: 2cqw; }
   .launchers { grid-area: 1 / 2; }
   .hero-content:has(.launchers) .hero-map { grid-area: 1 / 3; }
-  .launchers a { flex-wrap: wrap; gap: 8px; }
-  .launchers a > span { flex: 1 1 104px; }
+  .launchers a { gap: 8px; }
+  .launchers .product-mark { flex-shrink: 0; }
   .launchers a > svg:last-child { display: none; }
+}
+@container (min-width: 1250px) and (max-width: 1550px) {
+  .launchers a { flex-direction: column; justify-content: center; text-align: center; padding: 12px 8px; }
 }
 @container (max-width: 820px) {
   .launchers a { gap: 8px; padding: 12px; }
