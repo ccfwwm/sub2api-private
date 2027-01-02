@@ -30,11 +30,12 @@ vi.mock('vue-i18n', async importOriginal => ({
 const defaults = { payment_enabled: true, payment_balance_disabled: false, model_plaza_enabled: true }
 const app = reactive({ cachedPublicSettings: { ...defaults } })
 const auth = reactive({ user: { id: 1, balance: 12 }, isSimpleMode: false, refreshUser })
-const view = () => mount(DashboardView, {
+const view = (includeHero = false) => mount(DashboardView, {
   global: {
     stubs: {
       AppLayout: { template: '<main><slot /></main>' },
-      DashboardHero: { template: '<nav><slot /></nav>' },
+      DashboardHero: includeHero ? false : { template: '<nav><slot /></nav>' },
+      HomeOrbit: true,
       Icon: true,
       RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       UserDashboardStats: {
@@ -78,6 +79,50 @@ describe('DashboardView independent panels', () => {
     app.cachedPublicSettings.payment_enabled = app.cachedPublicSettings.model_plaza_enabled = false
     await flushPromises()
     expect(links()).toEqual(['/docs', '/keys'])
+    wrapper.unmount()
+  })
+
+  it('shows only available funds and reacts to balance changes without a reload', async () => {
+    Object.assign(auth.user, { balance: 71.07, frozen_balance: 12 })
+    const wrapper = view(true)
+    const balance = () => wrapper.get('.dashboard-hero .balance').text()
+    expect(balance()).toContain('$71.07')
+    expect(balance()).not.toContain('dashboard.topUpHint')
+    auth.user.balance = 0
+    await flushPromises()
+    expect(balance()).toContain('$0.00')
+    expect(balance()).toContain('dashboard.topUpHint')
+    expect(wrapper.get('.dashboard-hero__actions a').attributes('href')).toBe('/purchase')
+    auth.user.balance = 0.0003
+    await flushPromises()
+    expect(balance()).toContain('$0.0003')
+    expect(balance()).not.toContain('dashboard.topUpHint')
+    auth.user.balance = -0.5
+    await flushPromises()
+    expect(balance()).toContain('-$0.50')
+    expect(balance()).toContain('dashboard.topUpHint')
+    wrapper.unmount()
+  })
+
+  it('never prompts for unavailable top-ups or missing balance information', async () => {
+    auth.user.balance = 0
+    app.cachedPublicSettings.payment_balance_disabled = true
+    const wrapper = view(true)
+    expect(wrapper.text()).not.toContain('dashboard.topUpHint')
+    expect(wrapper.get('.dashboard-hero__actions a').text()).toBe('nav.subscribe')
+    app.cachedPublicSettings.payment_balance_disabled = false
+    app.cachedPublicSettings.payment_enabled = false
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('dashboard.topUpHint')
+    expect(wrapper.find('a[href="/purchase"]').exists()).toBe(false)
+    app.cachedPublicSettings.payment_enabled = true
+    auth.isSimpleMode = true
+    await flushPromises()
+    expect(wrapper.find('.dashboard-hero .balance').exists()).toBe(false)
+    auth.isSimpleMode = false
+    auth.user.balance = Number.NaN
+    await flushPromises()
+    expect(wrapper.find('.dashboard-hero .balance').exists()).toBe(false)
     wrapper.unmount()
   })
 

@@ -4,6 +4,7 @@ export default {
     creativeTools: 'Images and video',
     presentationTools: 'Presentations',
     researchTools: 'Research workspace',
+    topUpHint: 'Top up recommended',
     userOverview: 'My API usage overview',
     adminOverview: 'API gateway overview',
     title: 'Dashboard',

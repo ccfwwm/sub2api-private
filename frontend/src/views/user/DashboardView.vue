@@ -1,7 +1,12 @@
 <template>
   <AppLayout>
     <div class="space-y-5">
-      <DashboardHero :title="t('dashboard.userOverview')" :products="!appStore.backendModeEnabled">
+      <DashboardHero
+        :title="t('dashboard.userOverview')"
+        :products="!appStore.backendModeEnabled"
+        :balance="authStore.isSimpleMode ? undefined : authStore.user?.balance"
+        :can-recharge="showPurchase && !subscriptionOnly"
+      >
         <router-link v-if="showPurchase" to="/purchase">
           <Icon name="creditCard" size="sm" />{{ t(subscriptionOnly ? 'nav.subscribe' : 'nav.recharge') }}
         </router-link>

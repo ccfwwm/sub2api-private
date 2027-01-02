@@ -200,11 +200,14 @@ describe('HomeOrbit globe interaction', () => {
     wrapper.unmount()
   })
 
-  it('keeps the dashboard static on 3G without model links or WebGL', async () => {
+  it('keeps dashboard provider icons on 3G without model links or WebGL', async () => {
     vi.stubGlobal('navigator', { onLine: true, connection: { effectiveType: '3g' } })
     const wrapper = mount(HomeOrbit, { props: { compact: true, dashboard: true } })
     await vi.advanceTimersByTimeAsync(1200)
-    expect(wrapper.find('.satellite').exists()).toBe(false)
+    expect(wrapper.findAll('.satellite')).toHaveLength(9)
+    expect(wrapper.findAll('.satellite:not(.satellite-extra)').map(node => node.attributes('title')))
+      .toEqual(['OpenAI', 'Claude', 'DeepSeek', 'Gemini'])
+    expect(wrapper.find('a').exists()).toBe(false)
     expect(wrapper.find('.earth-poster').exists()).toBe(false)
     expect(wrapper.find('.earth .orbit-seed').exists()).toBe(true)
     expect(createGlobe).not.toHaveBeenCalled()

@@ -60,8 +60,10 @@ describe('channel navigation', () => {
     const paths = renderLinks()()
     expect(paths).not.toContain('/media-capabilities')
     // The logo and the brand name precede the navigation links.
-    expect(paths.slice(2, 7)).toEqual([
-      admin ? '/admin/dashboard' : '/dashboard', '/home', '/creative-studio?application=canvas', '/presentations', '/zerowallscience',
+    expect(paths[0]).toBe('/home')
+    expect(paths.slice(2)).not.toContain('/home')
+    expect(paths.slice(2, 6)).toEqual([
+      admin ? '/admin/dashboard' : '/dashboard', '/creative-studio?application=canvas', '/presentations', '/zerowallscience',
     ])
     for (const path of ['/media-tasks', '/docs', '/creative-studio?application=canvas', '/presentations', '/zerowallscience']) {
       expect(paths.filter(link => link === path)).toHaveLength(1)
@@ -70,6 +72,24 @@ describe('channel navigation', () => {
       expect(paths.indexOf('/keys')).toBeLessThan(paths.indexOf('/media-tasks'))
       expect(paths.indexOf('/media-tasks')).toBeLessThan(paths.indexOf('/profile'))
     }
+  })
+
+  it.each([true, false])('keeps icon colors stable when optional features change (admin=%s)', async (isAdmin) => {
+    auth.isAdmin = isAdmin
+    auth.isSimpleMode = false
+    const wrapper = mount(AppSidebar, { global: { stubs: { RouterLink: RouterLinkStub } } })
+    const color = (path: string) => wrapper.findAllComponents(RouterLinkStub)
+      .find(link => link.props('to') === path)?.get('.sidebar-icon').classes().find(name => name.startsWith('sidebar-icon-'))
+    expect(color('/keys')).toBe('sidebar-icon-violet')
+    expect(color('/docs')).toBe('sidebar-icon-cyan')
+    expect(color('/available-channels')).toBe('sidebar-icon-purple')
+    expect(color('/media-tasks')).toBe('sidebar-icon-violet')
+    expect(color('/purchase')).toBe('sidebar-icon-amber')
+    app.cachedPublicSettings.available_channels_enabled = false
+    await nextTick()
+    expect(color('/monitor')).toBe('sidebar-icon-green')
+    expect(color('/media-tasks')).toBe('sidebar-icon-violet')
+    expect(color('/purchase')).toBe('sidebar-icon-amber')
   })
 
   it.each([false, true])('only deduplicates custom links to the Science homepage (admin=%s)', (admin) => {

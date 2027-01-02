@@ -247,7 +247,7 @@ func injectSiteFavicon(html, settingsJSON []byte) []byte {
 
 	logoURL := safeImageURL(cfg.SiteLogo)
 	if strings.TrimSpace(cfg.SiteName) == "词元互联" {
-		logoURL = "/ciyuan.svg"
+		logoURL = "/ciyuan-ai.svg"
 	}
 	if logoURL == "" {
 		return html

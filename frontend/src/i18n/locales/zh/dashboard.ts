@@ -4,6 +4,7 @@ export default {
     creativeTools: '图像与视频',
     presentationTools: '演示文稿',
     researchTools: '科研工作台',
+    topUpHint: '建议充值',
     userOverview: '我的 API 用量概览',
     adminOverview: 'API 网关运营概览',
     title: '仪表盘',

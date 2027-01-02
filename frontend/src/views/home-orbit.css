@@ -270,3 +270,42 @@ html:not(.dark) .map-orbits .inner-ring { stroke: #af6310; stroke-opacity: .65; 
 html:not(.dark) .front-orbit .orbit-light { stroke: #ffda84; filter: drop-shadow(0 1px 1px #794a0bb0); }
 html:not(.dark) .orbit-moon-main { box-shadow: 0 0 6px 2px #49aeff, 0 0 16px 3px #287ef6a8; }
 html:not(.dark) .satellite:focus-visible { outline-color: var(--accent); }
+
+/* The console uses the same orbit as the landing page. Keep the small
+   provider badges upright on its tilted rings, even without WebGL. */
+.hero-map.dashboard { container: dashboard-orbit / inline-size; }
+.dashboard .orbit-moon-main { display: none; }
+.hero-map.dashboard .satellite {
+  --icon-size: clamp(23px, 9cqw, 40px);
+  min-height: 0;
+  min-width: 0;
+  text-shadow: none;
+}
+.dashboard .satellite-name, .dashboard .satellite-halo { display: none; }
+.dashboard .satellite .satellite-mark {
+  margin: 0;
+  transform: rotate(12deg);
+  background: linear-gradient(140deg, #fff 40%, #edf5ff);
+  border: 1px solid #ffffffeb;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px #123b8433, 0 0 0 1px #608fd729;
+}
+.hero-map.dashboard .satellite-glyph {
+  width: 67%;
+  height: 67%;
+  background: var(--provider-color, #345ce3);
+  filter: none;
+}
+.dashboard .openai { --provider-color: #152336; }
+.dashboard .claude { --provider-color: #dd653a; }
+.dashboard .deepseek { --provider-color: #3868f4; }
+.dashboard .gemini { --provider-color: linear-gradient(145deg,#3476fb 30%,#9653e8 58%,#f45770 80%); }
+.dashboard .kimi { --provider-color: #0b162d; }
+.dashboard .glm { --provider-color: #194ddf; }
+.dashboard .seedance { --provider-color: #078a94; }
+.dashboard .grok { --provider-color: #111827; }
+.dashboard .qwen { --provider-color: #6742ed; }
+@container dashboard-orbit (max-width: 240px) {
+  .hero-map.dashboard .satellite { --icon-size: clamp(18px, 14cqw, 26px); }
+  .dashboard .satellite-extra { display: none; }
+}

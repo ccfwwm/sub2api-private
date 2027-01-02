@@ -1,5 +1,5 @@
 <template>
-  <figure ref="map" class="hero-map" :class="{ compact, animated: motionAllowed }" :data-ready="ready ? '' : undefined" :aria-label="t('home.orbit.orbitLabel')">
+  <figure ref="map" class="hero-map" :class="{ compact, dashboard, animated: motionAllowed }" :data-ready="ready ? '' : undefined" :aria-label="t('home.orbit.orbitLabel')">
     <div ref="stage" class="map-stage">
       <span class="orbit-stars" aria-hidden="true"></span>
       <div v-if="!compact" class="meteors" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -47,10 +47,11 @@
       <span class="orbit-moon orbit-moon-inner" aria-hidden="true"></span>
       <component
         :is="!compact && showModelPlazaEntry ? RouterLink : 'span'"
-        v-for="model in dashboard ? [] : models"
+        v-for="(model, index) in models"
         :key="model.id"
         class="satellite"
-        :class="model.id"
+        :class="[model.id, { 'satellite-extra': dashboard && index >= 4 }]"
+        :role="dashboard ? 'img' : undefined"
         :aria-label="model.name"
         :title="model.name"
         :data-angle="model.angle"
@@ -89,7 +90,9 @@ const modelList = [
   ['gemini', 'Gemini', 327], ['kimi', 'Kimi', 7], ['glm', 'GLM', 47],
   ['seedance', 'Seedance', 87], ['grok', 'Grok', 127], ['qwen', 'Qwen', 167],
 ] as const
-const models = modelList.map(([id, name, angle], index) => {
+const models = modelList.map(([id, name, initialAngle], index) => {
+  // Leave the four marks retained on smaller dashboards evenly separated.
+  const angle = props.dashboard ? 207 + ((index * 2) % modelList.length) * 40 : initialAngle
   const radians = angle * Math.PI / 180
   const sine = Math.sin(radians)
   const depth = (sine + 1) / 2

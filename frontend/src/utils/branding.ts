@@ -1,6 +1,6 @@
 import { sanitizeUrl } from '@/utils/url'
 
-const ciyuanLogo = '/ciyuan.svg'
+const ciyuanLogo = '/ciyuan-ai.svg'
 
 export const ciyuanSiteUrl = 'https://code.aicodeme.xyz'
 

@@ -91,19 +91,26 @@
 .dashboard-hero__actions a {
   display: inline-flex;
   align-items: center;
-  gap: .4rem;
-  min-height: 38px;
-  padding: .45rem .75rem;
+  justify-content: center;
+  gap: .45rem;
+  min-height: clamp(46px, 3.2cqw, 52px);
+  padding: .65rem clamp(12px, 1.05cqw, 21px);
   border: 1px solid #b6cbea;
-  border-radius: 8px;
+  border-radius: 12px;
   background: #ffffffeb;
   color: #1b458f;
-  font-size: .8125rem;
+  font-size: clamp(.9375rem, 1cqw, 1.0625rem);
   font-weight: 600;
   transition: background-color 160ms ease, color 160ms ease;
 }
 
-.dashboard-hero__actions a:first-child { background: #165acf; border-color: transparent; color: white; }
+.dashboard-hero__actions a svg { width: 1.2em; height: 1.2em; }
+.dashboard-hero__actions a:first-child {
+  background: linear-gradient(125deg, #2573e9, #1849c7);
+  border-color: transparent;
+  color: white;
+  box-shadow: 0 4px 12px #155ad32b;
+}
 .dashboard-hero__actions a:hover { background: #1248a9; color: white; }
 .dashboard-hero__actions a:focus-visible { outline: 2px solid var(--console-accent); outline-offset: 3px; }
 .dark .dashboard-hero__actions a { background: #192745; color: #e7eeff; border-color: #8c9de67d; }

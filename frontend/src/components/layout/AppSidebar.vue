@@ -11,7 +11,8 @@
       <!-- Custom Logo or Default Logo -->
       <router-link
         :to="homePath"
-        class="sidebar-logo flex h-9 w-9 items-center justify-center transition-opacity hover:opacity-80"
+        :aria-label="siteName"
+        class="sidebar-logo flex h-10 w-10 items-center justify-center transition-opacity hover:opacity-80"
         @click="handleMenuItemClick(homePath)"
       >
         <img v-if="settingsLoaded" :src="siteLogo || '/logo.svg'" alt="Logo" class="h-full w-full object-contain" />
@@ -51,7 +52,7 @@
           <div class="sidebar-section-title" :class="{ 'sidebar-section-title-collapsed': sidebarCollapsed }">
             <span v-if="!sidebarCollapsed">{{ t('home.tools.management') }}</span>
           </div>
-          <template v-for="(item, index) in adminNavItems" :key="item.path">
+          <template v-for="item in adminNavItems" :key="item.path">
             <!-- Collapsible group (has children) -->
             <template v-if="item.children?.length">
               <button
@@ -66,7 +67,7 @@
                 :aria-expanded="!sidebarCollapsed && isGroupExpanded(item)"
                 @click="handleGroupClick(item)"
               >
-                <component :is="item.icon" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0']" />
+                <component :is="item.icon" :class="['sidebar-icon', iconColor(item.icon), 'h-5', 'w-5', 'flex-shrink-0']" />
                 <span
                   class="sidebar-label sidebar-label-flex"
                   :class="{ 'sidebar-label-collapsed': sidebarCollapsed }"
@@ -82,14 +83,14 @@
               <!-- Children -->
               <div v-if="!sidebarCollapsed && isGroupExpanded(item)" class="mb-1 ml-4 border-l border-gray-200 pl-2 dark:border-dark-600">
                 <router-link
-                  v-for="(child, childIndex) in item.children"
+                  v-for="child in item.children"
                   :key="child.path"
                   :to="child.path"
                   class="sidebar-link mb-0.5 py-1.5 text-sm"
                   :class="{ 'sidebar-link-active': isActive(child.path) }"
                   @click="handleMenuItemClick(child.path)"
                 >
-                  <component :is="child.icon" :class="['sidebar-icon', `sidebar-icon-${(index + childIndex + 1) % 8}`, 'h-4', 'w-4', 'flex-shrink-0']" />
+                  <component :is="child.icon" :class="['sidebar-icon', iconColor(child.icon), 'h-4', 'w-4', 'flex-shrink-0']" />
                   <span>{{ child.label }}</span>
                 </router-link>
               </div>
@@ -112,8 +113,8 @@
               "
               @click="handleMenuItemClick(item.path)"
             >
-              <span v-if="item.iconSvg" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0', 'sidebar-svg-icon']" v-html="sanitizeSvg(item.iconSvg)"></span>
-              <component v-else :is="item.icon" :class="['sidebar-icon', `sidebar-icon-${index % 8}`, 'h-5', 'w-5', 'flex-shrink-0']" />
+              <span v-if="item.iconSvg" :class="['sidebar-icon', iconColor(item.icon), 'h-5', 'w-5', 'flex-shrink-0', 'sidebar-svg-icon']" v-html="sanitizeSvg(item.iconSvg)"></span>
+              <component v-else :is="item.icon" :class="['sidebar-icon', iconColor(item.icon), 'h-5', 'w-5', 'flex-shrink-0']" />
               <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ item.label }}</span>
             </router-link>
           </template>
@@ -139,8 +140,8 @@
           @blur="cancelUsageCode"
           @click="handleMenuItemClick(item.path)"
         >
-          <span v-if="item.iconSvg" class="sidebar-icon h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-          <component v-else :is="item.icon" class="sidebar-icon h-5 w-5 flex-shrink-0" />
+          <span v-if="item.iconSvg" class="sidebar-icon h-5 w-5 flex-shrink-0 sidebar-svg-icon" :class="iconColor(item.icon)" v-html="sanitizeSvg(item.iconSvg)"></span>
+          <component v-else :is="item.icon" class="sidebar-icon h-5 w-5 flex-shrink-0" :class="iconColor(item.icon)" />
           <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }">{{ item.label }}</span>
         </router-link>
       </div>
@@ -156,7 +157,7 @@
         :title="sidebarCollapsed ? (isDark ? t('nav.lightMode') : t('nav.darkMode')) : undefined"
       >
         <SunIcon v-if="isDark" class="h-5 w-5 flex-shrink-0 text-amber-500" />
-        <MoonIcon v-else class="h-5 w-5 flex-shrink-0" />
+        <MoonIcon v-else class="h-5 w-5 flex-shrink-0 text-indigo-600" />
         <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{
           isDark ? t('nav.lightMode') : t('nav.darkMode')
         }}</span>
@@ -169,8 +170,8 @@
         :class="{ 'sidebar-link-collapsed': sidebarCollapsed }"
         :title="sidebarCollapsed ? t('nav.expand') : t('nav.collapse')"
       >
-        <ChevronDoubleLeftIcon v-if="!sidebarCollapsed" class="h-5 w-5 flex-shrink-0" />
-        <ChevronDoubleRightIcon v-else class="h-5 w-5 flex-shrink-0" />
+        <ChevronDoubleLeftIcon v-if="!sidebarCollapsed" class="sidebar-icon-blue h-5 w-5 flex-shrink-0" />
+        <ChevronDoubleRightIcon v-else class="sidebar-icon-blue h-5 w-5 flex-shrink-0" />
         <span class="sidebar-label" :class="{ 'sidebar-label-collapsed': sidebarCollapsed }" :aria-hidden="sidebarCollapsed ? 'true' : 'false'">{{ t('nav.collapse') }}</span>
       </button>
     </div>
@@ -263,7 +264,8 @@ const isAdmin = computed(() => authStore.isAdmin)
 const sidebarNavRef = ref<HTMLElement | null>(null)
 const { isDark, toggleTheme } = useTheme()
 
-const homePath = computed(() => (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
+const dashboardPath = computed(() => (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
+const homePath = computed(() => appStore.backendModeEnabled ? dashboardPath.value : '/home')
 
 // Per-group expand/collapse overrides. A group with no entry follows the
 // automatic behavior (expanded while the active route is one of its children);
@@ -736,16 +738,28 @@ const PresentationIcon = {
 }
 const DocsIcon = { render: () => h(Icon, { name: 'book' }) }
 const MediaIcon = { render: () => h(Icon, { name: 'video' }) }
-const HomeIcon = { render: () => h(Icon, { name: 'home' }) }
+const ModelPlazaIcon = { render: () => h(Icon, { name: 'grid' }) }
+
+// Assign colors by function so changing permissions or expanding groups never recolors nearby links.
+const iconColors = new Map<unknown, string>([
+  [KeyIcon, 'violet'], [DocsIcon, 'cyan'], [ModelPlazaIcon, 'pink'], [ChartIcon, 'rose'],
+  [ChannelIcon, 'purple'], [SignalIcon, 'green'], [MCPIcon, 'blue'], [MediaIcon, 'violet'],
+  [BatchImageIcon, 'pink'], [RechargeSubscriptionIcon, 'amber'], [CreditCardIcon, 'green'],
+  [OrderListIcon, 'blue'], [OrderIcon, 'blue'], [GiftIcon, 'pink'], [UsersIcon, 'violet'],
+  [UserIcon, 'cyan'], [FolderIcon, 'amber'], [PriceTagIcon, 'amber'], [GlobeIcon, 'cyan'],
+  [PluginIcon, 'purple'], [BellIcon, 'amber'], [ServerIcon, 'blue'], [ShieldIcon, 'green'],
+  [TicketIcon, 'rose'], [CogIcon, 'blue'],
+])
+const iconColor = (icon: unknown) => 'sidebar-icon-' + (iconColors.get(icon) ?? 'blue')
+
 const productIcons = {
-  'creative-studio': { icon: { render: () => h(Icon, { name: 'sparkles' }) }, color: 'sidebar-icon-1' },
-  studio: { icon: PresentationIcon, color: 'sidebar-icon-3' },
-  science: { icon: { render: () => h(Icon, { name: 'beaker' }) }, color: 'sidebar-icon-2' },
+  'creative-studio': { icon: { render: () => h(Icon, { name: 'sparkles' }) }, color: 'sidebar-icon-violet' },
+  studio: { icon: PresentationIcon, color: 'sidebar-icon-amber' },
+  science: { icon: { render: () => h(Icon, { name: 'beaker' }) }, color: 'sidebar-icon-green' },
 }
 
 const primaryNavItems = computed(() => [
-  { path: homePath.value, label: t('nav.dashboard'), icon: DashboardIcon, color: 'sidebar-icon-0' },
-  { path: '/home', label: t('home.tools.home'), icon: HomeIcon, color: '' },
+  { path: dashboardPath.value, label: t('nav.dashboard'), icon: DashboardIcon, color: 'sidebar-icon-blue' },
   ...productEntries.map(({ id, path, title }) => ({ path, label: t(title), ...productIcons[id] })),
 ])
 
@@ -766,7 +780,7 @@ const personalGroups = computed(() => {
       items: [
         { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
         { path: '/docs', label: t('nav.interfaceDocs'), icon: DocsIcon },
-        { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ChannelIcon, featureFlag: flagModelPlaza },
+        { path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ModelPlazaIcon, featureFlag: flagModelPlaza },
         { path: '/usage', label: t('nav.usage'), icon: ChartIcon, hideInSimpleMode: true },
         ...channelNavItems(),
         { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP },
@@ -845,7 +859,7 @@ const adminNavItems = computed((): NavItem[] => {
         { path: '/admin/media?tab=accounts', label: t('nav.mediaAccounts'), icon: GlobeIcon },
         { path: '/admin/media?tab=templates', label: t('nav.mediaTemplates'), icon: BatchImageIcon },
         { path: '/admin/media?tab=diagnostics', label: t('nav.mediaDiagnostics'), icon: SignalIcon },
-        { path: '/admin/media?tab=tasks', label: t('nav.mediaTasks'), icon: BatchImageIcon },
+        { path: '/admin/media?tab=tasks', label: t('nav.mediaTasks'), icon: MediaIcon },
       ],
     },
     { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement },
@@ -902,7 +916,7 @@ const adminNavItems = computed((): NavItem[] => {
     if (flagChannelMonitor()) filtered.push(monitor)
     filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon })
     filtered.push({ path: '/docs', label: t('nav.interfaceDocs'), icon: DocsIcon })
-    if (flagModelPlaza() !== false) filtered.push({ path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ChannelIcon })
+    if (flagModelPlaza() !== false) filtered.push({ path: '/model-plaza?embedded=1', label: t('nav.modelPlaza'), icon: ModelPlazaIcon })
     filtered.push({ path: '/media-tasks', label: t('nav.mediaTasks'), icon: MediaIcon })
     filtered.push(...applyFeatureFlags(channelNavItems()))
     if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon })
@@ -1039,14 +1053,14 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .sidebar-logo {
-  flex: 0 0 2.25rem;
-  min-width: 2.25rem;
+  flex: 0 0 2.5rem;
+  min-width: 2.5rem;
 }
 
 .sidebar-header-collapsed {
   gap: 0;
-  padding-left: 1.125rem;
-  padding-right: 1.125rem;
+  padding-left: 1rem;
+  padding-right: 1rem;
 }
 
 .sidebar-brand {
@@ -1085,12 +1099,6 @@ onBeforeUnmount(() => {
 .sidebar-products .sidebar-link, .sidebar-personal .sidebar-link {
   padding-block: 8px;
   margin-bottom: 2px;
-}
-.sidebar-personal .sidebar-link:not(.sidebar-link-active, :hover, :focus-visible) .sidebar-icon {
-  color: #64748b;
-}
-.dark .sidebar-personal .sidebar-link:not(.sidebar-link-active, :hover, :focus-visible) .sidebar-icon {
-  color: #94a3b8;
 }
 .sidebar-section-title {
   margin-bottom: 4px;
@@ -1160,22 +1168,22 @@ onBeforeUnmount(() => {
 }
 
 .sidebar-icon { transition: color .2s ease, transform .2s ease, filter .2s ease; }
-.sidebar-icon-0 { color: #2563eb; }
-:global(.dark .sidebar-icon-0) { color: #60a5fa; }
-.sidebar-icon-1 { color: #7c3aed; }
-:global(.dark .sidebar-icon-1) { color: #a78bfa; }
-.sidebar-icon-2 { color: #059669; }
-:global(.dark .sidebar-icon-2) { color: #34d399; }
-.sidebar-icon-3 { color: #c96b06; }
-:global(.dark .sidebar-icon-3) { color: #f59e0b; }
-.sidebar-icon-4 { color: #db2777; }
-:global(.dark .sidebar-icon-4) { color: #f472b6; }
-.sidebar-icon-5 { color: #0891b2; }
-:global(.dark .sidebar-icon-5) { color: #22d3ee; }
-.sidebar-icon-6 { color: #e11d48; }
-:global(.dark .sidebar-icon-6) { color: #fb7185; }
-.sidebar-icon-7 { color: #9333ea; }
-:global(.dark .sidebar-icon-7) { color: #c084fc; }
+.sidebar-icon-blue { color: #2563eb; }
+:global(.dark .sidebar-icon-blue) { color: #60a5fa; }
+.sidebar-icon-violet { color: #7c3aed; }
+:global(.dark .sidebar-icon-violet) { color: #a78bfa; }
+.sidebar-icon-green { color: #059669; }
+:global(.dark .sidebar-icon-green) { color: #34d399; }
+.sidebar-icon-amber { color: #c96b06; }
+:global(.dark .sidebar-icon-amber) { color: #f59e0b; }
+.sidebar-icon-pink { color: #db2777; }
+:global(.dark .sidebar-icon-pink) { color: #f472b6; }
+.sidebar-icon-cyan { color: #0891b2; }
+:global(.dark .sidebar-icon-cyan) { color: #22d3ee; }
+.sidebar-icon-rose { color: #e11d48; }
+:global(.dark .sidebar-icon-rose) { color: #fb7185; }
+.sidebar-icon-purple { color: #9333ea; }
+:global(.dark .sidebar-icon-purple) { color: #c084fc; }
 .sidebar-link:is(:hover, :focus-visible) .sidebar-icon { transform: translateY(-2px) scale(1.08); filter: drop-shadow(0 3px 8px currentColor); }
 .sidebar-link-active .sidebar-icon { animation: sidebar-icon-pulse 2.8s ease-in-out infinite; }
 
