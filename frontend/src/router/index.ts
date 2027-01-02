@@ -3,6 +3,7 @@
  * Defines all application routes with lazy loading and navigation guards
  */
 
+import { nextTick } from 'vue'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -807,6 +808,16 @@ const router = createRouter({
     // Scroll to saved position when using browser back/forward
     if (savedPosition) {
       return savedPosition
+    }
+    if (to.name === 'Home' && to.hash) {
+      // The initial navigation resolves before app.mount(). Read the responsive
+      // sticky-header offset after the landing page has rendered.
+      return nextTick(() => {
+        const section = document.getElementById(to.hash.slice(1))
+        if (!section) return false as const
+        const offset = Number.parseFloat(getComputedStyle(section).scrollMarginTop)
+        return { el: section, top: offset || 24 }
+      })
     }
     if (to.hash) return { el: to.hash, top: 24 }
     // Scroll to top for new routes

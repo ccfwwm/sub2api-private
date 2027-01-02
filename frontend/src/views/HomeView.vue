@@ -30,6 +30,7 @@
         </div>
         <div class="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
           <LocaleSwitcher />
+          <router-link v-if="!isAuthenticated" :to="dashboardPath" class="text-sm font-medium px-2">{{ t('home.dashboard') }}</router-link>
           <router-link to="/creative-studio?application=canvas" class="text-sm font-medium px-2">{{ t('home.orbit.creativeStudio') }}</router-link>
           <router-link to="/docs" class="text-sm font-medium px-2">{{ t('nav.imagevideoDocs') }}</router-link>
           <a
@@ -46,10 +47,10 @@
             v-if="showModelPlazaEntry"
             to="/model-plaza"
             class="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-dark-400 dark:hover:bg-dark-800 dark:hover:text-white"
-            :title="t('nav.modelPlaza')"
+            :title="t('home.orbit.models')"
           >
             <Icon name="grid" size="md" />
-            <span class="hidden sm:inline">{{ t('nav.modelPlaza') }}</span>
+            <span>{{ t('home.orbit.models') }}</span>
           </router-link>
           <ThemeToggle />
           <router-link

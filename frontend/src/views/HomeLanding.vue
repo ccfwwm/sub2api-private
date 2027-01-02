@@ -1,35 +1,38 @@
 <template>
   <div class="public-entry landing" data-testid="default-home">
     <a class="skip" href="#landing-main">{{ t('home.orbit.skip') }}</a>
-    <PublicHeader :name="siteName" :logo="siteLogo">
+    <PublicHeader class="landing-header" :name="siteName" :logo="siteLogo">
+      <RouterLink :to="dashboardPath">{{ t('home.dashboard') }}</RouterLink>
+      <RouterLink v-if="showModelPlazaEntry" to="/model-plaza">{{ t('home.orbit.models') }}</RouterLink>
+      <a href="#products">{{ t('home.orbit.productNav') }}</a>
       <component :is="docUrl ? 'a' : RouterLink" v-bind="docsLink" class="nav-docs">
         {{ t('home.orbit.docs') }}
       </component>
       <template #action>
-        <RouterLink class="login" :to="isAuthenticated ? dashboardPath : '/login'">
-          {{ t(isAuthenticated ? 'home.dashboard' : 'home.login') }}
-          <Icon name="arrowRight" size="sm" aria-hidden="true" />
+        <RouterLink class="login" :to="isAuthenticated ? '/keys' : '/login'">
+          <Icon :name="isAuthenticated ? 'key' : 'login'" size="sm" aria-hidden="true" />
+          {{ t(isAuthenticated ? 'home.orbit.myKeys' : 'home.login') }}
         </RouterLink>
       </template>
     </PublicHeader>
 
     <main id="landing-main" tabindex="-1">
-      <section id="landing-top" class="hero space-sky" aria-labelledby="hero-title">
-        <div class="shell hero-inner">
+      <section id="landing-top" class="hero" aria-labelledby="hero-title">
+        <div class="hero-inner">
           <div class="hero-content">
             <p class="eyebrow">{{ t('home.orbit.gatewayLabel') }}</p>
             <h1 id="hero-title">{{ t('home.orbit.heroFirst') }}<span>{{ t('home.orbit.heroSecond') }}</span></h1>
             <p class="hero-lead">{{ t('home.orbit.heroDescription') }}</p>
-            <div class="hero-actions">
-              <RouterLink class="button primary" to="/keys">
-                {{ t('home.orbit.getKey') }} <Icon name="arrowRight" aria-hidden="true" />
-              </RouterLink>
-              <RouterLink v-if="showModelPlazaEntry" class="button secondary" to="/model-plaza">
-                {{ t('home.orbit.viewModels') }}
-              </RouterLink>
-            </div>
           </div>
           <HomeOrbit :show-model-plaza-entry="showModelPlazaEntry" />
+          <div class="hero-actions">
+            <RouterLink class="button primary" to="/keys">
+              {{ t('home.orbit.getKey') }} <Icon name="arrowRight" aria-hidden="true" />
+            </RouterLink>
+            <RouterLink v-if="showModelPlazaEntry" class="button secondary" to="/model-plaza">
+              {{ t('home.orbit.viewModels') }}
+            </RouterLink>
+          </div>
         </div>
       </section>
 
@@ -56,7 +59,18 @@
               <p class="product-type">{{ t(product.category) }}</p>
               <h2 :id="product.id + '-title'">{{ t(product.title) }}</h2>
               <p class="product-description">{{ t(product.description) }}</p>
-              <ul class="product-features">
+              <ul v-if="product.id === 'coding'" class="clients" :aria-label="t('home.orbit.examples')">
+                <li v-for="(client, index) in clients" :key="client.name">
+                  <button
+                    type="button" :aria-pressed="selectedClient === index"
+                    aria-controls="client-example" @click="selectedClient = index"
+                  >
+                    <img :src="client.logo" alt="" width="20" height="20" loading="lazy" fetchpriority="low">
+                    {{ t(client.name) }}
+                  </button>
+                </li>
+              </ul>
+              <ul v-else class="product-features">
                 <li v-for="feature in product.features" :key="feature">
                   <Icon name="check" size="sm" :stroke-width="2" aria-hidden="true" />
                   {{ t(feature) }}
@@ -71,9 +85,20 @@
                 <Icon :name="product.external ? 'externalLink' : 'arrowRight'" size="sm" aria-hidden="true" />
               </component>
             </div>
-            <HomeProductArt :src="product.art">
-              <Icon :name="product.icon" size="xl" />
-            </HomeProductArt>
+            <div class="product-visual">
+              <HomeProductArt :src="product.art">
+                <Icon :name="product.icon" size="xl" />
+              </HomeProductArt>
+              <div v-if="product.id === 'coding'" id="client-example" aria-live="polite" aria-atomic="true">
+                <div class="example-heading">
+                  <span>{{ t('home.orbit.examples') }}</span>
+                  <strong>{{ t(clients[selectedClient].name) }}</strong>
+                  <i :key="selectedClient" aria-hidden="true"></i>
+                  <strong>{{ siteName }}</strong>
+                </div>
+                <p>{{ t(clients[selectedClient].example) }}</p>
+              </div>
+            </div>
           </div>
         </section>
       </div>
@@ -105,13 +130,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import Icon from '@/components/icons/Icon.vue'
 import PublicHeader from '@/components/layout/PublicHeader.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { sanitizeUrl } from '@/utils/url'
+import codexLogo from '@/assets/landing/logos/codex.webp'
+import claudeLogo from '@/assets/landing/logos/claude.svg'
+import scienceLogo from '@/assets/landing/logos/science.webp'
 import studioArt from '@/assets/landing/product-studio.webp'
 import pptArt from '@/assets/landing/product-ppt.webp'
 import scienceArt from '@/assets/landing/product-research.webp'
@@ -133,7 +161,19 @@ const props = defineProps<{
 const { t } = useI18n()
 const { copied, copyToClipboard } = useClipboard()
 
+const selectedClient = ref(0)
+const clients = [
+  { name: 'home.orbit.codex', logo: codexLogo, example: 'home.orbit.codexExample' },
+  { name: 'home.orbit.claudeCode', logo: claudeLogo, example: 'home.orbit.claudeExample' },
+  { name: 'home.orbit.science', logo: scienceLogo, example: 'home.orbit.scienceExample' },
+] as const
+
 const products = [
+  {
+    id: 'coding', icon: 'terminal', art: codingArt,
+    title: 'home.orbit.coding', category: 'home.orbit.codingCategory', description: 'home.orbit.codingSummary',
+    action: 'home.orbit.enterCoding', path: '/keys', external: false,
+  },
   {
     id: 'creative-studio', icon: 'sparkles', art: studioArt,
     title: 'home.orbit.creativeStudio', category: 'home.orbit.creativeCategory', description: 'home.orbit.creativeSummary',
@@ -151,12 +191,6 @@ const products = [
     title: 'home.orbit.science', category: 'home.orbit.scienceCategory', description: 'home.orbit.scienceSummary',
     features: ['home.orbit.readPapers', 'home.orbit.analyzeData', 'home.orbit.makeFigures'],
     action: 'home.orbit.visitScience', path: 'https://zerowallscience.org/', external: true,
-  },
-  {
-    id: 'coding', icon: 'terminal', art: codingArt,
-    title: 'home.orbit.coding', category: 'home.orbit.codingCategory', description: 'home.orbit.codingSummary',
-    features: ['home.orbit.claudeCode', 'home.orbit.codex', 'home.orbit.openCode'],
-    action: 'home.orbit.enterCoding', path: '/keys', external: false,
   },
 ] as const
 

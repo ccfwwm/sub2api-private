@@ -2,6 +2,7 @@
   <figure ref="map" class="hero-map" :class="{ compact, animated: motionAllowed }" :data-ready="ready ? '' : undefined" :aria-label="t('home.orbit.orbitLabel')">
     <div ref="stage" class="map-stage">
       <span class="orbit-stars" aria-hidden="true"></span>
+      <div v-if="!compact" class="meteors" aria-hidden="true"><i></i><i></i><i></i></div>
       <div
         class="earth"
         :data-dragging="dragging ? '' : undefined"
@@ -23,19 +24,23 @@
           @load="posterReady = true" @error="posterReady = false"
         >
         <canvas ref="canvas" class="earth-canvas" width="0" height="0" aria-hidden="true"></canvas>
+        <svg v-if="!compact" class="earth-routes" viewBox="0 0 1000 1000" aria-hidden="true">
+          <path class="routes" />
+          <path class="beacons" />
+          <path class="signals" />
+        </svg>
         <span class="earth-loader" aria-hidden="true"></span>
       </div>
       <svg class="map-orbits" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
-        <ellipse cx="500" cy="192" rx="440" ry="140" class="orbit-main"/>
-        <ellipse cx="500" cy="192" rx="471" ry="153" class="dotted-orbit"/>
-        <ellipse cx="500" cy="191" rx="393" ry="108" transform="rotate(8 500 191)"/>
-        <ellipse cx="500" cy="200" rx="351" ry="99" transform="rotate(-8 500 200)"/>
-        <ellipse cx="500" cy="203" rx="238" ry="65"/>
+        <ellipse cx="500" cy="200" rx="440" ry="170" class="orbit-main"/>
+        <ellipse cx="500" cy="200" rx="463" ry="178" class="dotted-orbit"/>
+        <ellipse cx="500" cy="200" rx="391" ry="127" transform="rotate(8 500 200)"/>
+        <ellipse cx="500" cy="200" rx="344" ry="117" transform="rotate(-10 500 200)"/>
+        <ellipse cx="500" cy="200" rx="259" ry="61" class="inner-ring"/>
       </svg>
       <svg class="front-orbit" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M262 203a238 65 0 1 0 476 0" class="orbit-light"/>
-        <path d="M262 203a238 65 0 1 0 476 0" class="orbit-comet" pathLength="100"/>
-        <path d="M60 192a440 140 0 1 0 880 0" class="dotted-orbit"/>
+        <path d="M241 200a259 61 0 1 0 518 0" class="orbit-light"/>
+        <path d="M241 200a259 61 0 1 0 518 0" class="orbit-comet" pathLength="100"/>
       </svg>
       <span class="orbit-moon orbit-moon-main" aria-hidden="true"></span>
       <span class="orbit-moon orbit-moon-inner" aria-hidden="true"></span>
@@ -78,9 +83,9 @@ const dragging = ref(false)
 const paused = ref(false)
 const motionAllowed = ref(false)
 const modelList = [
-  ['openai', 'OpenAI', 205], ['claude', 'Claude', 239], ['deepseek', 'DeepSeek', 276],
-  ['gemini', 'Gemini', 314], ['kimi', 'Kimi', 354], ['glm', 'GLM', 34],
-  ['seedance', 'Seedance', 72], ['grok', 'Grok', 116], ['qwen', 'Qwen', 161],
+  ['openai', 'OpenAI', 207], ['claude', 'Claude', 247], ['deepseek', 'DeepSeek', 287],
+  ['gemini', 'Gemini', 327], ['kimi', 'Kimi', 7], ['glm', 'GLM', 47],
+  ['seedance', 'Seedance', 87], ['grok', 'Grok', 127], ['qwen', 'Qwen', 167],
 ] as const
 const models = modelList.map(([id, name, angle], index) => {
   const radians = angle * Math.PI / 180
@@ -91,9 +96,9 @@ const models = modelList.map(([id, name, angle], index) => {
     position: {
       '--arrival': index * 48 + 'ms',
       '--x': (50 + 44 * Math.cos(radians)) + '%',
-      '--y': (48 + 35 * sine) + '%',
-      '--depth': .86 + depth * .23,
-      '--tone': .70 + depth * .30,
+      '--y': (50 + 42.5 * sine) + '%',
+      '--depth': .87 + depth * .22,
+      '--tone': .85 + depth * .15,
       zIndex: sine < 0 ? 1 : 4 + Math.round(depth * 5),
     },
   }

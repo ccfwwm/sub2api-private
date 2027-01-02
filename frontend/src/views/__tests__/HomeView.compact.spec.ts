@@ -61,7 +61,7 @@ function mountHome(settings: Record<string, unknown> = {}, router?: Router) {
 }
 
 function compactDestination(wrapper: ReturnType<typeof mountHome>) {
-  return wrapper.get('[data-testid="compact-home"]').findAllComponents(RouterLinkStub).find(link => ['/login', '/dashboard', '/admin/dashboard'].includes(String(link.props('to'))))?.props('to')
+  return wrapper.get('[data-testid="compact-home"] main').getComponent(RouterLinkStub).props('to')
 }
 
 function modelPlazaDestination(wrapper: ReturnType<typeof mountHome>) {
@@ -119,8 +119,10 @@ describe('HomeView compact mode', () => {
     expect(wrapper.find('[data-testid="default-home"]').exists()).toBe(true)
   })
 
-  it('links unauthenticated visitors to login', () => {
-    expect(compactDestination(mountHome({ compact_home_enabled: true }))).toBe('/login')
+  it('shows both login and the dashboard for compact visitors', () => {
+    const wrapper = mountHome({ compact_home_enabled: true })
+    expect(compactDestination(wrapper)).toBe('/login')
+    expect(wrapper.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toContain('/dashboard')
   })
 
   it('links authenticated users to their dashboard', () => {
@@ -172,16 +174,20 @@ describe('HomeView compact mode', () => {
   })
 
   it.each([
-    [false, false, '/login'],
-    [true, false, '/dashboard'],
-    [true, true, '/admin/dashboard'],
-  ] as const)('keeps the key action primary regardless of auth=%s admin=%s', (signedIn, admin, target) => {
+    [false, false, '/dashboard', '/login'],
+    [true, false, '/dashboard', '/keys'],
+    [true, true, '/admin/dashboard', '/keys'],
+  ] as const)('keeps the key action primary regardless of auth=%s admin=%s', (signedIn, admin, consolePath, action) => {
     authStore.isAuthenticated = signedIn
     authStore.isAdmin = admin
     const wrapper = mountHome({ model_plaza_enabled: true, model_plaza_require_auth: false })
     expect(wrapper.get('nav').attributes('aria-label')).toBe('home.landing.navigation')
     expect(wrapper.get('header').findAllComponents(RouterLinkStub).map(link => link.props('to')))
-      .toEqual(['/', '/docs', target])
+      .toEqual(['/', consolePath, '/model-plaza', '/docs', action])
+    expect(wrapper.get('header nav').text()).toContain('home.dashboard')
+    expect(wrapper.get('header nav').text()).toContain('home.orbit.models')
+    expect(wrapper.get('header nav a[href="#products"]').exists()).toBe(true)
+    expect(wrapper.get('header .login').text()).toBe(signedIn ? 'home.orbit.myKeys' : 'home.login')
     expect(wrapper.get('.hero-actions').findAllComponents(RouterLinkStub).map(link => link.props('to')))
       .toEqual(['/keys', '/model-plaza'])
     expect(wrapper.findAll('h1')).toHaveLength(1)
@@ -196,6 +202,7 @@ describe('HomeView compact mode', () => {
     authStore.isAuthenticated = signedIn
     const wrapper = mountHome({ model_plaza_enabled: enabled, model_plaza_require_auth: requiresAuth })
     expect(Boolean(modelPlazaDestination(wrapper))).toBe(visible)
+    expect(wrapper.get('header nav').text().includes('home.orbit.models')).toBe(visible)
     const links = wrapper.get('.hero-map').findAllComponents(RouterLinkStub).map(link => link.props('to'))
     expect(links).toEqual(visible ? Array(9).fill('/model-plaza?embedded=1') : [])
   })
@@ -213,7 +220,7 @@ describe('HomeView compact mode', () => {
     const sections = products.findAll('section.product')
     const jumps = products.findAll('nav a')
     expect(sections.map(section => section.get('h2').text())).toEqual([
-      'home.orbit.creativeStudio', 'home.orbit.studio', 'home.orbit.science', 'home.orbit.coding',
+      'home.orbit.coding', 'home.orbit.creativeStudio', 'home.orbit.studio', 'home.orbit.science',
     ])
     expect(jumps).toHaveLength(4)
     sections.forEach((section, index) => {
@@ -222,7 +229,7 @@ describe('HomeView compact mode', () => {
       expect(section.attributes('aria-labelledby')).toBe(section.get('h2').attributes('id'))
       expect(section.findAll('li')).toHaveLength(3)
       expect(section.findAll('.product-action')).toHaveLength(1)
-      expect(section.get('img').attributes()).toMatchObject({
+      expect(section.get('.product-scene img').attributes()).toMatchObject({
         loading: 'lazy', fetchpriority: 'low', width: '1200', height: '800',
       })
     })
@@ -230,13 +237,32 @@ describe('HomeView compact mode', () => {
       'home.orbit.createImages', 'home.orbit.createVideo', 'home.orbit.createAudio',
     ])
     expect(products.get('#coding').findAll('li').map(tool => tool.text())).toEqual([
-      'home.orbit.claudeCode', 'home.orbit.codex', 'home.orbit.openCode',
+      'home.orbit.codex', 'home.orbit.claudeCode', 'home.orbit.science',
     ])
     expect(products.findAllComponents(RouterLinkStub).map(link => link.props('to')))
-      .toEqual(['/creative-studio?application=canvas', '/presentations', '/keys'])
+      .toEqual(['/keys', '/creative-studio?application=canvas', '/presentations'])
     expect(products.get('#science .product-type').text()).toBe('home.orbit.scienceCategory')
     expect(products.get('#science .product-description').text()).toBe('home.orbit.scienceSummary')
     expect(products.get('#science .product-action').attributes('href')).toBe('https://zerowallscience.org/')
+    wrapper.unmount()
+  })
+
+  it('switches the three client examples locally and keeps the key link available', async () => {
+    const wrapper = mountHome()
+    const tools = wrapper.findAll('#coding .clients button')
+    expect(tools).toHaveLength(3)
+    const example = wrapper.get('#client-example')
+    expect(example.text()).toContain('home.orbit.codexExample')
+    for (const [i, name] of ['codex', 'claude', 'science'].entries()) {
+      await tools[i].trigger('click')
+      expect(example.text()).toContain('home.orbit.' + name + 'Example')
+      expect(tools[i].attributes('aria-pressed')).toBe('true')
+      expect(wrapper.findAll('#coding [aria-pressed="true"]')).toHaveLength(1)
+      expect(wrapper.get('#coding').findComponent(RouterLinkStub).props('to')).toBe('/keys')
+    }
+    for (const locale of [zhLanding, enLanding]) {
+      expect(JSON.stringify(locale.home.orbit)).not.toMatch(/opencode/i)
+    }
     wrapper.unmount()
   })
 
