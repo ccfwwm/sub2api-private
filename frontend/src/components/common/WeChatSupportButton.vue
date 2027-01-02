@@ -2,9 +2,9 @@
   <button
     v-if="enabled"
     type="button"
-    class="flex shrink-0 items-center gap-1.5 rounded-lg p-2 text-sm font-medium text-gray-600 hover:bg-emerald-50 dark:text-dark-300 dark:hover:bg-dark-800 sm:px-2.5"
-    :title="t('common.wechatSupport.title')"
-    :aria-label="t('common.wechatSupport.title')"
+    class="flex shrink-0 items-center gap-1.5 rounded-lg p-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-900/25 sm:px-2.5"
+    :title="t('common.wechatSupport.contact')"
+    :aria-label="t('common.wechatSupport.contact')"
     aria-haspopup="dialog"
     @click="show = true"
   >
@@ -16,13 +16,13 @@
         <circle cx="19.5" cy="15" r="1.2" /><circle cx="25.4" cy="15" r="1.2" />
       </g>
     </svg>
-    <span class="hidden sm:inline">{{ t('common.wechatSupport.title') }}</span>
+    <span class="hidden sm:inline">{{ t('common.wechatSupport.contact') }}</span>
   </button>
-  <BaseDialog :show="show" :title="t('common.wechatSupport.title')" width="narrow" close-on-click-outside @close="show = false">
+  <BaseDialog :show="show" :title="t('common.wechatSupport.contact')" width="narrow" close-on-click-outside @close="show = false">
     <div v-if="contact" class="space-y-4 text-center">
       <p class="text-sm text-gray-600 dark:text-dark-300">{{ t('common.wechatSupport.scan') }}</p>
       <div class="mx-auto w-fit max-w-full rounded-2xl bg-white p-3 ring-1 ring-gray-200">
-        <img :src="contact.qr_code" :alt="t('common.wechatSupport.qr')" class="h-auto w-60 max-w-full" />
+        <img :src="contact.qr_code" :alt="t('common.wechatSupport.qr')" class="max-h-[48dvh] w-64 max-w-full object-contain" />
       </div>
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 p-3 text-left dark:bg-dark-700">
         <div class="min-w-0">

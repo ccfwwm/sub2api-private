@@ -1,6 +1,6 @@
 <template>
   <!-- Row 1: Core Stats -->
-  <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+  <div class="core-stats grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
     <!-- Balance -->
     <div v-if="!isSimple" class="card p-4">
       <div class="flex items-center gap-3">
@@ -144,7 +144,7 @@
         {{ t('dashboard.platformCount', { count: platformCount }) }}
       </span>
     </div>
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
       <div
         v-for="item in platformCards"
         :key="item.platform"
@@ -405,3 +405,23 @@ const formatTokens = (t: number) => {
 }
 const formatDuration = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(0)}ms`
 </script>
+
+<style scoped>
+.core-stats > .card {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 185px) {
+  .core-stats > .card > .flex { align-items: flex-start; gap: .45rem; }
+  .core-stats > .card > .flex > :first-child { padding: .25rem; }
+  .core-stats .text-xl { font-size: 1.05rem; line-height: 1.55rem; }
+}
+@container (max-width: 145px) {
+  .core-stats > .card > .flex { flex-direction: column; }
+  .core-stats > .card > .flex > div { max-width: 100%; }
+}
+@media (max-width: 420px) {
+  .core-stats > .card { padding: .75rem; }
+}
+</style>

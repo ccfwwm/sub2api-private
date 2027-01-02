@@ -23,6 +23,7 @@
             <p class="eyebrow">{{ t('home.orbit.gatewayLabel') }}</p>
             <h1 id="hero-title">{{ t('home.orbit.heroFirst') }}<span>{{ t('home.orbit.heroSecond') }}</span></h1>
             <p class="hero-lead">{{ t('home.orbit.heroDescription') }}</p>
+            <HomeProductLinks />
           </div>
           <HomeOrbit :show-model-plaza-entry="showModelPlazaEntry" />
           <div class="hero-actions">
@@ -78,14 +79,10 @@
                   {{ t(feature) }}
                 </li>
               </ul>
-              <component
-                :is="product.external ? 'a' : RouterLink"
-                v-bind="product.external ? { href: product.path } : { to: product.path }"
-                class="button primary product-action"
-              >
+              <RouterLink :to="product.path" class="button primary product-action">
                 {{ t(product.action) }}
-                <Icon :name="product.external ? 'externalLink' : 'arrowRight'" size="sm" aria-hidden="true" />
-              </component>
+                <Icon name="arrowRight" size="sm" aria-hidden="true" />
+              </RouterLink>
             </div>
             <div class="product-visual">
               <HomeProductArt :src="product.art" :product="product.id">
@@ -140,6 +137,7 @@ import PublicHeader from '@/components/layout/PublicHeader.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { sanitizeUrl } from '@/utils/url'
 import { limitedConnection } from '@/utils/network'
+import { creativeStudioPath, presentationsPath, sciencePath } from '@/utils/productEntries'
 import codexLogo from '@/assets/landing/logos/codex.webp'
 import claudeLogo from '@/assets/landing/logos/claude.svg'
 import scienceLogo from '@/assets/landing/logos/science.webp'
@@ -150,6 +148,7 @@ import codingArt from '@/assets/landing/product-coding.webp'
 import HomeOrbit from './HomeOrbit.vue'
 import HomeProductArt from './HomeProductArt.vue'
 import HomeProductMark from './HomeProductMark.vue'
+import HomeProductLinks from './HomeProductLinks.vue'
 
 const props = defineProps<{
   siteName: string
@@ -204,25 +203,25 @@ const products = [
   {
     id: 'coding', icon: 'terminal', art: codingArt,
     title: 'home.orbit.coding', category: 'home.orbit.codingCategory', description: 'home.orbit.codingSummary',
-    action: 'home.orbit.enterCoding', path: '/keys', external: false,
+    action: 'home.orbit.enterCoding', path: '/keys',
   },
   {
     id: 'creative-studio', icon: 'sparkles', art: studioArt,
     title: 'home.orbit.creativeStudio', category: 'home.orbit.creativeCategory', description: 'home.orbit.creativeSummary',
     features: ['home.orbit.createImages', 'home.orbit.createVideo', 'home.orbit.createAudio'],
-    action: 'home.orbit.enterStudio', path: '/creative-studio?application=canvas', external: false,
+    action: 'home.orbit.enterStudio', path: creativeStudioPath,
   },
   {
     id: 'studio', icon: 'chartBar', art: pptArt,
     title: 'home.orbit.studio', category: 'home.orbit.pptCategory', description: 'home.orbit.pptSummary',
     features: ['home.orbit.pptOutline', 'home.orbit.pptLayout', 'home.orbit.pptExport'],
-    action: 'home.orbit.enterPpt', path: '/presentations', external: false,
+    action: 'home.orbit.enterPpt', path: presentationsPath,
   },
   {
     id: 'science', icon: 'beaker', art: scienceArt,
     title: 'home.orbit.science', category: 'home.orbit.scienceCategory', description: 'home.orbit.scienceSummary',
     features: ['home.orbit.readPapers', 'home.orbit.analyzeData', 'home.orbit.makeFigures'],
-    action: 'home.orbit.visitScience', path: 'https://zerowallscience.org/', external: true,
+    action: 'home.orbit.visitScience', path: sciencePath,
   },
 ] as const
 

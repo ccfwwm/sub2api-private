@@ -140,9 +140,10 @@ export default {
     verifying: '验证中...',
     processing: '处理中...',
     wechatSupport: {
+      contact: '联系我',
       title: '微信客服',
       id: '微信号',
-      scan: '扫描二维码添加微信客服',
+      scan: '用微信扫一扫，添加我为好友',
       copied: '微信号已复制',
       qr: '微信二维码',
       hint: '仅登录用户可见。请上传不超过 300 KB、边长不超过 2048 像素的 PNG 原图。',

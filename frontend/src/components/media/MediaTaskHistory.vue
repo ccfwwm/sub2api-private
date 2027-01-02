@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { mediaAPI, type MediaTaskRecord, type MediaTaskQuery } from '@/api/media'
 import { adminAPI } from '@/api/admin'
 import { keysAPI, userGroupsAPI } from '@/api'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
-import { mediaPhase } from './mediaPhase'
+import MediaTaskState from './MediaTaskState.vue'
+import { amountText, ledgerUnits, netUnits } from './mediaBilling'
+import { appendDownload, iconForArtifact, money, netChargeText, canAccessArtifact as mayAccess, useMediaTaskDisplay } from './mediaTaskDisplay'
 import MediaTaskDetail from './MediaTaskDetail.vue'
 import type { AdminUser } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -28,8 +29,7 @@ async function loadCatalog() {
 }
 
 const props = withDefaults(defineProps<{ admin?: boolean; startDate?: string; endDate?: string }>(), { admin: false })
-const { locale } = useI18n()
-const tr = (zh: string, en: string) => locale.value.startsWith('zh') ? zh : en
+const { tr, dateTime, mediaType, fileState, statusLabel, settlementLabel, taskStatusLabel } = useMediaTaskDisplay()
 const balanceUser = ref<AdminUser | null>(null)
 const pendingUser = ref<number | null>(null)
 const userError = ref('')
@@ -54,62 +54,59 @@ const artifactLinks = ref<Record<string, ArtifactLink>>({})
 const artifactBusy = ref('')
 const exporting = ref(false)
 const previewItem = ref<PreviewItem | null>(null)
+const previewFailed = ref(false)
 const reviewIDs = ref<string[]>([])
 const filters = reactive({ review_filter: '', template: '', min_reserve: '', max_reserve: '', task_id: '', model: '', media_type: '', status: '', settlement_state: '', api_key_id: '', group_id: '', user_id: '', account_id: '' })
 const groups = ref<{ value: string; label: string }[]>([])
 const names = reactive({ user: '', key: '', account: '' })
 const suggestions = reactive<{ user: { id: number; label: string }[]; key: { id: number; label: string }[]; account: { id: number; label: string }[] }>({ user: [], key: [], account: [] })
 const storageKey = computed(() => props.admin ? 'admin-media-hidden-columns' : 'user-media-hidden-columns')
-const hidden = ref<string[]>(['cost', 'margin'])
+const hidden = ref<string[]>(['cost', 'margin', 'duration', 'type', 'group'])
 try { const saved = JSON.parse(localStorage.getItem(storageKey.value) || 'null'); if (Array.isArray(saved)) hidden.value = saved } catch { /* use defaults */ }
 const showColumns = ref(false), showFilters = ref(false)
+const filterCount = computed(() => Object.values(filters).filter(Boolean).length)
+const additionalFilters = computed(() => [
+  filters.user_id, filters.account_id, filters.api_key_id, filters.group_id, filters.settlement_state,
+  filters.template, filters.min_reserve, filters.max_reserve
+].filter(Boolean).length)
 const allColumns = computed(() => [
+  { key: 'model', label: tr('模型 / 任务 ID', 'Model / task ID') },
   ...(props.admin ? [{ key: 'user', label: tr('用户','User') }, { key: 'account', label: tr('账号','Account') }] : []),
-  { key: 'key', label: tr('API 密钥','API key') }, { key: 'model', label: tr('模型','Model') }, { key: 'task_id', label: tr('任务 ID','Task ID') },
-  { key: 'group', label: tr('分组','Group') }, { key: 'type', label: tr('媒体类型','Media type') }, { key: 'preview', label: tr('媒体预览','Preview') }, { key: 'export', label: tr('导出','Export') },
-  { key: 'status', label: tr('任务状态','Task status') }, { key: 'costs', label: tr('费用','Charge') },
+  { key: 'key', label: tr('API 密钥','API key') },
+  { key: 'group', label: tr('分组','Group') },
+  { key: 'type', label: tr('媒体类型','Media type') },
+  { key: 'status', label: tr('任务与交付','Task & delivery') },
+  { key: 'preview', label: tr('预览','Preview') },
+  { key: 'export', label: tr('打开文件','Open file') },
+  { key: 'costs', label: tr('实付 / 账务','Net charge / billing') },
   ...(props.admin ? [{ key: 'cost', label: tr('账号成本','Account cost') }, { key: 'margin', label: tr('毛利','Margin') }] : []),
   { key: 'duration', label: tr('生成耗时','Elapsed') }, { key: 'created_at', label: tr('创建时间','Created'), sortable: true },
   { key: 'actions', label: tr('操作','Actions') }
 ])
 const reviewing = computed(() => props.admin && filters.settlement_state === 'manual_review')
-const columns = computed(() => [
-  ...(reviewing.value ? [{ key: 'select', label: tr('选择','Select') }] : []),
-  ...allColumns.value.filter(c => !hidden.value.includes(c.key))
-])
+const columns = computed(() => {
+  const visible = allColumns.value.filter(c => !hidden.value.includes(c.key))
+  if (reviewing.value) visible.unshift({ key: 'select', label: tr('选择','Select') })
+  // Keep both existing column preferences, grouping matching file actions on one row.
+  const actions = visible.filter(c => c.key === 'preview' || c.key === 'export')
+  if (actions.length) {
+    visible.splice(visible.indexOf(actions[0]), actions.length, { key: 'files', label: tr('生成产物', 'Outputs') })
+  }
+  return visible
+})
 watch(reviewing, () => { reviewIDs.value = []; filters.review_filter = '' }, { flush: 'sync' })
-const optionalColumns = computed(() => allColumns.value.filter(c => !['model','task_id','actions'].includes(c.key)))
+const optionalColumns = computed(() => allColumns.value.filter(c => !['model', 'actions'].includes(c.key)))
 const modelOptions = computed(() => [...new Set([...catalog.value, ...tasks.value.map(r => r.task.model)])])
-const typeOptions = computed(() => [{ value: '', label: tr('全部类型','All types') }, ...['image','video','audio'].map(value => ({ value, label: ({image:tr('图片','Image'),video:tr('视频','Video'),audio:tr('音乐','Music')} as Record<string,string>)[value] }))])
-const statusLabel = (status: string) => ({ queued:tr('待提交 / 提交中','Pending / submitting'), in_progress:tr('上游处理中','Upstream processing'), completed:tr('已完成','Completed'), failed:tr('失败','Failed'), unknown:tr('待核对','Unknown') }[status] || status)
-const taskStatusLabel = (row: MediaTaskRecord) => mediaPhase(row.task.delivery_state || row.task.runtime_phase, tr) || legacyStatus(row)
-const legacyStatus = (row: MediaTaskRecord) => row.task.status === 'queued' ? (({ local_pending:tr('本站待提交','Local pending'), submitting:tr('提交上游中','Submitting upstream'), upstream_accepted:tr('上游处理中','Upstream processing'), reconciling:tr('受理核对中','Reconciling acceptance') } as Record<string,string>)[row.task.submission_phase || 'local_pending'] || statusLabel(row.task.status)) : statusLabel(row.task.status)
-const settlementLabel = (status: string) => ({ held:tr('预留中','Held'), pending_usage:tr('待结算','Pending usage'), settled:tr('已结算','Settled'), released:tr('已释放','Released'), manual_review:tr('人工核对','Manual review') }[status] || status)
+const typeOptions = computed(() => [
+  { value: '', label: tr('全部类型', 'All types') },
+  ...['image','video','audio'].map(value => ({ value, label: mediaType(value) }))
+])
 const statusOptions = computed(() => [{ value: '', label: tr('全部状态','All statuses') }, ...['queued','in_progress','completed','failed','unknown'].map(value => ({value,label:statusLabel(value)}))])
 const settlementOptions = computed(() => [{value:'',label:tr('全部账务状态','All billing states')}, ...['held','pending_usage','settled','released','manual_review'].map(value => ({value,label:settlementLabel(value)}))])
-function ledgerUnits(value: string | null | undefined): bigint {
-  const raw = String(value || '0').trim()
-  const negative = raw.startsWith('-')
-  const unsigned = negative ? raw.slice(1) : raw
-  const [whole = '0', fraction = ''] = unsigned.split('.')
-  const units = BigInt(whole || '0') * 100000000n + BigInt((fraction + '00000000').slice(0, 8))
-  return negative ? -units : units
-}
-function amountText(units: bigint, trim = true) {
-  const negative = units < 0n
-  const absolute = negative ? -units : units
-  const whole = absolute / 100000000n
-  let fraction = String(absolute % 100000000n).padStart(8, '0')
-  if (trim) fraction = fraction.replace(/0+$/, '')
-  return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`
-}
-const money = (value: string | null | undefined) => value == null ? '—' : '$' + amountText(ledgerUnits(value))
-const taskNetUnits = (row: MediaTaskRecord) => ledgerUnits(row.task.billing.accepted) + ledgerUnits(row.task.billing.settled) - ledgerUnits(row.task.billing.refunded)
+const taskNetUnits = (row: MediaTaskRecord) => netUnits(row.task)
 const elapsed = (r: MediaTaskRecord) => r.task.completed_at ? `${Math.max(0,r.task.completed_at-r.task.created_at)} s` : ['failed','unknown'].includes(r.task.status) ? '—' : tr('进行中','In progress')
 const artifactID = (row: MediaTaskRecord, key: string) => `${row.task.id}:${key}`
-const iconForArtifact = (type: string): 'image' | 'music' | 'video' => type === 'image' ? 'image' : type === 'audio' ? 'music' : 'video'
-const canAccessArtifact = (row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) => artifact.available && (props.admin || row.task.status === 'completed')
-const appendDownload = (url: string) => `${url}${url.includes('?') ? '&' : '?'}download=1`
+const canAccessArtifact = (row: MediaTaskRecord, file: MediaTaskRecord['task']['data'][number]) => mayAccess(row, file, props.admin)
 const artifactLabel = (artifact: MediaTaskRecord['task']['data'][number]) => artifact.key || artifact.mime_type || artifact.type
 const artifactPlaybackUrl = (row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) => artifact.url || `${window.location.origin}/media-playback/${encodeURIComponent(row.task.id)}/artifacts/${encodeURIComponent(artifact.key)}`
 let requestVersion = 0, searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -200,19 +197,17 @@ async function exportTasks() {
   } finally { exporting.value = false }
 }
 async function previewArtifact(row: MediaTaskRecord, artifact: MediaTaskRecord['task']['data'][number]) {
+  if (artifactBusy.value) return
+  const version = requestVersion
   const url = await loadArtifactLink(row, artifact)
-  if (!url) return
+  if (!url || version !== requestVersion || selectedTaskId.value) return
+  previewFailed.value = false
   previewItem.value = { row, key: artifact.key, type: artifact.type, mimeType: artifact.mime_type, url }
 }
 async function refresh() {
   const version = ++requestVersion; loading.value = true; error.value = ''
-  const query: MediaTaskQuery = { page: page.value, page_size: pageSize.value, sort_by: 'created_at', sort_order: sortOrder.value }
-  for (const [key,value] of Object.entries(filters)) if (value) (query as Record<string,unknown>)[key] = key.endsWith('_id') && key !== 'task_id' ? Number(value) : value
-  // The administrator usage page owns the date filter. User media history is
-  // intentionally independent so the default 24-hour usage range cannot hide
-  // older media tasks that still belong to the user.
-  if (props.admin && props.startDate) query.start_time = new Date(props.startDate+'T00:00:00').toISOString()
-  if (props.admin && props.endDate) { const end = new Date(props.endDate+'T00:00:00'); end.setDate(end.getDate()+1); query.end_time = end.toISOString() }
+  // Personal history intentionally ignores the usage page's default date window.
+  const query = queryForPage(page.value, pageSize.value)
   try {
     const result = await mediaAPI.taskPage(props.admin,query)
     if (version !== requestVersion) return
@@ -298,86 +293,194 @@ onMounted(async () => {
   } catch { /* historical identifiers remain searchable */ }
 })
 onUnmounted(() => { keyRequest?.abort(); ++requestVersion; clearTimeout(searchTimer) })
+function openDetail(row: MediaTaskRecord) {
+  selected.value = row
+  selectedTaskId.value = row.task.id
+}
+function closePreview() {
+  if (previewItem.value && previewFailed.value) {
+    delete artifactLinks.value[artifactID(previewItem.value.row, previewItem.value.key)]
+  }
+  previewItem.value = null
+  // The first response may have changed the server-side retention deadline.
+  void refresh()
+}
 </script>
 
 <template>
-  <section data-testid="media-task-table" class="min-w-0">
-    <div v-if="admin" class="flex flex-wrap items-center gap-2 p-3 text-sm">
-      <button class="btn" :class="reviewing ? 'btn-primary' : 'btn-secondary'" @click="filters.settlement_state = reviewing ? '' : 'manual_review'; apply()">{{ reviewing ? tr('返回全部任务','All tasks') : tr('人工核对工作台','Manual reviews') }}</button>
-      <template v-if="reviewing">
-        <select v-model="filters.review_filter" class="input !w-auto" @change="apply">
+  <section data-testid="media-task-table" class="task-history min-w-0">
+    <div class="space-y-3 border-b border-gray-100 p-3 dark:border-dark-700 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 class="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-gray-100">
+            {{ reviewing ? tr('人工核对', 'Manual review') : tr('任务记录', 'Task history') }}
+            <span v-if="!loading && !error" class="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-700 dark:text-gray-200">{{ total }}</span>
+          </h2>
+          <button v-if="admin" class="btn btn-sm" :class="reviewing ? 'btn-primary' : 'btn-secondary'" :aria-pressed="reviewing"
+            @click="filters.settlement_state = reviewing ? '' : 'manual_review'; apply()">
+            {{ reviewing ? tr('返回全部任务','All tasks') : tr('人工核对工作台','Manual reviews') }}
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-secondary btn-sm" :disabled="loading" @click="refresh">
+            <Icon name="refresh" size="sm" />{{ tr('刷新','Refresh') }}
+          </button>
+          <button class="btn btn-secondary btn-sm" :aria-expanded="showColumns" @click="showColumns = !showColumns">
+            <Icon name="grid" size="sm" />{{ tr('列设置','Columns') }}
+          </button>
+          <button class="btn btn-secondary btn-sm" :disabled="loading || exporting || total === 0" @click="exportTasks">
+            <Icon name="download" size="sm" />{{ exporting ? tr('导出中…','Exporting…') : tr('导出筛选结果','Export filtered') }}
+          </button>
+        </div>
+      </div>
+      <div v-if="showColumns" class="flex flex-wrap gap-3 rounded-xl bg-gray-50 p-3 text-xs dark:bg-dark-700">
+        <label v-for="c in optionalColumns" :key="c.key" class="flex cursor-pointer items-center gap-2">
+          <input type="checkbox" :checked="!hidden.includes(c.key)" @change="toggleColumn(c.key)" />{{ c.label }}
+        </label>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-gray-100 p-1 dark:bg-dark-900" role="group" :aria-label="tr('媒体类型','Media type')">
+          <button v-for="type in typeOptions" :key="type.value" type="button" :aria-pressed="filters.media_type === type.value"
+            class="flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium sm:px-3"
+            :class="filters.media_type === type.value ? 'bg-white text-primary-700 shadow-sm dark:bg-dark-700 dark:text-primary-300' : 'text-gray-600 hover:text-primary-600 dark:text-gray-300'"
+            @click="filters.media_type = type.value; apply()">
+            <Icon v-if="type.value" :name="iconForArtifact(type.value)" size="sm" class="hidden sm:block" />{{ type.label }}
+          </button>
+        </div>
+        <input v-model.trim="filters.task_id" class="input min-w-0 flex-[1_1_11rem]" :class="{ 'hidden sm:block': !showFilters }" :aria-label="tr('任务 ID','Task ID')" :placeholder="tr('完整任务 ID','Exact task ID')" @change="apply" />
+        <div class="min-w-0 flex-[1_1_10rem]" :class="{ 'hidden sm:block': !showFilters }">
+          <input v-model="filters.model" list="media-models" class="input" :aria-label="tr('模型','Model')" @focus="loadCatalog" :placeholder="tr('全部模型','All models')" @change="apply" />
+          <datalist id="media-models"><option v-for="model in modelOptions" :key="model" :value="model" /></datalist>
+        </div>
+        <div class="min-w-0 flex-[1_1_9rem]" :class="{ 'hidden sm:block': !showFilters }"><Select v-model="filters.status" :aria-label="tr('任务状态', 'Task status')" :options="statusOptions" @change="apply" /></div>
+        <button class="btn btn-secondary max-sm:ml-auto max-sm:px-3" :aria-expanded="showFilters" @click="showFilters = !showFilters">
+          <Icon name="filter" size="sm" />
+          <span class="sr-only sm:not-sr-only">{{ tr('更多筛选', 'More filters') }}</span>
+          <span v-if="additionalFilters" class="hidden sm:inline">({{ additionalFilters }})</span>
+          <span v-if="filterCount" class="sm:hidden">{{ filterCount }}</span>
+        </button>
+        <button v-if="filterCount || names.user || names.account || names.key" class="px-2 text-sm text-primary-700 dark:text-primary-300" @click="reset">{{ tr('重置','Reset') }}</button>
+      </div>
+      <div v-show="showFilters" class="more-filters grid gap-3 rounded-xl bg-gray-50 p-3 dark:bg-dark-900/60">
+        <div v-if="admin" class="min-w-0"><label class="input-label">{{ tr('用户','User') }}</label><input :aria-label="tr('用户','User')" v-model="names.user" list="media-users" class="input" :placeholder="tr('按邮箱搜索用户…','Search by email…')" @input="onSearch('user')" /><datalist id="media-users"><option v-for="s in suggestions.user" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist></div>
+        <div v-if="admin" class="min-w-0"><label class="input-label">{{ tr('账号','Account') }}</label><input :aria-label="tr('账号','Account')" v-model="names.account" list="media-accounts" class="input" :placeholder="tr('按名称搜索账号…','Search accounts…')" @input="onSearch('account')" /><datalist id="media-accounts"><option v-for="s in suggestions.account" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist></div>
+        <div class="min-w-0"><label class="input-label">{{ tr('API 密钥','API key') }}</label><input :aria-label="tr('API 密钥','API key')" v-model="names.key" list="media-keys" class="input" @focus="loadKeyOptions()" :placeholder="tr('按名称搜索密钥…','Search by name…')" @input="onSearch('key')" /><datalist id="media-keys"><option v-for="s in suggestions.key" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist><button v-if="!admin && moreKeys" class="btn btn-secondary btn-sm" :disabled="keysPending" @click="loadKeyOptions(true)">{{ tr('加载更多密钥','Load more keys') }}</button></div>
+        <div class="min-w-0"><label class="input-label">{{ tr('分组','Group') }}</label><Select :aria-label="tr('分组','Group')" v-model="filters.group_id" :options="[{value:'',label:tr('全部分组','All groups')},...groups]" searchable @change="apply" /></div>
+        <div class="min-w-0"><label class="input-label">{{ tr('账务状态','Billing state') }}</label><Select :aria-label="tr('账务状态','Billing state')" v-model="filters.settlement_state" :options="settlementOptions" @change="apply" /></div>
+        <label v-if="admin" class="min-w-0"><span class="input-label">{{ tr('模板 ID','Template ID') }}</span><input v-model.trim="filters.template" class="input" :placeholder="tr('模板 ID','Template ID')" @change="apply" /></label>
+        <label v-if="admin" class="min-w-0"><span class="input-label">{{ tr('最低预留','Min reserve') }}</span><input v-model="filters.min_reserve" class="input" :placeholder="tr('最低预留','Min reserve')" @change="apply" /></label>
+        <label v-if="admin" class="min-w-0"><span class="input-label">{{ tr('最高预留','Max reserve') }}</span><input v-model="filters.max_reserve" class="input" :placeholder="tr('最高预留','Max reserve')" @change="apply" /></label>
+      </div>
+      <div v-if="reviewing" class="flex flex-wrap items-center gap-3 text-sm">
+        <span>{{ tr('核对条件','Review criteria') }}</span>
+        <select v-model="filters.review_filter" class="input !w-auto" :aria-label="tr('核对条件','Review criteria')" @change="apply">
           <option value="">{{ tr('全部待核对','All pending') }}</option>
           <option value="upstream">{{ tr('有上游 ID','With upstream ID') }}</option><option value="no_upstream">{{ tr('无上游 ID','No upstream ID') }}</option>
           <option value="response">{{ tr('已有结果记录','Recorded result') }}</option><option value="unconfirmed">{{ tr('未确认发送','Unconfirmed') }}</option><option value="possible">{{ tr('可能已受理','Possibly accepted') }}</option>
           <option value="available">{{ tr('有成品','Available') }}</option><option value="unavailable">{{ tr('无可用成品','No output') }}</option>
         </select>
-      </template>
-      <input v-model.trim="filters.template" class="input !w-40" :placeholder="tr('模板 ID','Template ID')" @change="apply" />
-      <input v-model="filters.min_reserve" class="input !w-32" :placeholder="tr('最低预留','Min reserve')" @change="apply" />
-      <input v-model="filters.max_reserve" class="input !w-32" :placeholder="tr('最高预留','Max reserve')" @change="apply" />
-    </div>
-    <MediaBatchReview v-if="reviewing" :rows="tasks" :total="total" :query="queryForPage(page,pageSize)" :selected="reviewIDs" @change="reviewIDs=$event" @done="refresh" />
-    <div class="flex items-center justify-between gap-3 border-b border-gray-100 p-4 dark:border-dark-700/50 sm:hidden">
-      <button class="btn btn-secondary" :aria-expanded="showFilters" @click="showFilters = !showFilters">{{ showFilters ? tr('收起筛选','Hide filters') : tr('筛选与列设置','Filters and columns') }}</button>
-      <button class="btn btn-secondary" :disabled="loading" @click="refresh">{{ tr('刷新','Refresh') }}</button>
-    </div>
-    <div :class="showFilters ? 'flex' : 'hidden sm:flex'" class="flex-wrap items-end gap-3 border-b border-gray-100 p-4 dark:border-dark-700/50">
-      <div v-if="admin" class="w-full sm:w-52"><label class="input-label">{{ tr('用户','User') }}</label><input v-model="names.user" list="media-users" class="input" :placeholder="tr('按邮箱搜索用户…','Search by email…')" @input="onSearch('user')" /><datalist id="media-users"><option v-for="s in suggestions.user" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist></div>
-      <div class="w-full sm:w-52"><label class="input-label">{{ tr('API 密钥','API key') }}</label><input v-model="names.key" list="media-keys" class="input" @focus="loadKeyOptions()" :placeholder="tr('按名称搜索密钥…','Search by name…')" @input="onSearch('key')" /><datalist id="media-keys"><option v-for="s in suggestions.key" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist><button v-if="!admin && moreKeys" class="btn btn-secondary btn-sm" :disabled="keysPending" @click="loadKeyOptions(true)">{{ tr('加载更多密钥','Load more keys') }}</button></div>
-      <div class="w-full sm:w-60"><label class="input-label">{{ tr('模型','Model') }}</label><input v-model="filters.model" list="media-models" class="input" @focus="loadCatalog" :placeholder="tr('全部模型','All models')" @change="apply" /><datalist id="media-models"><option v-for="model in modelOptions" :key="model" :value="model" /></datalist></div>
-      <div v-if="admin" class="w-full sm:w-52"><label class="input-label">{{ tr('账号','Account') }}</label><input v-model="names.account" list="media-accounts" class="input" :placeholder="tr('按名称搜索账号…','Search accounts…')" @input="onSearch('account')" /><datalist id="media-accounts"><option v-for="s in suggestions.account" :key="s.id" :value="`${s.label} #${s.id}`" /></datalist></div>
-      <div class="w-full sm:w-44"><label class="input-label">{{ tr('分组','Group') }}</label><Select v-model="filters.group_id" :options="[{value:'',label:tr('全部分组','All groups')},...groups]" searchable @change="apply" /></div>
-      <div class="w-full sm:w-40"><label class="input-label">{{ tr('媒体类型','Media type') }}</label><Select v-model="filters.media_type" :options="typeOptions" @change="apply" /></div>
-      <div class="w-full sm:w-40"><label class="input-label">{{ tr('任务状态','Task status') }}</label><Select v-model="filters.status" :options="statusOptions" @change="apply" /></div>
-      <div class="w-full sm:w-40"><label class="input-label">{{ tr('账务状态','Billing state') }}</label><Select v-model="filters.settlement_state" :options="settlementOptions" @change="apply" /></div>
-      <div class="w-full sm:w-60"><label class="input-label">{{ tr('任务 ID','Task ID') }}</label><input v-model="filters.task_id" class="input" :placeholder="tr('完整任务 ID','Exact task ID')" @change="apply" /></div>
-      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-        <button class="btn btn-secondary" :disabled="loading" @click="refresh">{{ tr('刷新','Refresh') }}</button>
-        <button class="btn btn-secondary" :disabled="loading || exporting || total === 0" @click="exportTasks">{{ exporting ? tr('导出中…','Exporting…') : tr('导出筛选结果','Export filtered') }}</button>
-        <button class="btn btn-secondary" @click="reset">{{ tr('重置','Reset') }}</button>
-        <div class="relative"><button class="btn btn-secondary" @click="showColumns = !showColumns">{{ tr('列设置','Columns') }}</button><div v-if="showColumns" class="absolute right-0 top-full z-30 mt-2 w-48 rounded-lg border bg-white p-2 shadow-lg dark:border-dark-600 dark:bg-dark-800"><label v-for="c in optionalColumns" :key="c.key" class="flex cursor-pointer items-center gap-2 p-2 text-sm"><input type="checkbox" :checked="!hidden.includes(c.key)" @change="toggleColumn(c.key)" />{{ c.label }}</label></div></div>
       </div>
     </div>
+    <MediaBatchReview v-if="reviewing" :rows="tasks" :total="total" :query="queryForPage(page,pageSize)" :selected="reviewIDs" @change="reviewIDs=$event" @done="refresh" />
     <p v-if="error" role="alert" class="p-4 text-sm text-red-600">{{ error }} <button class="underline" @click="refresh">{{ tr('重试','Retry') }}</button></p>
     <p v-if="userError" role="alert" class="p-3 text-sm text-red-600">{{ userError }}</p>
     <DataTable :columns="columns" :data="tasks" :loading="loading" :row-key="r => r.task.id" :expandable-actions="false" :server-side-sort="true" default-sort-key="created_at" default-sort-order="desc" @sort="handleSort">
+
+      <template #empty>
+        <div class="flex flex-col items-center gap-3 text-center text-gray-500 dark:text-gray-400">
+          <Icon name="inbox" size="xl" />
+          <p>{{ filterCount ? tr('没有符合筛选条件的任务', 'No matching tasks') : tr('暂无媒体任务', 'No media tasks yet') }}</p>
+          <button v-if="filterCount" class="btn btn-secondary btn-sm" @click="reset">{{ tr('清空筛选','Clear filters') }}</button>
+        </div>
+      </template>
       <template #cell-select="{ row }"><input v-if="row.task.billing.state==='manual_review'" v-model="reviewIDs" type="checkbox" :value="row.task.id" :aria-label="row.task.id" /></template>
       <template #cell-user="{ row }">
-        <button v-if="admin && row.user_id" type="button" class="rounded py-1 text-left font-medium text-primary-700 hover:underline focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-300"
-          aria-haspopup="dialog" :aria-busy="pendingUser === row.user_id" @click.stop="showUser(row.user_id)">
+        <button v-if="admin && row.user_id" type="button" class="max-w-48 truncate rounded py-1 text-left font-medium text-primary-700 hover:underline focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-300"
+          :title="row.user_email" aria-haspopup="dialog" :aria-busy="pendingUser === row.user_id" @click.stop="showUser(row.user_id)">
           {{ row.user_email || '#' + row.user_id }}<span v-if="pendingUser === row.user_id">…</span>
         </button>
         <span v-else>{{ row.user_email || '—' }}</span>
       </template>
-      <template #cell-account="{ row }">{{ row.account_name || (row.account_id ? '#' + row.account_id : '—') }}</template>
-      <template #cell-key="{ row }">{{ row.api_key_name || (row.api_key_id ? '#' + row.api_key_id : '—') }}</template>
-      <template #cell-model="{ row }"><p class="font-medium">{{ row.task.model }}</p></template>
-      <template #cell-task_id="{ row }"><button class="max-w-64 truncate text-xs text-gray-500 hover:text-primary-600 dark:text-dark-300 dark:hover:text-primary-400" :title="row.task.id" @click="copyID(row.task.id)">{{ copied === row.task.id ? tr('已复制','Copied') : row.task.id }}</button></template>
+      <template #cell-account="{ row }">
+        <span class="block max-w-40 truncate" :title="row.account_name">{{ row.account_name || (row.account_id ? '#' + row.account_id : '—') }}</span>
+      </template>
+      <template #cell-key="{ row }">
+        <span class="block max-w-40 truncate" :title="row.api_key_name">{{ row.api_key_name || (row.api_key_id ? '#' + row.api_key_id : '—') }}</span>
+      </template>
+
+      <template #cell-model="{ row }">
+        <div class="flex max-w-full items-center gap-2.5">
+          <div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
+            :class="row.media_type === 'video' ? 'bg-violet-50 text-violet-600 dark:bg-violet-400/10 dark:text-violet-300' :
+              row.media_type === 'audio' ? 'bg-teal-50 text-teal-600 dark:bg-teal-400/10 dark:text-teal-300' : 'bg-sky-50 text-sky-600 dark:bg-sky-400/10 dark:text-sky-300'"
+            :title="mediaType(row.media_type)">
+            <Icon :name="iconForArtifact(row.media_type)" size="md" />
+          </div>
+          <div class="min-w-0 text-left">
+            <button class="block max-w-48 truncate font-semibold hover:text-primary-600" :title="row.task.model" @click="openDetail(row)">{{ row.task.model }}</button>
+            <button class="mt-1 flex items-center gap-1 font-mono text-xs text-gray-500 hover:text-primary-600 dark:text-gray-400" :title="row.task.id" @click="copyID(row.task.id)">
+              <span class="max-w-28 truncate">{{ copied === row.task.id ? tr('已复制','Copied') : row.task.id }}</span>
+              <Icon name="copy" size="xs" />
+            </button>
+          </div>
+        </div>
+      </template>
       <template #cell-group="{ row }"><span class="rounded bg-primary-50 px-2 py-1 text-xs text-primary-600 dark:bg-primary-900/30 dark:text-primary-400">{{ row.group_name || (row.group_id ? '#' + row.group_id : '—') }}</span></template>
       <template #cell-type="{ row }">{{ typeOptions.find(o => o.value === row.media_type)?.label || row.media_type }}</template>
-      <template #cell-preview="{ row }"><div class="flex flex-wrap items-center gap-1.5"><button v-for="artifact in row.task.data" :key="artifact.key" type="button" class="media-action media-action-preview" :disabled="!canAccessArtifact(row, artifact) || artifactBusy === artifactID(row, artifact.key)" :title="`${tr('预览','Preview')} ${artifactLabel(artifact)}`" @click="previewArtifact(row, artifact)"><Icon :name="iconForArtifact(artifact.type)" size="sm" /><span class="sr-only">{{ artifactLabel(artifact) }}</span></button><span v-if="!row.task.data.length" class="text-xs text-gray-400">—</span></div></template>
-      <template #cell-export="{ row }"><div class="flex max-w-72 flex-col gap-1"><template v-for="artifact in row.task.data" :key="artifact.key"><a v-if="canAccessArtifact(row, artifact)" :href="artifactPlaybackUrl(row, artifact)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" class="media-link" :title="artifactPlaybackUrl(row, artifact)"><Icon :name="iconForArtifact(artifact.type)" size="xs" /><span class="truncate">{{ tr('播放', 'Play') }} · {{ artifactLabel(artifact) }}</span></a><span v-else class="text-xs text-gray-400">{{ artifact.unavailable_reason === 'expired' ? tr('已到期','Expired') : tr('暂无链接','No link') }}</span></template><span v-if="!row.task.data.length" class="text-xs text-gray-400">—</span></div></template>
-      <template #cell-status="{ row }"><span class="rounded px-2 py-1 text-xs" :class="row.task.status === 'completed' ? 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400' : row.task.status === 'failed' ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'">{{ taskStatusLabel(row) }}</span><p class="mt-2 text-xs text-gray-400">{{ settlementLabel(row.task.billing.state) }}</p></template>
-      <template #cell-costs="{ row }"><span class="font-medium text-green-600 dark:text-green-400">{{ money(amountText(taskNetUnits(row), false)) }}</span><p v-if="ledgerUnits(row.task.billing.refunded) !== 0n" class="mt-1 text-xs text-gray-400">{{ tr('退款','Refund') }} {{ money(row.task.billing.refunded) }}</p></template>
+
+      <template #cell-files="{ row }">
+        <div v-if="row.task.data.length" class="flex max-w-full flex-col gap-1.5">
+          <div v-for="artifact in row.task.data" :key="artifact.key" class="space-y-1">
+            <div v-if="canAccessArtifact(row, artifact)" class="flex items-center gap-2">
+              <button v-if="!hidden.includes('preview')" type="button" class="media-action" :disabled="!!artifactBusy"
+                :title="tr('预览会开始计算部分文件的留存时间', 'Preview may start the file retention period')" @click="previewArtifact(row, artifact)">
+                <Icon name="eye" size="sm" /><span class="sr-only">{{ tr('预览','Preview') }} {{ artifactLabel(artifact) }}</span>
+              </button>
+              <a v-if="!hidden.includes('export')" :href="artifactPlaybackUrl(row, artifact)" target="_blank" rel="noopener noreferrer"
+                referrerpolicy="no-referrer" class="media-link" :title="artifactPlaybackUrl(row, artifact)">
+                <span class="max-w-28 truncate">{{ artifactLabel(artifact) }}</span><Icon name="externalLink" size="xs" />
+              </a>
+            </div>
+            <span v-else class="text-xs text-gray-500 dark:text-gray-400">{{ artifact.available ? tr('待交付', 'Pending delivery') : fileState(artifact) }}</span>
+            <p v-if="artifact.available && artifact.expires_at" class="text-xs text-gray-500 dark:text-gray-400">
+              {{ tr('截止', 'Until') }} {{ dateTime(artifact.expires_at) }}
+            </p>
+          </div>
+        </div>
+        <span v-else class="text-gray-400">—</span>
+      </template>
+      <template #cell-status="{ row }"><MediaTaskState :task="row.task" class="max-w-44" /></template>
+      <template #cell-costs="{ row }">
+        <span class="font-semibold tabular-nums">{{ netChargeText(row.task) }}</span>
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ settlementLabel(row.task.billing.state) }}</p>
+        <p v-if="ledgerUnits(row.task.billing.refunded) !== 0n" class="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
+          {{ tr('退款','Refund') }} {{ money(row.task.billing.refunded) }}
+        </p>
+      </template>
       <template #cell-cost="{ row }">{{ money(row.cost_amount) }}<p class="text-xs text-gray-400">{{ row.cost_status || tr('未知','Unknown') }}</p></template>
       <template #cell-margin="{ row }">{{ money(row.margin_amount) }}</template>
       <template #cell-duration="{ row }">{{ elapsed(row) }}</template>
-      <template #cell-created_at="{ row }"><span class="whitespace-nowrap text-xs">{{ new Date(row.task.created_at * 1000).toLocaleString() }}</span></template>
-      <template #cell-actions="{ row }"><div v-for="artifact in row.task.data" :key="artifact.key" class="text-xs text-gray-500">
-        <span v-if="artifact.unavailable_reason === 'missing_at_migration'">{{ tr('历史文件未迁移','File unavailable after migration') }}</span>
-        <span v-else-if="artifact.unavailable_reason === 'expired'">{{ tr('已到期','Expired') }}</span>
-        <span v-else-if="artifact.expires_at">{{ tr('下载截止','Download until') }} {{ new Date(artifact.expires_at).toLocaleString() }}</span>
-      </div><button data-testid="media-task-details" class="text-sm text-primary-600 hover:underline dark:text-primary-400" @click.stop="selected = row; selectedTaskId = row.task.id">{{ tr('详情','Details') }}</button></template>
+
+      <template #cell-created_at="{ row }">
+        <span class="whitespace-nowrap text-xs tabular-nums text-gray-600 dark:text-gray-300">{{ dateTime(row.task.created_at * 1000) }}</span>
+      </template>
+      <template #cell-actions="{ row }">
+        <button data-testid="media-task-details" class="inline-flex items-center gap-1 rounded-lg bg-primary-50 px-3 py-2 text-xs font-medium text-primary-700 hover:bg-primary-100 dark:bg-primary-400/10 dark:text-primary-300"
+          @click.stop="openDetail(row)">
+          {{ tr('详情','Details') }}<Icon name="chevronRight" size="xs" />
+        </button>
+      </template>
     </DataTable>
     <Pagination v-if="total > 0" :page="page" :total="total" :page-size="pageSize" show-jump @update:page="page = $event; refresh()" @update:page-size="pageSize = $event; apply()" />
     <UserBalanceHistoryModal v-if="admin" :show="!!balanceUser" :user="balanceUser" hide-actions @close="balanceUser = null" />
     <MediaTaskDetail :record="selected" :task-id="selectedTaskId" :admin="admin" @close="selected = null; selectedTaskId = ''" @updated="refresh" />
-    <BaseDialog :show="Boolean(previewItem)" :title="previewItem ? `${tr('媒体预览','Media preview')} · ${previewItem.key}` : tr('媒体预览','Media preview')" width="wide" close-on-click-outside @close="previewItem = null">
+    <BaseDialog :show="Boolean(previewItem)" :title="previewItem ? `${tr('媒体预览','Media preview')} · ${previewItem.key}` : tr('媒体预览','Media preview')" width="wide" close-on-click-outside @close="closePreview">
       <div v-if="previewItem" class="space-y-4">
-        <img v-if="previewItem.type === 'image'" :src="previewItem.url" :alt="previewItem.key" class="mx-auto max-h-[70vh] max-w-full rounded-xl object-contain" referrerpolicy="no-referrer" />
-        <video v-else-if="previewItem.type === 'video'" :src="previewItem.url" controls autoplay preload="metadata" class="max-h-[70vh] w-full rounded-xl bg-black" />
-        <audio v-else-if="previewItem.type === 'audio'" :src="previewItem.url" controls autoplay preload="metadata" class="w-full" />
+        <img v-if="previewItem.type === 'image'" :src="previewItem.url" @error="previewFailed = true" :alt="previewItem.key" class="mx-auto max-h-[70vh] max-w-full rounded-xl object-contain" referrerpolicy="no-referrer" />
+        <video v-else-if="previewItem.type === 'video'" :src="previewItem.url" @error="previewFailed = true" controls autoplay preload="metadata" class="max-h-[70vh] w-full rounded-xl bg-black" />
+        <audio v-else-if="previewItem.type === 'audio'" :src="previewItem.url" @error="previewFailed = true" controls autoplay preload="metadata" class="w-full" />
         <div v-else class="rounded-lg border p-4 text-sm text-gray-500 dark:border-dark-600">{{ previewItem.mimeType }}</div>
+        <p v-if="previewFailed" role="alert" class="text-sm text-rose-700 dark:text-rose-300">{{ tr('预览失败。关闭后请查看最新文件状态。', 'Preview failed. Close to refresh file availability.') }}</p>
         <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500"><span>{{ previewItem.mimeType }}</span><a :href="appendDownload(previewItem.url)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" class="btn btn-secondary">{{ tr('下载原文件','Download original') }}</a></div>
       </div>
     </BaseDialog>
@@ -398,7 +501,15 @@ onUnmounted(() => { keyRequest?.abort(); ++requestVersion; clearTimeout(searchTi
 .media-action:disabled { cursor: not-allowed; opacity: .35; }
 .media-link { width: fit-content; max-width: 100%; color: #2563eb; font-size: .75rem; }
 .media-link:hover { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
-.media-link-pending { border: 0; background: transparent; padding: 0; }
+.more-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.task-history :deep(td) { @apply py-3; }
+@media (max-width: 767px) {
+  .task-history :deep([data-field="model"]) { @apply flex-col gap-1; }
+  .task-history :deep([data-field="model"] > span) { display: none; }
+  .task-history :deep([data-field="status"] > div > div) { @apply justify-end; }
+  .task-history :deep([data-field="files"] > div) { @apply text-left; }
+  .task-history :deep([data-field="model"] button) { max-width: 100%; }
+}
 .dark .media-action { color: #93c5fd; background: #172554; }
 .dark .media-link { color: #93c5fd; }
 @media (prefers-reduced-motion: reduce) { .media-action, .media-link { transition: none; } }

@@ -9,7 +9,7 @@ import { keysAPI } from '@/api/keys'
 import { usageAPI } from '@/api/usage'
 import i18n, { initI18n } from './i18n'
 import { useAppStore } from '@/stores/app'
-import { updateFavicon } from '@/utils/branding'
+import { consoleBrandLogo, updateFavicon } from '@/utils/branding'
 import { isIOSDevice } from '@/utils/device'
 import { initTheme } from '@/composables/useTheme'
 import './style.css'
@@ -55,7 +55,7 @@ async function bootstrap() {
   if (appStore.siteName && appStore.siteName !== 'Sub2API') {
     document.title = `${appStore.siteName} - AI API Gateway`
   }
-  updateFavicon(appStore.siteLogo)
+  updateFavicon(consoleBrandLogo(appStore.siteName, window.location.origin, appStore.siteLogo))
 
   // Start locale and route downloads together. Await the messages for the
   // final route (including auth redirects) before its components render.

@@ -74,6 +74,8 @@
           ></div>
         </div>
 
+        <LoadingSpinner v-else-if="scienceHome" />
+
         <!-- URL not configured -->
         <div v-else-if="!isValidUrl" class="flex h-full items-center justify-center p-10 text-center">
           <div class="max-w-md">
@@ -130,7 +132,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
@@ -141,6 +143,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { buildApiUrl } from '@/api/client'
 import { buildEmbeddedUrl, detectTheme } from '@/utils/embedded-url'
+import { isScienceHome, scienceMenuUrl, sciencePath } from '@/utils/productEntries'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 
@@ -152,6 +155,7 @@ interface TocItem {
 
 const { t, locale } = useI18n()
 const route = useRoute()
+const router = useRouter()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const adminSettingsStore = useAdminSettingsStore()
@@ -248,8 +252,16 @@ const markdownSlug = computed(() => {
 
 const isMarkdownMode = computed(() => !!markdownSlug.value)
 
+// Old sidebar bookmarks must never pass the console session to the website.
+const scienceHome = computed(() => !!menuItem.value && isScienceHome(menuItem.value))
+watch(scienceHome, active => {
+  if (active) void router.replace(sciencePath)
+}, { immediate: true })
+
 const embeddedUrl = computed(() => {
   if (!menuItem.value || isMarkdownMode.value) return ''
+  const science = scienceMenuUrl(menuItem.value)
+  if (science) return science.href
   return buildEmbeddedUrl(
     menuItem.value.url,
     authStore.user?.id,

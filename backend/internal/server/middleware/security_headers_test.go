@@ -309,6 +309,21 @@ func TestNonceTemplate(t *testing.T) {
 }
 
 func TestEnhanceCSPPolicy(t *testing.T) {
+	t.Run("allows_the_science_site_only_as_an_exact_frame_origin", func(t *testing.T) {
+		for _, dynamic := range [][]string{nil, {"https://zerowallscience.org", "https://custom.example.com"}} {
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodGet, "/zerowallscience", nil)
+			SecurityHeaders(config.CSPConfig{Enabled: true, Policy: "default-src 'self'"}, func() []string { return dynamic })(c)
+			csp := w.Header().Get("Content-Security-Policy")
+			assert.Equal(t, 1, countDirectiveValue(csp, "frame-src", "https://zerowallscience.org"))
+			assert.Equal(t, 1, strings.Count(csp, "zerowallscience.org"))
+			if dynamic != nil {
+				assert.Equal(t, 1, countDirectiveValue(csp, "frame-src", "https://custom.example.com"))
+			}
+		}
+	})
+
 	t.Run("allows_account_audio_and_video_previews_in_existing_policies", func(t *testing.T) {
 		for _, policy := range []string{
 			"default-src 'self'; script-src 'self'",

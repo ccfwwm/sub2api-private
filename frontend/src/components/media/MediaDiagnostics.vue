@@ -7,6 +7,8 @@ import { mediaProtocolsAPI, mediaPreviewTimeoutMs } from '@/api/media-protocols'
 import { mediaAPI, type MediaArtifact, type MediaTask, type MediaTaskReview } from '@/api/media'
 import { accountMediaCapabilities } from '@/types/media'
 import type { Account, AccountListItem, AdminGroup } from '@/types'
+import MediaConversionSummary from './MediaConversionSummary.vue'
+import { useMediaText } from './useMediaText'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import { isStepUpCancelled, useStepUp } from '@/composables/useStepUp'
 
@@ -14,6 +16,7 @@ type MaterialKind = 'image' | 'video' | 'audio'
 type UploadedMaterial = { name: string; size: number; mime_type: string; b64_json: string }
 type PreviewLog = { time: string; stage: string; detail: string }
 
+const tr = useMediaText()
 const route = useRoute()
 const props = defineProps<{ templateId?: string }>()
 const pinned = ref(true)
@@ -519,15 +522,23 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="space-y-5 rounded-lg border bg-white p-5 dark:border-dark-600 dark:bg-dark-800">
-    <header><h2 class="text-lg font-semibold">联调检测</h2><p class="mt-1 text-sm text-gray-500">可独立运行免费预估或直接提交真实请求；预估不会创建任务或扣费。</p></header>
+  <section class="card space-y-5 border-t-2 border-t-primary-400 p-3 sm:p-5">
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-semibold">{{ tr('联调检测', 'Test configuration') }}</h2>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-300">{{ tr('先检查公开模型、上游转换和费用，再按需提交真实请求。', 'Check mappings and estimates before sending a live request.') }}</p>
+      </div>
+      <span class="rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-800 dark:bg-teal-950/50 dark:text-teal-200">{{ tr('免费预览不会创建任务或扣费', 'Free preview · No task or charge') }}</span>
+    </header>
+    <div class="space-y-4 rounded-xl bg-gray-50 p-4 dark:bg-dark-800">
+    <h3 class="flex items-center gap-2 text-sm font-semibold"><span class="rounded bg-primary-100 px-2 py-1 text-xs text-primary-700 dark:bg-primary-950 dark:text-primary-300">01</span>{{ tr('选择路由和模型', 'Route and model') }}</h3>
     <div class="grid gap-4 sm:grid-cols-2">
-      <label class="text-sm">分组<select v-model="group" class="input mt-1 block w-full" aria-label="联调分组" @change="changeGroup"><option value="">请选择分组</option><option v-for="item in groups" :key="item.id" :value="String(item.id)">{{ item.name }}</option></select></label>
-      <label class="text-sm">账号<select v-model="account" class="input mt-1 block w-full" aria-label="联调账号" :disabled="loading" @change="loadAccount"><option value="">{{ loading ? '正在加载…' : '请选择账号' }}</option><option v-if="detail && !accounts.some(item => item.id === detail?.id)" :value="String(detail.id)">{{ detail.name }} · #{{ detail.id }}</option><option v-for="item in accounts" :key="item.id" :value="String(item.id)">{{ item.name }} · #{{ item.id }} · {{ item.status }} {{ item.schedulable === false ? '不可调度' : '' }} · 并发 {{ item.current_concurrency ?? '—' }}/{{ item.concurrency }}</option></select></label>
+      <label class="text-sm">{{ tr('分组', 'Group') }}<select v-model="group" class="input mt-1 block w-full" aria-label="联调分组" @change="changeGroup"><option value="">{{ tr('请选择分组', 'Choose group') }}</option><option v-for="item in groups" :key="item.id" :value="String(item.id)">{{ item.name }}</option></select></label>
+      <label class="text-sm">{{ tr('账号', 'Account') }}<select v-model="account" class="input mt-1 block w-full" aria-label="联调账号" :disabled="loading" @change="loadAccount"><option value="">{{ loading ? '正在加载…' : tr('请选择账号', 'Choose account') }}</option><option v-if="detail && !accounts.some(item => item.id === detail?.id)" :value="String(detail.id)">{{ detail.name }} · #{{ detail.id }}</option><option v-for="item in accounts" :key="item.id" :value="String(item.id)">{{ item.name }} · #{{ item.id }} · {{ item.status }} {{ item.schedulable === false ? '不可调度' : '' }} · 并发 {{ item.current_concurrency ?? '—' }}/{{ item.concurrency }}</option></select></label>
     </div>
-    <div class="flex flex-wrap items-center gap-2 text-sm"><span>{{ total }} 个账号</span><button type="button" class="btn btn-secondary" :disabled="loading || page <= 1" @click="page--; loadAccounts()">上一页</button><button type="button" class="btn btn-secondary" :disabled="loading || page * 50 >= total" @click="page++; loadAccounts()">下一页</button><button type="button" class="btn btn-secondary" :disabled="effectiveBusy || !group" @click="checkBinding">{{ effectiveBusy ? '检查中…' : '检查实际绑定' }}</button></div>
+    <div class="flex flex-wrap items-center gap-2 text-sm"><span>{{ total }} 个账号</span><button type="button" class="btn btn-secondary" :disabled="loading || page <= 1" @click="page--; loadAccounts()">{{ tr('上一页', 'Previous') }}</button><button type="button" class="btn btn-secondary" :disabled="loading || page * 50 >= total" @click="page++; loadAccounts()">{{ tr('下一页', 'Next') }}</button><button type="button" class="btn btn-secondary" :disabled="effectiveBusy || !group" @click="checkBinding">{{ effectiveBusy ? '检查中…' : '检查实际绑定' }}</button></div>
     <div class="flex flex-wrap items-center gap-3 rounded-lg bg-gray-50 p-3 text-sm dark:bg-dark-800">
-      <label>真实测试路由 <select v-model="pinned" class="input !w-auto" aria-label="真实测试路由" :disabled="submissionAttempted"><option :value="true">指定当前账号 · 禁止换号</option><option :value="false">正常路由 · 允许切换</option></select></label>
+      <label>{{ tr('真实测试路由 ', 'Live route ') }}<select v-model="pinned" class="input !w-auto" aria-label="真实测试路由" :disabled="submissionAttempted"><option :value="true">{{ tr('指定当前账号 · 禁止换号', 'Pin current account') }}</option><option :value="false">{{ tr('正常路由 · 允许切换', 'Normal route · Failover allowed') }}</option></select></label>
       <span v-if="detail">{{ detail.name }} · #{{ detail.id }} · {{ detail.schedulable === false ? '不可调度' : detail.status }} · 并发 {{ detail.current_concurrency ?? '—' }}/{{ detail.concurrency }} · {{ models.length }} 个匹配模型</span>
       <span v-if="selectedCapability">{{ selectedCapability.model }} → {{ selectedCapability.upstream_model }}</span>
       <span v-if="!pinned" class="text-amber-600">预览基于当前候选账号，真实请求按正常路由选择。</span>
@@ -535,40 +546,42 @@ onMounted(async () => {
     <p v-if="scopeError" role="alert" class="text-red-600">{{ scopeError }} <button type="button" class="underline" @click="loadAccounts()">重试</button></p>
     <p v-else-if="!loading && !accounts.length && !detail" class="rounded border border-dashed p-4 text-sm text-gray-500">该分组没有媒体账号。</p>
     <div class="grid gap-4 sm:grid-cols-3">
-      <label class="text-sm">模型<select v-model="model" class="input mt-1 block w-full" aria-label="联调模型" @change="selectModel"><option value="">请选择模型</option><option v-for="item in models" :key="item.model" :value="item.model">{{ item.model }}{{ item.enabled ? '' : '（未启用）' }}</option></select></label>
-      <label class="text-sm">请求操作<select v-model="operation" class="input mt-1 block w-full" aria-label="联调操作"><option v-for="op in operations" :key="op">{{ op }}</option></select></label>
-      <label class="text-sm">中转 API Key<div class="mt-1 flex gap-2"><input v-model="key" :type="showKey ? 'text' : 'password'" :readonly="!!matchedKeyName" autocomplete="off" spellcheck="false" :placeholder="keyMatchLoading ? '正在匹配当前分组密钥…' : '当前分组没有可用密钥'" class="input block min-w-0 flex-1" aria-label="联调 API Key" /><button type="button" class="btn btn-secondary" :disabled="keyMatchLoading" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button></div><span v-if="keyMatchLoading" role="status" class="mt-1 block text-xs text-gray-500">正在匹配当前分组的 API Key…</span><span v-else-if="matchedKeyName" class="mt-1 block text-xs text-primary-600">已自动匹配：{{ matchedKeyName }}</span><span v-else-if="keyMatchError" role="alert" class="mt-1 block text-xs text-amber-700">{{ keyMatchError }}</span><RouterLink to="/keys" class="mt-1 block text-xs text-primary-600">创建或查看 API 密钥</RouterLink></label>
+      <label class="text-sm">{{ tr('模型', 'Model') }}<select v-model="model" class="input mt-1 block w-full" aria-label="联调模型" @change="selectModel"><option value="">{{ tr('请选择模型', 'Choose model') }}</option><option v-for="item in models" :key="item.model" :value="item.model">{{ item.model }}{{ item.enabled ? '' : '（未启用）' }}</option></select></label>
+      <label class="text-sm">{{ tr('请求操作', 'Operation') }}<select v-model="operation" class="input mt-1 block w-full" aria-label="联调操作"><option v-for="op in operations" :key="op">{{ op }}</option></select></label>
+      <label class="text-sm">{{ tr('中转 API Key', 'Relay API key') }}<div class="mt-1 flex gap-2"><input v-model="key" :type="showKey ? 'text' : 'password'" :readonly="!!matchedKeyName" autocomplete="off" spellcheck="false" :placeholder="keyMatchLoading ? '正在匹配当前分组密钥…' : '当前分组没有可用密钥'" class="input block min-w-0 flex-1" aria-label="联调 API Key" /><button type="button" class="btn btn-secondary" :disabled="keyMatchLoading" @click="showKey = !showKey">{{ showKey ? tr('隐藏', 'Hide') : tr('显示', 'Show') }}</button></div><span v-if="keyMatchLoading" role="status" class="mt-1 block text-xs text-gray-500">正在匹配当前分组的 API Key…</span><span v-else-if="matchedKeyName" class="mt-1 block text-xs text-primary-600">已自动匹配：{{ matchedKeyName }}</span><span v-else-if="keyMatchError" role="alert" class="mt-1 block text-xs text-amber-700">{{ keyMatchError }}</span><RouterLink to="/keys" class="mt-1 block text-xs text-primary-600">{{ tr('创建或查看 API 密钥', 'Manage API keys') }}</RouterLink></label>
     </div>
-    <p class="text-xs text-gray-500">系统会自动匹配当前分组下最近使用的有效 API Key，切换分组时会重新匹配。免费预览不会创建任务；实际提交按该 Key 的已发布绑定和价格走正常任务、上游及计费链路，可能产生费用。素材 URL 不会被读取；本地上传文件会转为 Base64，页面参数和日志中的编码内容会脱敏。</p>
+    <p class="text-xs leading-5 text-gray-500 dark:text-gray-300">{{ tr('自动匹配分组最近使用的有效 API Key。免费预览不读取素材 URL，本地文件转为 Base64 并在日志中脱敏。真实请求按已发布绑定与价格计费。', 'The latest active group key is matched automatically. Preview skips remote URLs and redacts encoded uploads in logs. Live tests use published bindings and prices.') }}</p>
     <details v-if="effectiveResult || effectiveError" class="rounded-lg border p-3 dark:border-dark-600">
-      <summary class="cursor-pointer text-sm font-medium">当前绑定检查（默认折叠）</summary>
+      <summary class="cursor-pointer text-sm font-medium">{{ tr('当前绑定检查（默认折叠）', 'Current binding details') }}</summary>
       <p v-if="effectiveError" role="alert" class="mt-3 text-sm text-red-600">{{ effectiveError }}</p>
       <pre v-if="effectiveResult" class="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-3 text-xs dark:bg-dark-900">{{ displayJSON(effectiveResultData) }}</pre>
     </details>
-    <label class="block text-sm">提示词<textarea v-model="prompt" class="input mt-1 min-h-24 w-full" aria-label="联调提示词" placeholder="单独输入提示词、编辑要求或语音文本" /></label>
-    <label class="block text-sm">请求参数 JSON（不含提示词和参考素材）<textarea v-model="request" class="input mt-1 min-h-28 w-full font-mono text-xs" aria-label="联调请求选项" /></label>
+    </div>
+    <h3 class="flex items-center gap-2 text-sm font-semibold"><span class="rounded bg-primary-100 px-2 py-1 text-xs text-primary-700 dark:bg-primary-950 dark:text-primary-300">02</span>{{ tr('输入与参考素材', 'Request and references') }}</h3>
+    <div class="grid gap-4 md:grid-cols-2">
+    <label class="block text-sm">{{ tr('提示词', 'Prompt') }}<textarea v-model="prompt" class="input mt-1 min-h-24 w-full" aria-label="联调提示词" :placeholder="tr('单独输入提示词、编辑要求或语音文本', 'Prompt, editing brief, or text for speech')" /></label>
+    <label class="block text-sm">{{ tr('请求参数 JSON（不含提示词和参考素材）', 'JSON parameters excluding prompt and references') }}<textarea v-model="request" class="input mt-1 min-h-28 w-full font-mono text-xs" aria-label="联调请求选项" /></label>
+    </div>
     <div class="grid gap-4 lg:grid-cols-3">
       <fieldset v-for="kind in materialKinds" :key="kind" :aria-label="`${materialLabels[kind]}拖放区域`" class="min-w-0 space-y-3 rounded-lg border bg-gray-50/60 p-4 transition-colors dark:border-dark-600 dark:bg-dark-900/40" :class="draggingKind === kind ? 'border-primary-500 bg-primary-50/60 dark:bg-primary-950/20' : ''" @dragenter.prevent="draggingKind = kind" @dragover.prevent @drop.prevent="dropMaterials(kind, $event)">
         <legend class="text-sm font-medium">{{ materialLabels[kind] }} <span class="text-xs font-normal text-gray-500">{{ uploaded[kind].length }} 个文件</span></legend>
-        <label class="block text-xs">URL、Data URL 或 JSON 素材对象<textarea v-model="materialText[kind]" class="input mt-1 min-h-24 w-full font-mono text-xs" :aria-label="`${materialLabels[kind]}输入`" placeholder="每行一个 URL；或 JSON，如 {&quot;b64_json&quot;:&quot;...&quot;,&quot;mime_type&quot;:&quot;image/png&quot;}" /></label>
-        <label class="block text-xs">添加文件（支持多选、可分批添加）<input class="input mt-1 w-full file:mr-3 file:rounded-md file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:text-primary-700" type="file" multiple :accept="`${kind}/*`" :aria-label="`上传${materialLabels[kind]}`" @change="uploadMaterials(kind, $event)" /></label>
+        <label class="block text-xs">{{ tr('URL、Data URL 或 JSON 素材对象', 'URL, Data URL or JSON reference') }}<textarea v-model="materialText[kind]" class="input mt-1 min-h-24 w-full font-mono text-xs" :aria-label="`${materialLabels[kind]}输入`" placeholder="每行一个 URL；或 JSON，如 {&quot;b64_json&quot;:&quot;...&quot;,&quot;mime_type&quot;:&quot;image/png&quot;}" /></label>
+        <label class="block text-xs">{{ tr('添加文件（支持多选、可分批添加）', 'Choose one or more files') }}<input class="input mt-1 w-full file:mr-3 file:rounded-md file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:text-primary-700" type="file" multiple :accept="`${kind}/*`" :aria-label="`上传${materialLabels[kind]}`" @change="uploadMaterials(kind, $event)" /></label>
         <p class="text-xs text-gray-500">也可将{{ materialLabels[kind] }}文件拖到此区域。</p>
         <ul v-if="uploaded[kind].length" class="space-y-1 text-xs">
           <li v-for="(file, index) in uploaded[kind]" :key="`${file.name}-${index}`" class="flex items-center justify-between gap-2 rounded-lg border bg-white p-2 dark:border-dark-600 dark:bg-dark-800">
             <span class="min-w-0 truncate">{{ file.name }} · {{ file.mime_type }} · {{ file.size }} B</span>
-            <button type="button" class="btn btn-secondary shrink-0" :aria-label="`移除${materialLabels[kind]} ${file.name}`" @click="removeUpload(kind, index)">移除</button>
+            <button type="button" class="btn btn-secondary shrink-0" :aria-label="`移除${materialLabels[kind]} ${file.name}`" @click="removeUpload(kind, index)">{{ tr('移除', 'Remove') }}</button>
           </li>
         </ul>
         <p v-if="selectedCapability?.materials?.[kind]?.max_count" class="text-xs text-gray-500">能力目录最多 {{ selectedCapability.materials[kind].max_count }} 项。</p>
       </fieldset>
     </div>
-    <div class="flex flex-wrap items-center gap-3 border-t pt-4 dark:border-dark-600">
-      <button type="button" class="btn btn-secondary" :disabled="previewBusy || loading || uploadsPending > 0 || !detail || !model || !operation" @click="runPreview">{{ uploadsPending ? '正在读取素材…' : previewBusy ? '预估处理中…' : '免费预览映射与估价' }}</button>
-      <label class="flex items-center gap-2 text-sm"><input v-model="paid" type="checkbox" aria-label="确认真实生成可能收费" class="accent-primary-600" />我确认真实生成可能收费</label>
-      <button type="button" class="btn btn-primary" :disabled="submitBusy || stepUpPending || (!submissionAttempted && (loading || uploadsPending > 0 || !detail || !model || !operation || !key || !paid))" @click="runPaidTest">{{ stepUpPending ? '等待安全验证…' : submitBusy ? '提交中…' : submissionAttempted ? '恢复 / 查询原测试' : '提交真实生成请求' }}</button>
-      <button v-if="submissionAttempted" type="button" class="btn btn-secondary" :disabled="submitBusy || stepUpPending || taskPending || uploadsPending > 0 || (submissionUncertain && !task)" @click="newTest">重新测试（清空全部参数）</button>
-      <span v-if="submissionAttempted" class="text-xs text-gray-500">测试 ID：{{ testKey }} · 重试只恢复原任务</span>
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 p-4 dark:border-teal-800">
+      <h3 class="flex items-center gap-2 text-sm font-semibold"><span class="rounded bg-teal-100 px-2 py-1 text-xs text-teal-800 dark:bg-teal-950 dark:text-teal-300">03</span>{{ tr('检查自动转换', 'Check conversions') }}</h3>
+      <button type="button" class="btn btn-primary" :disabled="previewBusy || loading || uploadsPending > 0 || !detail || !model || !operation" @click="runPreview">{{ uploadsPending ? tr('正在读取素材…','Reading files…') : previewBusy ? tr('预估处理中…','Checking…') : tr('免费预览映射与估价','Preview mapping and cost') }}</button>
     </div>
+    <MediaConversionSummary v-if="previewStage === 'ready' && previewRevision === inputRevision" :result="previewResult" />
     <div v-if="previewStage !== 'idle'" class="rounded-lg border p-3 text-sm dark:border-dark-600" :class="previewStage === 'failed' ? 'border-red-200 bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300' : 'bg-gray-50 text-gray-700 dark:bg-dark-900 dark:text-gray-300'" role="status" aria-live="polite">
       <strong>{{ ({ preparing: '正在准备免费预览', sending: '已发送免费预览，正在校验映射与估价', ready: '免费预览完成', failed: '免费预览未完成', stale: '预览完成，但输入已变化' } as Record<string, string>)[previewStage] }}</strong>
       <span v-if="previewBytes"> · 请求约 {{ (previewBytes / 1048576).toFixed(2) }} MiB</span>
@@ -581,7 +594,7 @@ onMounted(async () => {
     <p v-if="submitError" role="alert" class="text-red-600">{{ submitError }}</p>
     <p v-if="submissionUncertain && !task" role="status" class="text-sm text-amber-700 dark:text-amber-400">提交结果尚未确认。保留当前测试 ID 并恢复原请求；确认前不能开始新测试。</p>
     <details v-if="previewInput || previewResult || previewLogs.length" class="rounded-lg border p-3 dark:border-dark-600">
-      <summary class="cursor-pointer text-sm font-medium">免费预览证据 · 输入、映射、估价与日志（默认折叠）</summary>
+      <summary class="cursor-pointer text-sm font-medium">{{ tr('免费预览证据 · 输入、映射、估价与日志（默认折叠）', 'Free preview details · Input, mapping, cost and logs') }}</summary>
       <div class="mt-3 grid gap-4 xl:grid-cols-2">
         <section v-if="previewInput" class="min-w-0 border-t pt-3 dark:border-dark-600"><h3 class="mb-2 text-sm font-semibold">输入请求 · 编码内容已脱敏</h3><pre class="max-h-[480px] overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-3 text-xs dark:bg-dark-900">{{ displayJSON(previewInput) }}</pre></section>
         <section v-if="previewResult" class="min-w-0 border-t pt-3 dark:border-dark-600"><h3 class="mb-2 text-sm font-semibold">规范化参数与实际请求映射</h3><pre class="max-h-[480px] overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-3 text-xs dark:bg-dark-900">{{ displayJSON({ normalized: previewResultData.normalized, upstream_request: previewResultData.request, effective: previewResultData.effective, inputs: previewResultData.inputs }) }}</pre></section>
@@ -589,9 +602,21 @@ onMounted(async () => {
         <section v-if="previewLogs.length" class="min-w-0 border-t pt-3 dark:border-dark-600"><h3 class="mb-2 text-sm font-semibold">预估流程</h3><ol class="max-h-[480px] space-y-3 overflow-auto"> <li v-for="(entry, index) in previewLogs" :key="index" class="border-l-2 border-primary-500 pl-3"><div class="flex gap-2 text-xs"><time class="text-gray-500">{{ entry.time }}</time><strong>{{ entry.stage }}</strong></div><pre class="mt-1 whitespace-pre-wrap break-all text-xs">{{ entry.detail }}</pre></li></ol></section>
       </div>
     </details>
+    <section class="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-800 dark:bg-amber-950/20">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-semibold text-amber-900 dark:text-amber-200">{{ tr('真实测试 · 可能收费', 'Live test · Charges may apply') }}</h3>
+        <span class="break-all text-xs text-amber-800 dark:text-amber-200">{{ model || '—' }} · {{ pinned ? tr('指定账号', 'Pinned account') + ' #' + (account || '—') : tr('正常路由', 'Normal route') }}</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+      <label class="flex items-center gap-2 text-sm"><input v-model="paid" type="checkbox" aria-label="确认真实生成可能收费" class="accent-primary-600" />{{ tr('我确认真实生成可能收费', 'I accept possible generation charges') }}</label>
+      <button type="button" class="btn btn-secondary border-amber-300 text-amber-800 dark:border-amber-800 dark:text-amber-300" :disabled="submitBusy || stepUpPending || (!submissionAttempted && (loading || uploadsPending > 0 || !detail || !model || !operation || !key || !paid))" @click="runPaidTest">{{ stepUpPending ? tr('等待安全验证…', 'Verifying…') : submitBusy ? tr('提交中…', 'Submitting…') : submissionAttempted ? tr('恢复 / 查询原测试', 'Recover original test') : tr('提交真实生成请求', 'Submit live request') }}</button>
+      <button v-if="submissionAttempted" type="button" class="btn btn-secondary" :disabled="submitBusy || stepUpPending || taskPending || uploadsPending > 0 || (submissionUncertain && !task)" @click="newTest">{{ tr('重新测试（清空全部参数）', 'New test (clear inputs)') }}</button>
+      <span v-if="submissionAttempted" class="text-xs text-gray-500">测试 ID：{{ testKey }} · 重试只恢复原任务</span>
+    </div>
+    </section>
     <section v-if="task" class="space-y-4 border-t pt-4 dark:border-dark-600" aria-label="真实请求测试结果">
       <header class="flex flex-wrap items-center justify-between gap-3">
-        <div><h3 class="text-base font-semibold">真实请求结果</h3><p class="mt-1 break-all text-xs text-gray-500">任务 ID：{{ task.id }} · {{ task.model }}</p></div>
+        <div><h3 class="text-base font-semibold">{{ tr('真实请求结果', 'Live test results') }}</h3><p class="mt-1 break-all text-xs text-gray-500">任务 ID：{{ task.id }} · {{ task.model }}</p></div>
         <button type="button" class="btn btn-secondary" :disabled="taskLoading" @click="refreshTask()">{{ taskLoading ? '正在刷新…' : '刷新任务' }}</button>
       </header>
       <div class="rounded-lg border p-3 dark:border-dark-600" role="status" aria-live="polite">
@@ -617,7 +642,7 @@ onMounted(async () => {
         </div>
       </details>
       <section v-if="(taskReview?.record.task.data || task.data || []).length" class="space-y-3 border-t pt-3 dark:border-dark-600">
-        <h4 class="text-sm font-semibold">生成成品</h4>
+        <h4 class="text-sm font-semibold">{{ tr('生成成品', 'Generated files') }}</h4>
         <article v-for="artifact in (taskReview?.record.task.data || task.data || [])" :key="artifact.key" class="min-w-0 space-y-2 border-b pb-3 last:border-0 dark:border-dark-600">
           <div class="flex flex-wrap items-center gap-3 text-xs"><span class="font-medium">{{ artifact.key }}</span><span>{{ artifact.type }} · {{ artifact.mime_type }} · {{ artifact.size_bytes ?? '大小未知' }} B</span><span v-if="artifact.duration_seconds">{{ artifact.duration_seconds }} 秒</span><button type="button" class="btn btn-secondary" :disabled="!artifact.available || artifactBusy === artifact.key" @click="previewArtifact(artifact)">{{ artifactBusy === artifact.key ? '获取中…' : artifactAccess[artifact.key] ? '更新链接' : '加载成品' }}</button></div>
           <p v-if="artifactErrors[artifact.key]" role="alert" class="text-xs text-red-600">{{ artifactErrors[artifact.key] }}</p>

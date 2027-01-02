@@ -206,4 +206,26 @@ describe('账号模板输出配置',()=>{
   expect((wrapper.emitted('update:modelValue') || []).some(event => (event[0] as ReturnType<typeof newMediaCapability>[])[0].model === 'second')).toBe(false)
   wrapper.unmount()
  })
+ it('applies only a confirmed suggestion, checks the latest publication, and reverses the draft', async () => {
+  const cap = newMediaCapability('my-audio')
+  cap.upstream_model = 'custom'
+  const wrapper = await editor(cap)
+  await wrapper.find('[data-testid="media-model-edit"]').trigger('click')
+  await wrapper.get('[data-testid="advice-operation"]').setValue('audio')
+  expect(wrapper.text()).toContain('多个已发布模板')
+  expect(wrapper.find('[data-testid="advice-apply"]').exists()).toBe(false)
+  await wrapper.get('[name="advice-template"][value="gemini-audio-parts"]').setValue(true)
+  expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  await wrapper.get('[data-testid="advice-apply"]').trigger('click')
+  const draft = wrapper.emitted('update:modelValue')!.at(-1)![0] as ReturnType<typeof newMediaCapability>[]
+  expect(draft[0]).toMatchObject({ upstream_model: 'custom', enabled: false, template_ref: { id: 'gemini-audio-parts' } })
+  await wrapper.setProps({ modelValue: draft })
+  await wrapper.vm.verifyBindings(draft)
+  templateAPI.list.mockResolvedValueOnce([{ id: 'gemini-audio-parts', published_version: 1, config: { name: 'changed' } }])
+  await expect(wrapper.vm.verifyBindings(draft)).rejects.toThrow('模板已变更')
+  await wrapper.get('[data-testid="advice-undo"]').trigger('click')
+  expect(wrapper.emitted('update:modelValue')!.at(-1)![0]).toEqual([cap])
+  wrapper.unmount()
+ })
+
 })

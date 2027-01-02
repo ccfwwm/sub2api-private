@@ -1,6 +1,9 @@
 export default {
   dashboard: {
     loadFailed: '暂时无法加载用量概览。',
+    creativeTools: '图像与视频',
+    presentationTools: '演示文稿',
+    researchTools: '科研工作台',
     userOverview: '我的 API 用量概览',
     adminOverview: 'API 网关运营概览',
     title: '仪表盘',

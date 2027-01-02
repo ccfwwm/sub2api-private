@@ -83,7 +83,8 @@
   padding: clamp(22px, 2.8svh, 40px) 0 clamp(26px, 4.2svh, 56px);
   gap: 12px;
 }
-.hero-content { padding-inline: 18px; text-shadow: 0 3px 22px #061328; }
+.hero-content { max-width: 100%; padding-inline: 18px; text-shadow: 0 3px 22px #061328; }
+.hero-inner .hero-map:not(.compact) { --orbit-height: clamp(360px, calc(100svh - 444px), 590px); }
 .eyebrow {
   color: var(--brand);
   display: flex;
@@ -367,7 +368,8 @@ pre { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .landing-header :deep(.tools) { padding: 0; border: 0; }
   .login { padding: 6px 14px; gap: 6px; font-size: 14px; }
   .hero { --sky: url('../assets/landing/orbit/summit-mobile.webp'); background-size: cover, cover, auto 100%, var(--dust-size); }
-  .hero-inner { min-height: min(calc(100svh - var(--header-height)), 796px); gap: 14px; padding-block: clamp(22px, 4.4svh, 44px) clamp(34px, 7svh, 66px); }
+  .hero-inner { min-height: min(calc(100svh - var(--header-height)), 796px); gap: 12px; padding-block: clamp(18px, 3svh, 38px); }
+  .hero-inner .hero-map:not(.compact) { --orbit-height: clamp(230px, min(90vw, 42svh, 100svh - 438px), 410px); }
   h1 { font-size: clamp(24px, 7.6vw, 48px); margin-block: 11px; line-height: 1.22; }
   .hero-lead { font-size: 15px; max-width: 29em; }
   .eyebrow { font-size: 11px; gap: 10px; }
@@ -382,11 +384,13 @@ pre { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 @media (max-width: 370px) {
   .landing .landing-header { padding-inline: 10px; font-size: 13px; }
+  .hero-content { padding-inline: 8px; }
   .login { padding-inline: 12px; }
   .clients button { padding-inline: 6px; font-size: 12px; }
 }
 @media (max-height: 810px) and (min-width: 741px) {
   .hero-inner { padding-block: 16px 26px; }
+  .hero-inner .hero-map:not(.compact) { --orbit-height: clamp(320px, calc(100svh - 380px), 440px); }
   .eyebrow { display: none; }
 }
 @media (max-width: 740px) and (max-height: 690px) {
@@ -394,7 +398,8 @@ pre { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .eyebrow { display: none; }
   h1 { margin-block: 0 6px; }
   .hero-lead { font-size: 14px; }
-  .hero-actions { margin-top: 8px; }
+  .hero-actions { margin-top: 0; }
+  .hero-inner .hero-map:not(.compact) { --orbit-height: clamp(210px, calc(100svh - 360px), 280px); }
 }
 @media (prefers-reduced-motion: reduce) {
   :global(html:has(.landing)) { scroll-behavior: auto; }

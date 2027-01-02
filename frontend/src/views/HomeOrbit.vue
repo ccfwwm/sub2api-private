@@ -19,7 +19,7 @@
       >
         <span class="orbit-seed" aria-hidden="true"></span>
         <img
-          class="earth-poster" :class="{ loaded: posterReady }" :src="poster"
+          class="earth-poster" :class="{ loaded: posterReady }" :src="dashboard && limitedConnection() ? seed : poster"
           width="384" height="384" alt="" draggable="false" fetchpriority="low" decoding="async"
           @load="posterReady = true" @error="posterReady = false"
         >
@@ -46,7 +46,7 @@
       <span class="orbit-moon orbit-moon-inner" aria-hidden="true"></span>
       <component
         :is="!compact && showModelPlazaEntry ? RouterLink : 'span'"
-        v-for="model in models"
+        v-for="model in dashboard ? [] : models"
         :key="model.id"
         class="satellite"
         :class="model.id"
@@ -67,10 +67,12 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
+import { limitedConnection } from '@/utils/network'
+import seed from '@/assets/landing/orbit/globe-seed.webp'
 import poster from '@/assets/landing/orbit/globe-poster-mobile.webp'
 import type { Globe } from './home-orbit-renderer'
 
-defineProps<{ showModelPlazaEntry?: boolean; compact?: boolean }>()
+const props = defineProps<{ showModelPlazaEntry?: boolean; compact?: boolean; dashboard?: boolean }>()
 
 const { t } = useI18n()
 const map = ref<HTMLElement | null>(null)
@@ -118,7 +120,7 @@ let pointer: { id: number; x: number; y: number; sensitivity: number } | undefin
 
 function sync() {
   const saveData = connection?.saveData || ['2g', 'slow-2g'].includes(connection?.effectiveType ?? '')
-  motionAllowed.value = !preference.matches && !saveData
+  motionAllowed.value = !preference.matches && !saveData && !(props.dashboard && limitedConnection())
   const visibleNow = visible && !disposed && !document.hidden
   const animate = visibleNow && motionAllowed.value && !paused.value && !dragging.value
   const run = animate && ready.value

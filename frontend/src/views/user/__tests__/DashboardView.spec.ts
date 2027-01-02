@@ -19,20 +19,24 @@ vi.mock('@/components/user/dashboard/UserDashboardCharts.vue', () => ({
   },
 }))
 vi.mock('@/api/user', () => ({ getMyPlatformQuotas: quotas }))
+vi.mock('@/stores/app', () => ({ useAppStore: () => app }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
-vi.mock('@/utils/featureFlags', () => ({ FeatureFlags: {}, isFeatureFlagEnabled: () => false }))
+
 vi.mock('vue-i18n', async importOriginal => ({
   ...await importOriginal<typeof import('vue-i18n')>(),
   useI18n: () => ({ t: (key: string, args?: { section?: string }) => args?.section || key })
 }))
 
+const defaults = { payment_enabled: true, payment_balance_disabled: false, model_plaza_enabled: true }
+const app = reactive({ cachedPublicSettings: { ...defaults } })
 const auth = reactive({ user: { id: 1, balance: 12 }, isSimpleMode: false, refreshUser })
 const view = () => mount(DashboardView, {
   global: {
     stubs: {
       AppLayout: { template: '<main><slot /></main>' },
-      DashboardHero: true,
-      RouterLink: true,
+      DashboardHero: { template: '<nav><slot /></nav>' },
+      Icon: true,
+      RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       UserDashboardStats: {
         props: ['stats', 'balance', 'platformQuotas', 'loading'],
         template: '<div data-test="stats">{{ balance }} {{ stats?.today_requests }} {{ platformQuotas?.[0]?.platform }} {{ loading }}</div>'
@@ -48,6 +52,7 @@ const view = () => mount(DashboardView, {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  app.cachedPublicSettings = { ...defaults }
   auth.user = { id: 1, balance: 12 }
   auth.isSimpleMode = false
   stats.mockResolvedValue({ today_requests: 123 })
@@ -58,6 +63,24 @@ beforeEach(() => {
 })
 
 describe('DashboardView independent panels', () => {
+  it('puts enabled actions first and respects billing and simple mode', async () => {
+    const wrapper = view()
+    const links = () => wrapper.findAll('nav a').map(a => a.attributes('href'))
+    expect(links()).toEqual(['/purchase', '/docs', '/keys', '/model-plaza?embedded=1'])
+    expect(wrapper.get('nav a').text()).toBe('nav.recharge')
+    app.cachedPublicSettings.payment_balance_disabled = true
+    await flushPromises()
+    expect(wrapper.get('nav a').text()).toBe('nav.subscribe')
+    auth.isSimpleMode = true
+    await flushPromises()
+    expect(links()).not.toContain('/purchase')
+    auth.isSimpleMode = false
+    app.cachedPublicSettings.payment_enabled = app.cachedPublicSettings.model_plaza_enabled = false
+    await flushPromises()
+    expect(links()).toEqual(['/docs', '/keys'])
+    wrapper.unmount()
+  })
+
   it('renders the other sections during a slow overview and retries only that section on failure', async () => {
     let fail!: (error: Error) => void
     stats.mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))

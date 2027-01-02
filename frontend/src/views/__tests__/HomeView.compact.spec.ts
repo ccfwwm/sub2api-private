@@ -207,10 +207,12 @@ describe('HomeView compact mode', () => {
     expect(links).toEqual(visible ? Array(9).fill('/model-plaza?embedded=1') : [])
   })
 
-  it('links to the canvas instead of a separate media directory in compact mode', () => {
-    const links = mountHome({ compact_home_enabled: true }).findAllComponents(RouterLinkStub).map(link => link.props('to'))
-    expect(links).toContain('/creative-studio?application=canvas')
-    expect(links).not.toContain('/media-capabilities')
+  it.each([true, false])('keeps the three product shortcuts in the introductory section (compact=%s)', (compact) => {
+    const wrapper = mountHome({ compact_home_enabled: compact })
+    const hero = wrapper.get(compact ? '[data-testid="compact-home"] main' : '.hero-content')
+    expect(hero.get('.product-shortcuts').findAllComponents(RouterLinkStub).map(link => link.props('to')))
+      .toEqual(['/creative-studio?application=canvas', '/presentations', '/zerowallscience'])
+    expect(wrapper.find('iframe').exists()).toBe(false)
   })
 
   it.each([false, true])('gives all four products their own sections and working links for signed-in=%s', (signedIn) => {
@@ -238,10 +240,10 @@ describe('HomeView compact mode', () => {
       'home.orbit.codex', 'home.orbit.claudeCode', 'home.orbit.science',
     ])
     expect(products.findAllComponents(RouterLinkStub).map(link => link.props('to')))
-      .toEqual(['/keys', '/creative-studio?application=canvas', '/presentations'])
+      .toEqual(['/keys', '/creative-studio?application=canvas', '/presentations', '/zerowallscience'])
     expect(products.get('#science .product-type').text()).toBe('home.orbit.scienceCategory')
     expect(products.get('#science .product-description').text()).toBe('home.orbit.scienceSummary')
-    expect(products.get('#science .product-action').attributes('href')).toBe('https://zerowallscience.org/')
+    expect(products.get('#science').getComponent(RouterLinkStub).props('to')).toBe('/zerowallscience')
     wrapper.unmount()
   })
 
@@ -374,7 +376,7 @@ describe('HomeView compact mode', () => {
   it.each(['', 'https://docs.example.com/'])('renders usable documentation links with doc_url=%s', async (docUrl) => {
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: ['/', '/home', '/dashboard', '/login', '/keys', '/creative-studio', '/presentations', '/docs']
+      routes: ['/', '/home', '/dashboard', '/login', '/keys', '/creative-studio', '/presentations', '/docs', '/zerowallscience']
         .map(path => ({ path, component: { template: '<div />' } })),
     })
     await router.push('/home')

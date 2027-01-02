@@ -1,6 +1,9 @@
 export default {
   dashboard: {
     loadFailed: 'The usage overview could not be loaded.',
+    creativeTools: 'Images and video',
+    presentationTools: 'Presentations',
+    researchTools: 'Research workspace',
     userOverview: 'My API usage overview',
     adminOverview: 'API gateway overview',
     title: 'Dashboard',

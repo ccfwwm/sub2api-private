@@ -200,6 +200,16 @@ describe('HomeOrbit globe interaction', () => {
     wrapper.unmount()
   })
 
+  it('keeps the dashboard static on 3G without model links or WebGL', async () => {
+    vi.stubGlobal('navigator', { onLine: true, connection: { effectiveType: '3g' } })
+    const wrapper = mount(HomeOrbit, { props: { compact: true, dashboard: true } })
+    await vi.advanceTimersByTimeAsync(1200)
+    expect(wrapper.find('.satellite').exists()).toBe(false)
+    expect(wrapper.get('.earth-poster').attributes('src')).toContain('globe-seed')
+    expect(createGlobe).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('suspends the loading animation offline and resumes when connected', async () => {
     const network = { onLine: true }
     vi.stubGlobal('navigator', network)

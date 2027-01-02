@@ -36,7 +36,7 @@ function injectBranding(html: string, config: { site_name?: string; site_logo?: 
     )
   }
 
-  const siteLogo = config.site_logo?.trim()
+  const siteLogo = siteName === '词元互联' ? '/ciyuan.svg' : config.site_logo?.trim()
   if (siteLogo && isSafeImageUrl(siteLogo)) {
     brandedHtml = brandedHtml.replace(
       /<link\s+rel=["']icon["'][^>]*>/i,

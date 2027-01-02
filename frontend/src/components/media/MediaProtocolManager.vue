@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { protocolModes as modeNames, protocolName } from './protocolDisplay'
+import { protocolModes, englishModes, protocolName as displayName } from './protocolDisplay'
 import { useRoute } from 'vue-router'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
+import { useMediaText } from './useMediaText'
+import { materialFields } from './mediaAdvice'
+import MediaConversionSummary from './MediaConversionSummary.vue'
+import MediaFieldAdvice from './MediaFieldAdvice.vue'
 import MediaParameterRulesEditor from './MediaParameterRulesEditor.vue'
 import MediaMaterialsEditor from './MediaMaterialsEditor.vue'
 import MediaResponseEditor from './MediaResponseEditor.vue'
@@ -12,6 +16,10 @@ import { mediaAPI, type MediaConfigRecord, type MediaTask, type MediaTaskReview 
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import { useStepUp, isStepUpCancelled } from '@/composables/useStepUp'
 
+const tr = useMediaText()
+const english = computed(() => tr('zh', 'en') === 'en')
+const protocolName = (row: MediaConfigRecord) => displayName(row, false, english.value)
+const modeNames = computed(() => english.value ? englishModes : protocolModes)
 const route = useRoute(), stepUp = useStepUp()
 const kind = ref<ProtocolKind>(route.query.tab === 'bindings' ? 'bindings' : 'templates')
 const templates = ref<MediaConfigRecord[]>([]), bindings = ref<MediaConfigRecord[]>([])
@@ -32,7 +40,7 @@ function toggleOption(path: string, option: string, checked: boolean) {
   const current = (field(path) as string[] | undefined) || []
   set(path, checked ? [...new Set([...current, option])] : current.filter(item => item !== option))
 }
-function statusLabel(status: string) { return ({ enabled: '已发布', draft: '草稿', disabled: '已停用', archived: '已归档' } as Record<string, string>)[status] || status || '未知' }
+function statusLabel(status: string) { return ({ enabled: tr('已发布','Published'), draft: tr('草稿','Draft'), disabled: tr('已停用','Disabled'), archived: tr('已归档','Archived') } as Record<string, string>)[status] || status || '未知' }
 function statusClasses(status: string) {
   return ({
     enabled: 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300',
@@ -78,14 +86,22 @@ function stableJSON(value: unknown): string {
 }
 const draftSnapshot = computed(() => draft.value ? stableJSON(draft.value) : '')
 const dirty = computed(() => editorOpen.value && (draft.value ? draftSnapshot.value !== savedJSON.value : json.value.trim() !== savedJSON.value))
-const mediaNames: Record<string, string> = { image: '图片', video: '视频', audio: '音频' }
+const mediaNames = computed<Record<string, string>>(() => ({ image: tr('图片','Image'), video: tr('视频','Video'), audio: tr('音频','Audio') }))
 const Diagnostics = defineAsyncComponent(() => import('./MediaDiagnostics.vue'))
 const testRow = ref<MediaConfigRecord | null>(null)
 const duplicate = ref<MediaConfigRecord | null>(null)
 const duplicateName = ref('')
 const category = ref('regular')
 const pinned = ref(true)
-watch([pinned,previewAccountID], () => { paid.value = false })
+const previewMode = ref<'draft' | 'effective'>('draft')
+let previewRevision = 0
+watch([pinned, previewAccountID, previewInput, operation, keyID, json], () => { paid.value = false })
+watch([previewInput, previewKeyID, previewAccountID, operation, upstreamModel, json, online, sample], () => {
+  previewRevision++
+  previewReady.value = false
+  previewStage.value = 'idle'
+  result.value = undefined
+})
 async function duplicateTemplate() {
   if (!duplicate.value || !duplicateName.value.trim()) return
   const id = 'custom-' + crypto.randomUUID()
@@ -104,7 +120,7 @@ async function toggleTemplate(row: MediaConfigRecord) {
 }
 function mediaLabel(row: MediaConfigRecord) {
   const types = row.config.media_types
-  return Array.isArray(types) ? types.map(type => mediaNames[type] || type).join(' / ') : '—'
+  return Array.isArray(types) ? types.map(type => mediaNames.value[type] || type).join(' / ') : '—'
 }
 function forceCloseEditor() {
   editorOpen.value = false
@@ -411,7 +427,11 @@ async function preview(effective = false) {
     previewTimeoutMs.value = mediaPreviewTimeoutMs(payload)
     previewStage.value = 'sending'
     try {
-      result.value = await api.preview(payload)
+      const revision = previewRevision
+      const data = await api.preview(payload)
+      if (revision !== previewRevision) return
+      previewMode.value = effective ? 'effective' : 'draft'
+      result.value = data
       previewStage.value = 'ready'
       previewReady.value = true
     } catch (cause) {
@@ -443,30 +463,30 @@ onMounted(() => action(refresh))
 </script>
 
 <template>
-  <section class="card space-y-4 p-3 sm:p-5" aria-label="管理员协议模板">
-    <header class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-lg font-semibold">{{ kind === 'bindings' ? '媒体能力 / 模型绑定' : '协议模板' }}</h2><p class="mt-1 text-sm text-gray-500">{{ kind === 'bindings' ? '查看分组和账号的有效绑定、模板与请求能力；账号模型页负责日常绑定和启用。' : '管理请求协议、素材映射与任务响应。模型绑定在“账号模型”中完成。' }}</p></div><div class="flex gap-2"><button class="btn btn-primary" @click="create"><Icon name="plus" size="sm" />新建</button><label class="btn btn-secondary cursor-pointer focus-within:ring-2 focus-within:ring-primary-500">导入<input type="file" accept="application/json,.json" class="sr-only" @change="action(() => upload($event))" /></label><button class="btn btn-secondary" :title="kind === 'bindings' ? '刷新绑定' : '刷新模板'" :aria-label="kind === 'bindings' ? '刷新绑定' : '刷新模板'" :disabled="busy" @click="action(refresh)"><Icon name="refresh" size="sm" /></button></div></header>
+  <section class="card protocol-workspace space-y-4 border-t-2 border-t-primary-400 p-3 sm:p-5" aria-label="管理员协议模板">
+    <header class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-lg font-semibold">{{ kind === 'bindings' ? tr('媒体能力 / 模型绑定', 'Model bindings') : tr('协议模板', 'Protocol templates') }}</h2><p class="mt-1 text-sm text-gray-500">{{ kind === 'bindings' ? '查看分组和账号的有效绑定、模板与请求能力；账号模型页负责日常绑定和启用。' : tr('管理请求协议、素材映射与任务响应。模型绑定在“账号模型”中完成。', 'Define requests, material mapping and response parsing. Bind templates in Accounts and models.') }}</p></div><div class="flex gap-2"><button class="btn btn-primary" @click="create"><Icon name="plus" size="sm" />{{ tr('新建', 'New') }}</button><label class="btn btn-secondary cursor-pointer focus-within:ring-2 focus-within:ring-primary-500">{{ tr('导入', 'Import') }}<input type="file" accept="application/json,.json" class="sr-only" @change="action(() => upload($event))" /></label><button class="btn btn-secondary" :title="kind === 'bindings' ? '刷新绑定' : '刷新模板'" :aria-label="kind === 'bindings' ? '刷新绑定' : '刷新模板'" :disabled="busy" @click="action(refresh)"><Icon name="refresh" size="sm" /></button></div></header>
     <div v-if="kind === 'bindings'" class="flex flex-wrap items-end gap-3"><label class="text-sm">账号筛选<input v-model="accountFilter" type="number" min="1" class="input block" aria-label="绑定账号筛选" /></label><label class="text-sm">分组筛选<input v-model="groupFilter" type="number" min="1" class="input block" /></label><RouterLink v-if="accountFilter" class="text-sm text-primary-600" :to="{path:'/admin/media',query:{tab:'accounts',account_id:accountFilter}}">编辑账号 #{{ accountFilter }} 的模型</RouterLink></div>
     <p v-if="!editorOpen && error" role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950">{{ error }}</p><p v-if="!editorOpen && notice" role="status" class="rounded-lg bg-primary-50 p-3 text-sm text-primary-700 dark:bg-primary-950">{{ notice }}</p>
     <details v-if="kind === 'bindings'"><summary>查看分组实际继承配置</summary><input v-model="effectiveGroup" type="number" class="input" placeholder="分组 ID" /><button class="btn btn-secondary" @click="action(async()=>{effectiveResult=await api.effective(Number(effectiveGroup))})">解析当前绑定</button><pre class="max-h-96 overflow-auto text-xs">{{JSON.stringify(effectiveResult,null,2)}}</pre></details>
     <div class="min-w-0 space-y-4" data-testid="protocol-list">
-      <label v-if="kind === 'templates'" class="flex items-center gap-2 text-sm">模板分类
-        <select v-model="category" class="input !w-auto" aria-label="模板分类"><option value="regular">业务模板</option><option value="test">测试与验收</option><option value="">全部模板</option></select>
-        <span class="text-xs text-gray-500">同步：直接返回结果 · 异步：受理后轮询</span>
+      <label v-if="kind === 'templates'" class="flex flex-wrap items-center gap-2 text-sm">{{ tr('模板分类', 'Category') }}
+        <select v-model="category" class="input !w-auto" aria-label="模板分类"><option value="regular">{{ tr('业务模板', 'Business templates') }}</option><option value="test">{{ tr('测试与验收', 'Testing') }}</option><option value="">{{ tr('全部模板', 'All templates') }}</option></select>
+        <span class="text-xs text-gray-500">{{ tr('同步：直接返回结果 · 异步：受理后轮询', 'Sync · Direct response / Async · Poll after acceptance') }}</span>
       </label>
       <aside class="min-w-0 space-y-3">
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-[minmax(14rem,2fr)_repeat(4,minmax(0,1fr))]">
-          <label class="col-span-full xl:col-span-1"><input v-model="search" type="search" class="input" aria-label="搜索模板" placeholder="搜索名称或 ID" /></label>
-          <select v-model="mediaFilter" class="input w-full" aria-label="模板媒体类型"><option value="">全部类型</option><option value="image">图片</option><option value="video">视频</option><option value="audio">音频</option></select>
-          <select v-model="statusFilter" class="input w-full" aria-label="协议状态"><option value="">全部状态</option><option value="enabled">已发布</option><option value="draft">草稿</option><option value="disabled">已停用</option></select>
-          <select v-model="operationFilter" class="input w-full" aria-label="协议操作"><option value="">全部操作</option><option value="image">image</option><option value="image_edit">image_edit</option><option value="video">video</option><option value="audio">audio</option><option value="speech">speech</option><option value="chat_music">chat_music</option></select>
-          <select v-if="kind === 'templates'" v-model="modeFilter" class="input w-full" aria-label="响应模式"><option value="">全部响应模式</option><option value="async">异步轮询</option><option value="sync_json">同步 JSON</option><option value="sync_binary">同步媒体</option></select>
+          <label class="col-span-full xl:col-span-1"><input v-model="search" type="search" class="input" aria-label="搜索模板" :placeholder="tr('搜索名称或 ID','Search by name or ID')" /></label>
+          <select v-model="mediaFilter" class="input w-full" aria-label="模板媒体类型"><option value="">{{ tr('全部类型', 'All types') }}</option><option value="image">{{ tr('图片', 'Image') }}</option><option value="video">{{ tr('视频', 'Video') }}</option><option value="audio">{{ tr('音频', 'Audio') }}</option></select>
+          <select v-model="statusFilter" class="input w-full" aria-label="协议状态"><option value="">{{ tr('全部状态', 'All statuses') }}</option><option value="enabled">{{ tr('已发布', 'Published') }}</option><option value="draft">{{ tr('草稿', 'Draft') }}</option><option value="disabled">{{ tr('已停用', 'Disabled') }}</option></select>
+          <select v-model="operationFilter" class="input w-full" aria-label="协议操作"><option value="">{{ tr('全部操作', 'All operations') }}</option><option value="image">image</option><option value="image_edit">image_edit</option><option value="video">video</option><option value="audio">audio</option><option value="speech">speech</option><option value="chat_music">chat_music</option></select>
+          <select v-if="kind === 'templates'" v-model="modeFilter" class="input w-full" aria-label="响应模式"><option value="">{{ tr('全部响应模式', 'All modes') }}</option><option value="async">{{ tr('异步轮询', 'Polling') }}</option><option value="sync_json">{{ tr('同步 JSON', 'Sync JSON') }}</option><option value="sync_binary">{{ tr('同步媒体', 'Sync media') }}</option></select>
         </div>
         <div class="overflow-hidden rounded-xl border border-gray-200 dark:border-dark-600">
           <div class="protocol-grid hidden bg-gray-50 text-xs font-medium text-gray-500 dark:bg-dark-700 dark:text-gray-300 lg:grid">
-            <span>名称 / ID</span><span>媒体类型</span><span>响应模式</span><span>说明</span><span>状态</span><span>操作</span>
+            <span>{{ tr('名称 / ID', 'Name / ID') }}</span><span>{{ tr('媒体类型', 'Media type') }}</span><span>{{ tr('响应模式', 'Response') }}</span><span>{{ tr('说明', 'Description') }}</span><span>{{ tr('状态', 'Status') }}</span><span>{{ tr('操作', 'Operation') }}</span>
           </div>
           <p v-if="!visibleRows.length" role="status" class="p-8 text-center text-sm text-gray-500">
-            {{ !listLoaded ? '正在加载…' : search || mediaFilter || statusFilter || operationFilter || modeFilter ? '没有符合筛选的模板。' : '暂无协议模板，点击新建或导入。' }}
+            {{ !listLoaded ? tr('正在加载…','Loading…') : search || mediaFilter || statusFilter || operationFilter || modeFilter ? tr('没有符合筛选的模板。','No matching templates.') : tr('暂无协议模板，点击新建或导入。','Create or import a template to get started.') }}
           </p>
           <div v-for="row in pagedRows" :key="row.id" data-testid="protocol-row"
             :class="row.status==='disabled' ? 'bg-gray-100 text-gray-500 dark:bg-dark-800 dark:text-gray-400' : row.status==='draft' ? 'bg-amber-50 dark:bg-amber-950/25' : 'bg-white dark:bg-dark-900'"
@@ -478,33 +498,36 @@ onMounted(() => action(refresh))
             </span>
             <span class="text-xs">{{ mediaLabel(row) }}</span>
             <span class="w-fit rounded-md px-2 py-1 text-xs font-medium" :class="row.config.mode==='async' ? 'bg-violet-100 text-violet-800' : row.config.mode==='sync_binary' ? 'bg-cyan-100 text-cyan-800' : 'bg-blue-100 text-blue-800'">{{ modeNames[String(row.config.mode)] || row.config.mode || '—' }}</span>
-            <span class="col-span-2 line-clamp-2 break-words text-xs leading-5 text-gray-500 dark:text-gray-400 lg:col-span-1" :title="String(row.config.description || '')">{{ row.config.description || '—' }}</span>
+            <span class="col-span-2 min-w-0 break-words text-xs leading-5 text-gray-500 dark:text-gray-400 lg:col-span-1">
+              <span v-if="materialFields(row.config).length" class="block truncate font-medium text-teal-700 dark:text-teal-300">{{ materialFields(row.config).map(rule => (rule.role || rule.kind) + ' → ' + rule.target).join(' · ') }}</span>
+              <span class="line-clamp-2" :title="String(row.config.description || '')">{{ row.config.description || '—' }}</span>
+            </span>
             <span class="w-fit rounded-md px-2 py-1 text-xs font-medium" :class="statusClasses(row.status)">{{ statusLabel(row.status) }}</span>
             <div class="col-span-2 flex flex-wrap gap-3 text-xs font-medium text-primary-700 dark:text-primary-300 lg:col-span-1">
-              <button type="button" @click="action(() => selectRow(row))">编辑</button>
+              <button type="button" @click="action(() => selectRow(row))">{{ tr('编辑', 'Edit') }}</button>
               <template v-if="kind==='templates'">
-                <button type="button" :disabled="busy" @click="duplicate=row; duplicateName=protocolName(row)+' · 副本'">复制</button>
-                <button v-if="row.status==='enabled'" type="button" @click="testRow=row">测试</button>
+                <button type="button" :disabled="busy" @click="duplicate=row; duplicateName=protocolName(row)+' · 副本'">{{ tr('复制', 'Copy') }}</button>
+                <button v-if="row.status==='enabled'" type="button" @click="testRow=row">{{ tr('测试', 'Test') }}</button>
                 <button v-if="row.published_version===row.version && ['enabled','disabled'].includes(row.status)" type="button" :disabled="busy" :class="row.status==='enabled' ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-600'" @click="action(()=>toggleTemplate(row),true)">{{ row.status==='enabled' ? '停用' : '启用' }}</button>
               </template>
-              <button type="button" class="text-red-600 dark:text-red-300" :disabled="busy" @click="deleteRow=row">删除</button>
+              <button type="button" class="text-red-600 dark:text-red-300" :disabled="busy" @click="deleteRow=row">{{ tr('删除', 'Delete') }}</button>
             </div>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500">
-          <span class="mr-auto">{{ serverPaging ? listTotal : visibleRows.length }} {{ kind === 'bindings' ? '个绑定' : '个模板' }}</span>
-          <button class="btn btn-sm btn-secondary" :disabled="listPage <= 1" @click="listPage--">上一页</button>
-          <span>第 {{ listPage }} / {{ listPages }} 页</span>
-          <button class="btn btn-sm btn-secondary" :disabled="listPage >= listPages" @click="listPage++">下一页</button>
+          <span class="mr-auto">{{ serverPaging ? listTotal : visibleRows.length }} {{ kind === 'bindings' ? tr('个绑定','bindings') : tr('个模板','templates') }}</span>
+          <button class="btn btn-sm btn-secondary" :disabled="listPage <= 1" @click="listPage--">{{ tr('上一页', 'Previous') }}</button>
+          <span>{{ listPage }} / {{ listPages }}</span>
+          <button class="btn btn-sm btn-secondary" :disabled="listPage >= listPages" @click="listPage++">{{ tr('下一页', 'Next') }}</button>
         </div>
       </aside>
       <BaseDialog :show="!!duplicate" title="复制协议模板" @close="!busy && (duplicate=null)">
         <div v-if="duplicate" class="space-y-4 text-sm">
           <p>来源：{{ protocolName(duplicate) }} · v{{ duplicate.version }}</p>
-          <label class="block">新模板名称<input v-model.trim="duplicateName" aria-label="新模板名称" class="input mt-1" /></label>
+          <label class="block">{{ tr('新模板名称', 'New template name') }}<input v-model.trim="duplicateName" aria-label="新模板名称" class="input mt-1" /></label>
           <p>复制请求、字段映射、认证方式、查询与下载规则。不会复制账号凭据、版本历史或绑定。</p>
           <p v-if="error" role="alert" class="text-red-600">{{ error }}</p>
-          <button class="btn btn-primary" :disabled="busy || !duplicateName" @click="action(duplicateTemplate,true)">创建草稿</button>
+          <button class="btn btn-primary" :disabled="busy || !duplicateName" @click="action(duplicateTemplate,true)">{{ tr('创建草稿', 'Create draft') }}</button>
         </div>
       </BaseDialog>
       <BaseDialog :show="!!deleteRow" title="确认删除" @close="!busy && (deleteRow=null)">
@@ -523,39 +546,64 @@ onMounted(() => action(refresh))
       <BaseDialog :show="editorOpen" width="full" :title="kind === 'bindings' ? '编辑模型绑定' : selected ? '编辑协议模板' : '新建协议模板'" close-on-click-outside @close="closeEditor">
       <div class="min-w-0 space-y-4 [&_label]:min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-semibold">{{ draft?.name || '新模板' }}</h3><p class="text-xs text-gray-500">{{ selected ? '编辑当前协议模板' : '新模板 · 尚未保存' }}<span v-if="dirty" class="ml-2 text-amber-600">· 有未保存修改</span></p></div><div class="flex flex-wrap gap-2"><div class="flex rounded-lg border p-1 dark:border-dark-600"><button class="rounded px-3 py-1 text-sm" :class="mode === 'form' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'form'">表单</button><button class="rounded px-3 py-1 text-sm" :class="mode === 'json' ? 'bg-primary-50 text-primary-700 dark:bg-primary-950' : ''" @click="mode = 'json'">JSON</button></div><button class="btn btn-secondary" @click="copy">复制模板</button><button v-if="selected" class="btn btn-secondary" @click="action(download)">导出模板</button></div></div>
+        <section v-if="draft && kind === 'templates'" class="space-y-3 rounded-xl border border-primary-200 bg-primary-50/50 p-4 text-sm dark:border-primary-800 dark:bg-primary-950/30">
+          <header class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-semibold text-primary-800 dark:text-primary-200">{{ tr('自动转换概览', 'Conversion overview') }}</h4>
+            <span class="text-xs text-gray-600 dark:text-gray-300">{{ tr('仅显示编辑中的配置', 'Editing preview') }}</span>
+          </header>
+          <dl class="grid gap-2 sm:grid-cols-3">
+            <div class="min-w-0 rounded-lg bg-white p-3 dark:bg-dark-800">
+              <dt class="text-xs text-gray-500 dark:text-gray-300">{{ tr('统一操作', 'Operations') }}</dt>
+              <dd class="mt-1 break-all font-medium">{{ Array.isArray(draft.operations) ? draft.operations.join(' / ') : '—' }}</dd>
+            </div>
+            <div class="min-w-0 rounded-lg bg-white p-3 dark:bg-dark-800">
+              <dt class="text-xs text-gray-500 dark:text-gray-300">{{ tr('素材字段 · 结构 / 编码', 'Materials · Shape / encoding') }}</dt>
+              <dd v-for="(rule, index) in materialFields(draft)" :key="index" class="mt-1 break-all text-xs">
+                {{ rule.role || rule.kind }} → {{ rule.target }} · {{ rule.shape || 'preserve' }} / {{ rule.encoding || 'preserve' }}
+              </dd>
+              <dd v-if="!materialFields(draft).length" class="mt-1">{{ tr('未设置素材映射', 'No material mappings') }}</dd>
+            </div>
+            <div class="min-w-0 rounded-lg bg-white p-3 dark:bg-dark-800">
+              <dt class="text-xs text-gray-500 dark:text-gray-300">{{ tr('默认上游接口', 'Default upstream') }}</dt>
+              <dd class="mt-1 break-all font-mono text-xs">{{ field('submit.method') }} {{ field('submit.path') || '—' }} · {{ field('submit.encoding') || 'json' }}</dd>
+            </div>
+          </dl>
+          <p v-if="selected" class="text-xs leading-5 text-amber-800 dark:text-amber-200">{{ tr('保存后会影响引用此模板的账号、分组和监控。已受理任务继续使用原配置。若仅调整单个模型，请先复制模板。', 'Saving affects linked accounts, groups and monitors. Accepted tasks retain their settings. For a single model, copy the template first.') }}</p>
+        </section>
         <div v-if="mode === 'form' && draft" class="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <h4 class="border-t pt-4 font-semibold sm:col-span-2 xl:col-span-3 dark:border-dark-600">基础信息</h4>
-          <p class="text-xs leading-relaxed text-gray-500 sm:col-span-2 xl:col-span-3">先确认模板用途、媒体类型和操作范围。保存后供账号模型和分组直接使用。可复制模板创建另一套独立配置。</p>
-          <label class="text-sm" title="稳定的内部引用标识，使用小写字母、数字和连字符">配置 ID<input class="input w-full" :disabled="!!selected" placeholder="例如 provider-video" :value="field('id')" @change="set('id', value($event))" /></label>
+          <h4 class="border-t pt-4 font-semibold sm:col-span-2 xl:col-span-3 dark:border-dark-600">{{ tr('基础信息', 'Basics') }}</h4>
+          <p class="text-xs leading-relaxed text-gray-500 sm:col-span-2 xl:col-span-3">{{ tr('先确认模板用途、媒体类型和操作范围。保存后供账号模型和分组直接使用。可复制模板创建另一套独立配置。', 'Confirm scope and operations before saving. To make an independent configuration, copy this template.') }}</p>
+          <label class="text-sm" title="稳定的内部引用标识，使用小写字母、数字和连字符">{{ tr('配置 ID', 'Configuration ID') }}<input class="input w-full" :disabled="!!selected" placeholder="例如 provider-video" :value="field('id')" @change="set('id', value($event))" /></label>
           <template v-if="kind === 'templates'">
-            <label class="text-sm" title="给管理员看的模板名称，不会发送给上游">名称<input class="input w-full" placeholder="例如 通用视频异步协议" :value="field('name')" aria-label="模板名称" @input="textField('name', $event)" /></label>
-            <label class="text-sm sm:col-span-2 xl:col-span-3">模板介绍<textarea class="input mt-1 min-h-20 w-full" aria-label="模板介绍" placeholder="说明此协议的用途、适用渠道和注意事项" :value="String(field('description') || '')" @input="textField('description', $event)" /></label>
-            <label class="text-sm" title="async 表示上游提交后轮询；sync_json 表示上游一次返回 JSON，但 Sub2API 仍以持久化任务形式向用户提供异步调用；sync_binary 读取上游媒体响应">响应模式<select class="input w-full" :value="field('mode')" @change="set('mode', value($event))"><option value="async">异步轮询</option><option value="sync_json">上游同步 JSON · 用户异步</option><option value="sync_binary">上游同步媒体 · 用户异步</option></select></label>
-            <fieldset class="text-sm"><legend class="mb-2">媒体类型</legend><label v-for="item in [{id:'image',name:'图片'},{id:'video',name:'视频'},{id:'audio',name:'音频'}]" :key="item.id" class="mr-4 inline-flex items-center gap-1.5"><input type="checkbox" :checked="(field('media_types') as string[] || []).includes(item.id)" @change="toggleOption('media_types',item.id,($event.target as HTMLInputElement).checked)" />{{ item.name }}</label></fieldset>
-            <fieldset class="text-sm"><legend class="mb-2">支持的请求操作</legend><label v-for="op in ['image','image_edit','gemini_image','video','audio','speech','chat_music']" :key="op" class="mb-2 mr-3 inline-flex items-center gap-1.5"><input type="checkbox" :checked="(field('operations') as string[] || []).includes(op)" @change="toggleOption('operations',op,($event.target as HTMLInputElement).checked)" />{{ op }}</label></fieldset>
-            <h4 class="border-t pt-4 font-semibold sm:col-span-2 xl:col-span-3 dark:border-dark-600">提交与认证</h4>
-            <p class="text-xs leading-relaxed text-gray-500 sm:col-span-2 xl:col-span-3">相对路径会追加到账号的 Base URL。例：Base URL 为 https://api.example.com，路径填 /v1/videos。认证密钥只从账号读取；不要把真实 Key 写入模板。</p>
-            <label class="text-sm" title="通常使用 POST 提交生成任务">提交方法<select class="input w-full" :value="field('submit.method')" @change="set('submit.method', value($event))"><option>POST</option><option>PUT</option><option>GET</option></select></label>
-            <label class="text-sm" title="从上游文档复制接口路径，保留开头斜杠">提交相对路径<input class="input w-full" placeholder="/v1/videos" :value="field('submit.path')" @change="set('submit.path', value($event))" /></label>
-            <label class="text-sm" title="json 发送 JSON；multipart 用于文件上传；form 发送表单">请求编码<select class="input w-full" :value="field('submit.encoding')" @change="set('submit.encoding', value($event))"><option>json</option><option>multipart</option><option>form</option></select></label>
-            <label class="text-sm" title="bearer 通常对应 Authorization: Bearer；header/query 用自定义名称">账号认证方式<select class="input w-full" :value="field('auth.mode')" @change="set('auth.mode', value($event))"><option>bearer</option><option>header</option><option>query</option><option>none</option></select></label>
-            <label class="text-sm">认证头 / 查询参数名称<input class="input w-full" placeholder="例如 X-API-Key" :value="field('auth.name')" @change="set('auth.name', value($event))" /></label>
-            <label class="text-sm">认证前缀<input class="input w-full" placeholder="例如 Bearer " :value="field('auth.prefix')" @change="set('auth.prefix', value($event))" /></label>
-            <label class="text-sm" title="异步模式查询任务的间隔秒数">轮询间隔（秒）<input type="number" min="1" max="300" class="input w-full" :value="field('poll_seconds')" @change="set('poll_seconds', Number(value($event)))" /></label>
-            <label class="text-sm" title="非公开素材转为上游可访问的 R2 URL">素材存储<select class="input w-full" :value="field('material_storage.mode') || 'preserve'" @change="set('material_storage.mode', value($event) === 'r2_private' ? 'r2_private' : 'preserve')"><option value="preserve">保持原始素材</option><option value="r2_private">非公开素材转 R2</option></select><span class="mt-1 block text-xs text-gray-500">仅当前模板生效，公开 HTTP/HTTPS 链接保持原地址。</span></label>
-            <h4 class="border-t pt-4 font-semibold sm:col-span-2 xl:col-span-3 dark:border-dark-600">参数规则</h4>
+            <label class="text-sm" title="给管理员看的模板名称，不会发送给上游">{{ tr('名称', 'Name') }}<input class="input w-full" placeholder="例如 通用视频异步协议" :value="field('name')" aria-label="模板名称" @input="textField('name', $event)" /></label>
+            <label class="text-sm sm:col-span-2 xl:col-span-3">{{ tr('模板介绍', 'Description') }}<textarea class="input mt-1 min-h-20 w-full" aria-label="模板介绍" placeholder="说明此协议的用途、适用渠道和注意事项" :value="String(field('description') || '')" @input="textField('description', $event)" /></label>
+            <label class="text-sm" title="async 表示上游提交后轮询；sync_json 表示上游一次返回 JSON，但 Sub2API 仍以持久化任务形式向用户提供异步调用；sync_binary 读取上游媒体响应">{{ tr('响应模式', 'Response') }}<select class="input w-full" :value="field('mode')" @change="set('mode', value($event))"><option value="async">{{ tr('异步轮询', 'Polling') }}</option><option value="sync_json">上游同步 JSON · 用户异步</option><option value="sync_binary">上游同步媒体 · 用户异步</option></select></label>
+            <fieldset class="text-sm"><legend class="mb-2">{{ tr('媒体类型', 'Media type') }}</legend><label v-for="item in [{id:'image',name:'图片'},{id:'video',name:'视频'},{id:'audio',name:'音频'}]" :key="item.id" class="mr-4 inline-flex items-center gap-1.5"><input type="checkbox" :checked="(field('media_types') as string[] || []).includes(item.id)" @change="toggleOption('media_types',item.id,($event.target as HTMLInputElement).checked)" />{{ mediaNames[item.id] || item.name }}</label></fieldset>
+            <fieldset class="text-sm"><legend class="mb-2">{{ tr('支持的请求操作', 'Operations') }}</legend><label v-for="op in ['image','image_edit','gemini_image','video','audio','speech','chat_music']" :key="op" class="mb-2 mr-3 inline-flex items-center gap-1.5"><input type="checkbox" :checked="(field('operations') as string[] || []).includes(op)" @change="toggleOption('operations',op,($event.target as HTMLInputElement).checked)" />{{ op }}</label></fieldset>
+            <h4 class="border-t pt-4 font-semibold sm:col-span-2 xl:col-span-3 dark:border-dark-600">{{ tr('提交与认证', 'Submission and auth') }}</h4>
+            <p class="text-xs leading-relaxed text-gray-500 sm:col-span-2 xl:col-span-3">{{ tr('相对路径会追加到账号的 Base URL。例：Base URL 为 https://api.example.com，路径填 /v1/videos。认证密钥只从账号读取；不要把真实 Key 写入模板。', 'Paths are relative to the account base URL. Keys come from the account. Keep credentials out of templates.') }}</p>
+            <label class="text-sm" title="通常使用 POST 提交生成任务">{{ tr('提交方法', 'Method') }}<select class="input w-full" :value="field('submit.method')" @change="set('submit.method', value($event))"><option>POST</option><option>PUT</option><option>GET</option></select></label>
+            <label class="text-sm" title="从上游文档复制接口路径，保留开头斜杠">{{ tr('提交相对路径', 'Submission path') }}<input class="input w-full" placeholder="/v1/videos" :value="field('submit.path')" @change="set('submit.path', value($event))" /></label>
+            <label class="text-sm" title="json 发送 JSON；multipart 用于文件上传；form 发送表单">{{ tr('请求编码', 'Encoding') }}<select class="input w-full" :value="field('submit.encoding')" @change="set('submit.encoding', value($event))"><option>json</option><option>multipart</option><option>form</option></select></label>
+            <label class="text-sm" title="bearer 通常对应 Authorization: Bearer；header/query 用自定义名称">{{ tr('账号认证方式', 'Authentication') }}<select class="input w-full" :value="field('auth.mode')" @change="set('auth.mode', value($event))"><option>bearer</option><option>header</option><option>query</option><option>none</option></select></label>
+            <label class="text-sm">{{ tr('认证头 / 查询参数名称', 'Auth header / query parameter') }}<input class="input w-full" placeholder="例如 X-API-Key" :value="field('auth.name')" @change="set('auth.name', value($event))" /></label>
+            <label class="text-sm">{{ tr('认证前缀', 'Auth prefix') }}<input class="input w-full" placeholder="例如 Bearer " :value="field('auth.prefix')" @change="set('auth.prefix', value($event))" /></label>
+            <label class="text-sm" title="异步模式查询任务的间隔秒数">{{ tr('轮询间隔（秒）', 'Polling interval (seconds)') }}<input type="number" min="1" max="300" class="input w-full" :value="field('poll_seconds')" @change="set('poll_seconds', Number(value($event)))" /></label>
+            <label class="text-sm" title="非公开素材转为上游可访问的 R2 URL">{{ tr('素材存储', 'Material storage') }}<select class="input w-full" :value="field('material_storage.mode') || 'preserve'" @change="set('material_storage.mode', value($event) === 'r2_private' ? 'r2_private' : 'preserve')"><option value="preserve">{{ tr('保持原始素材', 'Keep original materials') }}</option><option value="r2_private">{{ tr('非公开素材转 R2', 'Use R2 for private material') }}</option></select><span class="mt-1 block text-xs text-gray-500">仅当前模板生效，公开 HTTP/HTTPS 链接保持原地址。</span></label>
+            <h4 class="border-t pt-4 font-semibold sm:col-span-2 xl:col-span-3 dark:border-dark-600">{{ tr('参数规则', 'Parameter rules') }}</h4>
+            <MediaFieldAdvice v-if="Array.isArray(draft.operations) && (!draft.rules || Array.isArray(draft.rules))" :key="String(draft.id)" class="sm:col-span-2 xl:col-span-3" :config="draft" :operations="draft.operations" :model-value="(draft.rules as Record<string, unknown>[]) || []" shared @update:model-value="set('rules', $event)" />
             <MediaParameterRulesEditor class="sm:col-span-2 xl:col-span-3" :model-value="(field('rules') as Record<string,unknown>[]) || []" @update:model-value="set('rules',$event)" />
-            <label class="text-sm" title="上游模型字段路径；填 - 表示只把模型放进 URL 路径">模型写入目标<input class="input w-full" placeholder="model 或 model_id；仅路径填 -" :value="field('model_target')" @change="set('model_target', value($event))" /></label>
-            <label class="text-sm" title="上游响应中媒体内容字段的路径，用于提取输出">固定内容字段路径<input class="input w-full" placeholder="data[].url" :value="field('content_path')" @change="set('content_path', value($event))" /></label>
-            <details class="border-t pt-4 sm:col-span-2 xl:col-span-3 dark:border-dark-600"><summary class="cursor-pointer font-semibold">素材映射：统一输入如何转换成上游字段</summary><div class="mt-3 space-y-3"><p class="text-xs text-gray-500">例：用户统一输入 images，目标字段填 reference_images；根据接口要求选择 URL、Data URL 或 Base64，并选择字符串或对象结构。</p><MediaMaterialsEditor :model-value="(field('materials') as Record<string, unknown>[]) || []" @update:model-value="set('materials', $event)" /></div></details>
-            <details class="border-t pt-4 sm:col-span-2 xl:col-span-3 dark:border-dark-600"><summary class="cursor-pointer font-semibold">任务响应：状态、任务 ID 和成品解析</summary><div class="mt-3 space-y-3"><p class="text-xs text-gray-500">异步接口至少要配置任务 ID、状态和终态映射。例：queued → in_progress，succeeded → completed；成品 URL 路径可写 data[].url。</p><MediaResponseEditor :model-value="(field('response') as Record<string, unknown>) || {}" @update:model-value="set('response', $event)" /></div></details>
-            <details class="border-t pt-4 sm:col-span-2 xl:col-span-3 dark:border-dark-600"><summary class="cursor-pointer font-semibold">高级配置：请求体 JSON 和附加路径</summary><div class="mt-3 grid gap-4 sm:grid-cols-2"><label v-for="item in advancedFields" :key="item.path" class="min-w-0 text-sm">{{ item.label }}<span class="ml-2 text-xs text-gray-400">{{ item.path }}</span><p class="mt-1 text-xs text-gray-500">{{ item.hint }}</p><textarea class="input mt-1 min-h-28 w-full font-mono text-xs" :value="JSON.stringify(field(item.path) ?? null, null, 2)" @change="jsonField(item.path, $event)" /></label></div></details>
+            <label class="text-sm" title="上游模型字段路径；填 - 表示只把模型放进 URL 路径">{{ tr('模型写入目标', 'Target model field') }}<input class="input w-full" placeholder="model 或 model_id；仅路径填 -" :value="field('model_target')" @change="set('model_target', value($event))" /></label>
+            <label class="text-sm" title="上游响应中媒体内容字段的路径，用于提取输出">{{ tr('固定内容字段路径', 'Content path') }}<input class="input w-full" placeholder="data[].url" :value="field('content_path')" @change="set('content_path', value($event))" /></label>
+            <details class="border-t pt-4 sm:col-span-2 xl:col-span-3 dark:border-dark-600"><summary class="cursor-pointer font-semibold">{{ tr('素材映射：统一输入如何转换成上游字段', 'Materials · Map unified input to upstream fields') }}</summary><div class="mt-3 space-y-3"><p class="text-xs text-gray-500">例：用户统一输入 images，目标字段填 reference_images；根据接口要求选择 URL、Data URL 或 Base64，并选择字符串或对象结构。</p><MediaMaterialsEditor :model-value="(field('materials') as Record<string, unknown>[]) || []" @update:model-value="set('materials', $event)" /></div></details>
+            <details class="border-t pt-4 sm:col-span-2 xl:col-span-3 dark:border-dark-600"><summary class="cursor-pointer font-semibold">{{ tr('任务响应：状态、任务 ID 和成品解析', 'Response · Status, task ID and artifact parsing') }}</summary><div class="mt-3 space-y-3"><p class="text-xs text-gray-500">异步接口至少要配置任务 ID、状态和终态映射。例：queued → in_progress，succeeded → completed；成品 URL 路径可写 data[].url。</p><MediaResponseEditor :model-value="(field('response') as Record<string, unknown>) || {}" @update:model-value="set('response', $event)" /></div></details>
+            <details class="border-t pt-4 sm:col-span-2 xl:col-span-3 dark:border-dark-600"><summary class="cursor-pointer font-semibold">{{ tr('高级配置：请求体 JSON 和附加路径', 'Advanced · JSON body and additional paths') }}</summary><div class="mt-3 grid gap-4 sm:grid-cols-2"><label v-for="item in advancedFields" :key="item.path" class="min-w-0 text-sm">{{ item.label }}<span class="ml-2 text-xs text-gray-400">{{ item.path }}</span><p class="mt-1 text-xs text-gray-500">{{ item.hint }}</p><textarea class="input mt-1 min-h-28 w-full font-mono text-xs" :value="JSON.stringify(field(item.path) ?? null, null, 2)" @change="jsonField(item.path, $event)" /></label></div></details>
           </template>
           <template v-else>
             <label class="text-sm">分组 ID<input type="number" class="input w-full" :value="field('group_id')" @change="set('group_id', Number(value($event)))" /></label>
             <label class="text-sm">公开模型（留空为分组默认）<input class="input w-full" :value="field('model')" @change="set('model', value($event))" /></label>
             <label class="text-sm">账号 ID（0 为全部）<input type="number" class="input w-full" :value="field('account_id')" @change="set('account_id', Number(value($event)))" /></label>
-            <label class="text-sm">上游模型<input class="input w-full" :value="field('upstream_model')" @change="set('upstream_model', value($event))" /></label>
+            <label class="text-sm">{{ tr('上游模型', 'Upstream model') }}<input class="input w-full" :value="field('upstream_model')" @change="set('upstream_model', value($event))" /></label>
             <label class="text-sm">协议模板<select class="input w-full" :value="field('template.id')" @change="bindTemplate(value($event))"><option value="">继承账号模板</option><option v-for="row in publishedTemplates" :key="row.id" :value="row.id">{{ row.config.name }}</option></select></label>
 
             <MediaParameterRulesEditor class="sm:col-span-2" :model-value="(field('rules') as Record<string,unknown>[]) || []" @update:model-value="set('rules',$event)" />
@@ -567,19 +615,22 @@ onMounted(() => action(refresh))
 
         <details v-if="kind === 'bindings'"><summary>批量发布相同模板</summary><p class="text-xs">每行一个公开模型，默认上游映射为相同 ID。每项仍独立检查账号及冲突；价格保持原设置。</p><textarea v-model="bulkModels" class="input min-h-24 w-full" /><button class="btn btn-primary" :disabled="busy || !draft" @click="action(bulkBind, true)">发布这些模型的绑定</button></details>
         <details>
-          <summary>实际绑定、估价与发送摘要（只读）</summary>
+          <summary>{{ tr('实际绑定、估价与发送摘要（只读）', 'Active binding, quote and request preview') }}</summary>
           <div class="space-y-3 py-3">
             <p class="text-sm">按已有 API Key 的真实分组与价格解析已发布配置，展示覆盖差异、模板和绑定配置及准备发送的摘要。当前编辑中的草稿不参与；预览不预留额度、不创建任务、不调用生成接口。</p>
             <label class="block">中转 API Key<input v-model="previewKeyID" type="password" autocomplete="off" class="input" aria-label="预览 API Key" /></label>
             <label class="block">限定候选账号 ID（可选）<input v-model="previewAccountID" type="number" min="1" class="input" aria-label="预览候选账号 ID" /></label>
-            <label class="block">操作<input v-model="operation" class="input" aria-label="实际绑定预览操作" /></label>
-            <label class="block">统一输入<textarea v-model="previewInput" class="input min-h-28 w-full font-mono text-xs" aria-label="实际绑定预览输入" /></label>
+            <label class="block">{{ tr('操作', 'Operation') }}<input v-model="operation" class="input" aria-label="实际绑定预览操作" /></label>
+            <label class="block">{{ tr('统一输入', 'Unified request') }}<textarea v-model="previewInput" class="input min-h-28 w-full font-mono text-xs" aria-label="实际绑定预览输入" /></label>
             <label class="block text-sm"><input v-model="online" type="checkbox" /> 允许素材 GET 及可信测量；未勾选时需要测量的项目会明确列出，不推测价格。</label>
-            <button class="btn btn-secondary" :disabled="busy || !previewKeyID" @click="action(() => preview(true))">预览实际绑定与估价</button>
+            <button class="btn btn-secondary" :disabled="busy || !previewKeyID" @click="action(() => preview(true))">{{ tr('预览实际绑定与估价', 'Check binding and price') }}</button>
           </div>
         </details>
+        <MediaConversionSummary v-if="previewReady && result" :result="result" :draft="previewMode === 'draft'" />
         <p v-if="previewSummary" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite">{{ previewSummary }}</p>
-        <details v-if="kind === 'templates'"><summary>免费预览、模型发现与付费测试</summary><div class="space-y-3 py-3"><label class="block">操作<input v-model="operation" class="input" /></label><label class="block">上游模型<input v-model="upstreamModel" class="input" /></label><label class="block">统一输入<textarea v-model="previewInput" class="input min-h-28 w-full font-mono text-xs" /></label><label class="block">响应样例<textarea v-model="sample" class="input min-h-20 w-full font-mono text-xs" /></label><label class="block text-sm"><input v-model="online" type="checkbox" aria-label="允许素材 GET" /> 允许为编码转换执行素材 GET（不会调用生成接口）</label><button class="btn btn-secondary" :disabled="busy" @click="action(preview)">免费预览（不建任务、不扣费）</button><p v-if="previewStage !== 'idle'" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite"><strong>{{ ({ preparing: '正在准备免费预览', sending: '正在上传素材并进行免费预览', ready: '免费预览完成', failed: '免费预览未完成' } as Record<string, string>)[previewStage] }}</strong><br>请求约 {{ (previewBytes / 1048576).toFixed(2) }} MiB · 超时上限 {{ Math.round(previewTimeoutMs / 1000) }} 秒。预览只做参数/映射/估价检查，不创建任务、不扣费；超时后可以安全重试。</p><div class="flex flex-wrap gap-2"><input v-model="discoveryAccount" class="input" placeholder="账号 ID" /><input v-model="discoveryGroup" class="input" placeholder="分组 ID" /><button class="btn btn-secondary" :disabled="busy" @click="action(async () => { result = await api.discover({ template: draft, account_id: Number(discoveryAccount), group_id: Number(discoveryGroup) }) })">发现候选模型（不启用）</button></div><p class="text-sm">真实测试使用 API Key 对应的已发布绑定及价格，通过标准媒体提交端点和任务查询链路。草稿不会直接发送；HTTP 202 只表示本站已持久化受理。</p><label class="block text-sm">测试路由<select v-model="pinned" aria-label="测试路由" class="input"><option :value="true">指定账号 · 不换号</option><option :value="false">正常路由</option></select></label><label v-if="pinned" class="block text-sm">指定账号 ID<input v-model="previewAccountID" type="number" min="1" class="input" aria-label="付费测试账号" /></label><input v-model="keyID" class="input" type="password" autocomplete="off" placeholder="输入中转 API Key" /><label class="block text-sm"><input v-model="paid" type="checkbox" aria-label="确认本次生成可能收费" /> 确认本次生成可能收费</label><p class="break-all text-xs">请求约 {{ (paidRequestBytes / 1048576).toFixed(2) }} MiB · 幂等 ID：{{ testKey }} · 恢复时重用当前请求和此 ID</p><div class="flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="busy || !paid || !keyID || !!paidTask || paidSubmitState === 'uncertain' || paidSubmitState === 'sending'" @click="action(submitPaidTest, true)">提交真实生成请求</button><button v-if="paidSubmitState === 'uncertain'" class="btn btn-secondary" :disabled="busy" @click="action(recoverPaidTest, true)">恢复 / 查询原任务</button><button v-if="paidTask" class="btn btn-secondary" :disabled="paidTaskLoading" @click="action(() => refreshPaidTask())">{{ paidTaskLoading ? '正在查询…' : '查询原任务' }}</button><button class="btn btn-secondary" :disabled="paidTaskPending || paidSubmitState === 'sending' || paidSubmitState === 'uncertain'" @click="newTest">明确开始另一次测试</button></div><p v-if="paidSubmitState === 'sending'" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite">正在向本站标准媒体接口提交。素材较大时会按请求体大小延长传输超时；任务 ID 返回后再由后台提交上游。</p><p v-if="paidSubmitState === 'uncertain'" class="rounded border p-3 text-sm text-amber-700 dark:border-dark-600" role="status" aria-live="polite">本站受理结果不明确。不要新建请求；恢复操作会重用相同请求体和幂等 ID。</p><p v-if="paidSubmitState === 'rejected'" class="rounded border p-3 text-sm text-red-700 dark:border-dark-600" role="status" aria-live="polite">本站明确拒绝了请求；此状态没有任务 ID。修正输入或绑定后可明确开始新测试。</p><p v-if="paidTask" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite"><strong>{{ paidTaskStage }}</strong><br>任务 ID：{{ paidTask.id }} · 状态：{{ paidTask.status }} · 阶段：{{ paidTask.submission_phase || '历史任务' }}<br>{{ paidTaskBilling }}<br>{{ paidTask.status === 'failed' ? paidTask.diagnostic || '查看失败原因与账单。' : paidTask.status === 'completed' ? '成品已就绪，请查看下方文件并核对账单。' : '本站后台会继续处理；刷新只查询原任务，不会重复提交。' }}</p><div v-if="paidTask?.data?.length" class="space-y-2 rounded border p-3 dark:border-dark-600"><h4 class="font-medium">成品与下载</h4><div v-for="artifact in paidTask.data" :key="artifact.key" class="flex flex-wrap items-center gap-2 text-sm"><span>{{ artifact.key }} · {{ artifact.mime_type }} · {{ artifact.size_bytes ?? '未知' }} B · {{ artifact.available ? '可用' : '处理中或不可用' }}</span><button v-if="artifact.available" class="btn btn-secondary" :disabled="paidArtifactLoading === artifact.key" @click="loadPaidArtifact(artifact)">{{ paidArtifactLoading === artifact.key ? '正在准备…' : paidArtifactAccess[artifact.key] ? '刷新下载链接' : '获取成品链接' }}</button><a v-if="paidArtifactAccess[artifact.key]?.url" class="btn btn-primary" :href="paidArtifactAccess[artifact.key].url" target="_blank" rel="noopener">打开 / 下载成品</a><span v-if="paidArtifactErrors[artifact.key]" class="text-red-600">{{ paidArtifactErrors[artifact.key] }}</span></div></div><p v-if="paidTaskError" role="alert" class="text-sm text-red-600">{{ paidTaskError }}</p><p v-if="paidTask?.diagnostic" class="text-sm text-amber-700">失败诊断：{{ paidTask.diagnostic }}</p></div></details>
+        <details v-if="kind === 'templates'"><summary>{{ tr('免费预览、模型发现与付费测试', 'Free preview, model discovery and paid tests') }}</summary><div class="space-y-3 py-3"><label class="block">{{ tr('操作', 'Operation') }}<input v-model="operation" class="input" /></label><label class="block">{{ tr('上游模型', 'Upstream model') }}<input v-model="upstreamModel" class="input" /></label><label class="block">{{ tr('统一输入', 'Unified request') }}<textarea v-model="previewInput" class="input min-h-28 w-full font-mono text-xs" /></label><label class="block">{{ tr('响应样例', 'Sample response') }}<textarea v-model="sample" class="input min-h-20 w-full font-mono text-xs" /></label><label class="block text-sm"><input v-model="online" type="checkbox" aria-label="允许素材 GET" /> 允许为编码转换执行素材 GET（不会调用生成接口）</label><button class="btn btn-secondary" :disabled="busy" @click="action(preview)">{{ tr('免费预览（不建任务、不扣费）', 'Free preview (no task or charge)') }}</button><p v-if="previewStage !== 'idle'" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite"><strong>{{ ({ preparing: '正在准备免费预览', sending: '正在上传素材并进行免费预览', ready: '免费预览完成', failed: '免费预览未完成' } as Record<string, string>)[previewStage] }}</strong><br>请求约 {{ (previewBytes / 1048576).toFixed(2) }} MiB · 超时上限 {{ Math.round(previewTimeoutMs / 1000) }} 秒。预览只做参数/映射/估价检查，不创建任务、不扣费；超时后可以安全重试。</p><div class="flex flex-wrap gap-2"><input v-model="discoveryAccount" class="input" placeholder="账号 ID" /><input v-model="discoveryGroup" class="input" placeholder="分组 ID" /><button class="btn btn-secondary" :disabled="busy" @click="action(async () => { previewReady = false; result = await api.discover({ template: draft, account_id: Number(discoveryAccount), group_id: Number(discoveryGroup) }) })">发现候选模型（不启用）</button></div><section class="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-800 dark:bg-amber-950/20">
+          <h4 class="font-semibold text-amber-800 dark:text-amber-200">{{ tr('真实测试 · 可能收费', 'Live test · Charges may apply') }}</h4>
+          <p class="text-sm">{{ tr('真实测试使用 API Key 对应的已发布绑定及价格。草稿不会直接发送，HTTP 202 只表示本站已受理。', 'Live tests use published bindings and prices for this key. Drafts are excluded. HTTP 202 confirms acceptance only.') }}</p><label class="block text-sm">{{ tr('测试路由', 'Test route') }}<select v-model="pinned" aria-label="测试路由" class="input"><option :value="true">{{ tr('指定账号 · 不换号', 'Pin account') }}</option><option :value="false">{{ tr('正常路由', 'Normal route') }}</option></select></label><label v-if="pinned" class="block text-sm">{{ tr('指定账号 ID', 'Account ID') }}<input v-model="previewAccountID" type="number" min="1" class="input" aria-label="付费测试账号" /></label><input v-model="keyID" class="input" type="password" autocomplete="off" placeholder="输入中转 API Key" /><label class="block text-sm"><input v-model="paid" type="checkbox" aria-label="确认本次生成可能收费" /> {{ tr('确认本次生成可能收费','I accept possible generation charges') }}</label><p class="break-all text-xs">请求约 {{ (paidRequestBytes / 1048576).toFixed(2) }} MiB · 幂等 ID：{{ testKey }} · 恢复时重用当前请求和此 ID</p><div class="flex flex-wrap gap-2"><button class="btn btn-primary" :disabled="busy || !paid || !keyID || !!paidTask || dirty || selected?.status !== 'enabled' || paidSubmitState === 'uncertain' || paidSubmitState === 'sending'" @click="action(submitPaidTest, true)">{{ tr('提交真实生成请求', 'Submit live request') }}</button><button v-if="paidSubmitState === 'uncertain'" class="btn btn-secondary" :disabled="busy" @click="action(recoverPaidTest, true)">{{ tr('恢复 / 查询原任务', 'Recover original task') }}</button><button v-if="paidTask" class="btn btn-secondary" :disabled="paidTaskLoading" @click="action(() => refreshPaidTask())">{{ paidTaskLoading ? '正在查询…' : '查询原任务' }}</button><button class="btn btn-secondary" :disabled="paidTaskPending || paidSubmitState === 'sending' || paidSubmitState === 'uncertain'" @click="newTest">{{ tr('明确开始另一次测试', 'Start a new test') }}</button></div><p v-if="paidSubmitState === 'sending'" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite">正在向本站标准媒体接口提交。素材较大时会按请求体大小延长传输超时；任务 ID 返回后再由后台提交上游。</p><p v-if="paidSubmitState === 'uncertain'" class="rounded border p-3 text-sm text-amber-700 dark:border-dark-600" role="status" aria-live="polite">本站受理结果不明确。不要新建请求；恢复操作会重用相同请求体和幂等 ID。</p><p v-if="paidSubmitState === 'rejected'" class="rounded border p-3 text-sm text-red-700 dark:border-dark-600" role="status" aria-live="polite">本站明确拒绝了请求；此状态没有任务 ID。修正输入或绑定后可明确开始新测试。</p><p v-if="paidTask" class="rounded border p-3 text-sm dark:border-dark-600" role="status" aria-live="polite"><strong>{{ paidTaskStage }}</strong><br>任务 ID：{{ paidTask.id }} · 状态：{{ paidTask.status }} · 阶段：{{ paidTask.submission_phase || '历史任务' }}<br>{{ paidTaskBilling }}<br>{{ paidTask.status === 'failed' ? paidTask.diagnostic || '查看失败原因与账单。' : paidTask.status === 'completed' ? '成品已就绪，请查看下方文件并核对账单。' : '本站后台会继续处理；刷新只查询原任务，不会重复提交。' }}</p><div v-if="paidTask?.data?.length" class="space-y-2 rounded border p-3 dark:border-dark-600"><h4 class="font-medium">成品与下载</h4><div v-for="artifact in paidTask.data" :key="artifact.key" class="flex flex-wrap items-center gap-2 text-sm"><span>{{ artifact.key }} · {{ artifact.mime_type }} · {{ artifact.size_bytes ?? '未知' }} B · {{ artifact.available ? '可用' : '处理中或不可用' }}</span><button v-if="artifact.available" class="btn btn-secondary" :disabled="paidArtifactLoading === artifact.key" @click="loadPaidArtifact(artifact)">{{ paidArtifactLoading === artifact.key ? '正在准备…' : paidArtifactAccess[artifact.key] ? '刷新下载链接' : '获取成品链接' }}</button><a v-if="paidArtifactAccess[artifact.key]?.url" class="btn btn-primary" :href="paidArtifactAccess[artifact.key].url" target="_blank" rel="noopener">打开 / 下载成品</a><span v-if="paidArtifactErrors[artifact.key]" class="text-red-600">{{ paidArtifactErrors[artifact.key] }}</span></div></div><p v-if="paidTaskError" role="alert" class="text-sm text-red-600">{{ paidTaskError }}</p><p v-if="paidTask?.diagnostic" class="text-sm text-amber-700">失败诊断：{{ paidTask.diagnostic }}</p></section></div></details>
         <details v-if="result || paidTaskReview" class="rounded-lg border p-3 dark:border-dark-600"><summary>预览和任务的完整 JSON / 上下游证据（默认折叠）</summary><div class="mt-3 grid gap-3"><pre v-if="result" class="max-h-96 overflow-auto rounded bg-gray-50 p-3 text-xs dark:bg-gray-900">{{ JSON.stringify(result, null, 2) }}</pre><pre v-if="paidTaskReview" class="max-h-96 overflow-auto rounded bg-gray-50 p-3 text-xs dark:bg-gray-900">{{ JSON.stringify({ incoming_request: paidTaskReview.incoming_request, normalized_request: paidTaskReview.normalized_request, prepared_request: paidTaskReview.prepared_request, upstream_request: paidTaskReview.upstream_request, submission: paidTaskReview.submission, upstream_response: paidTaskReview.upstream_response, task: paidTaskReview.record.task }, null, 2) }}</pre></div></details>
       </div>
       <template #footer>
@@ -587,19 +638,19 @@ onMounted(() => action(refresh))
           <p v-if="error" role="alert" class="break-words text-sm text-red-600">{{ error }}</p>
           <p v-if="notice" role="status" class="text-sm text-primary-700 dark:text-primary-300">{{ notice }}</p>
         <div class="flex flex-wrap items-center gap-2">
-          <button class="btn btn-primary" :disabled="busy || !draft" @click="action(save, true)">{{ busy ? '处理中…' : '保存模板' }}</button>
-          <button v-if="selected" class="btn btn-secondary text-red-600" :disabled="busy" @click="deleting = true">删除模板</button>
-          <span class="hidden text-xs text-gray-500 sm:inline">保存后直接生效，已有任务继续使用提交时的配置。</span>
+          <button class="btn btn-primary" :disabled="busy || !draft" @click="action(save, true)">{{ busy ? tr('处理中…','Working…') : tr('保存模板','Save template') }}</button>
+          <button v-if="selected" class="btn btn-secondary text-red-600" :disabled="busy" @click="deleting = true">{{ tr('删除模板', 'Delete template') }}</button>
+          <span class="text-xs text-gray-500 dark:text-gray-300">{{ tr('保存后直接生效，已有任务继续使用提交时的配置。', 'Applies immediately to new requests. Existing tasks keep their settings.') }}</span>
         </div>
         <div v-if="conflict" class="flex flex-wrap items-center gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200" role="alert">
-          <span>原模板已更新，当前输入仍保留。</span>
-          <button class="btn btn-secondary" :disabled="busy" @click="action(refreshConflict)">刷新原模板</button>
+          <span>{{ tr('原模板已更新，当前输入仍保留。', 'The original template changed. Your draft is preserved.') }}</span>
+          <button class="btn btn-secondary" :disabled="busy" @click="action(refreshConflict)">{{ tr('刷新原模板', 'Reload source template') }}</button>
           <button class="btn btn-secondary" :disabled="busy" @click="copy">另存为副本</button>
         </div>
         <div v-if="deleting" role="alertdialog" aria-label="确认删除模板" class="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:bg-red-950">
           <p class="text-sm">确认删除“{{ selected?.config.name || selected?.id }}”？使用此模板的模型将解除绑定并停用，需重新配置后启用。已有任务不受影响。</p>
           <button class="btn btn-secondary" :disabled="busy" @click="deleting = false">取消</button>
-          <button class="btn btn-primary ml-2" :disabled="busy" @click="action(remove, true)">确认删除</button>
+          <button class="btn btn-primary ml-2" :disabled="busy" @click="action(remove, true)">{{ tr('确认删除', 'Confirm deletion') }}</button>
         </div>
         </div>
       </template>
@@ -608,9 +659,9 @@ onMounted(() => action(refresh))
         <div class="space-y-4 text-sm">
           <p>当前编辑内容尚未保存，请选择下一步。</p>
           <div class="flex flex-wrap justify-end gap-2">
-            <button class="btn btn-secondary" :disabled="busy" @click="closePrompt=false">继续编辑</button>
-            <button class="btn btn-secondary text-red-600" :disabled="busy" @click="forceCloseEditor">放弃修改</button>
-            <button class="btn btn-primary" :disabled="busy || !draft" @click="saveAndClose">保存并关闭</button>
+            <button class="btn btn-secondary" :disabled="busy" @click="closePrompt=false">{{ tr('继续编辑', 'Keep editing') }}</button>
+            <button class="btn btn-secondary text-red-600" :disabled="busy" @click="forceCloseEditor">{{ tr('放弃修改', 'Discard changes') }}</button>
+            <button class="btn btn-primary" :disabled="busy || !draft" @click="saveAndClose">{{ tr('保存并关闭', 'Save and close') }}</button>
           </div>
         </div>
       </BaseDialog>

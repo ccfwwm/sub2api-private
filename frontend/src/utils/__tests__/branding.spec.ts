@@ -1,22 +1,18 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { updateFavicon } from '@/utils/branding'
+import { describe, it, expect } from 'vitest'
+import { consoleBrandLogo, gatewayBrandLogo, updateFavicon } from '../branding'
 
-describe('updateFavicon', () => {
-  beforeEach(() => {
-    document.head.innerHTML = '<link rel="icon" href="/logo.svg">'
+describe('Ciyuan site identity', () => {
+  it.each(['https://code.aicodeme.xyz', 'https://hkcode.aicodeme.xyz', 'https://code.aicodeme.cn'])('uses the same transparent mark at %s', (origin) => {
+    expect(consoleBrandLogo('Site', origin, '/old.png')).toBe('/ciyuan.svg')
+    expect(gatewayBrandLogo('Site', origin, '/old.png')).toBe('/ciyuan.svg')
   })
-
-  it('replaces the default favicon with the configured logo', () => {
-    updateFavicon('https://example.com/custom-logo.png')
-
-    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
-    expect(link?.href).toBe('https://example.com/custom-logo.png')
-  })
-
-  it('ignores unsafe logo URLs', () => {
-    updateFavicon('javascript:alert(1)')
-
-    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
-    expect(link?.getAttribute('href')).toBe('/logo.svg')
+  it('preserves independent sites and updates the SVG tab icon', () => {
+    expect(consoleBrandLogo('Other', 'https://code.aicodeme.cn.example.org', '/other.png')).toBe('/other.png')
+    expect(consoleBrandLogo('Other', 'https://example.org', '')).toBe('/logo.svg')
+    updateFavicon(consoleBrandLogo('词元互联', 'https://example.org', '/old.png'))
+    const icon = document.querySelector('link[rel="icon"]')
+    expect(icon?.getAttribute('href')).toBe('/ciyuan.svg')
+    expect(icon?.getAttribute('type')).toBe('image/svg+xml')
+    icon?.remove()
   })
 })

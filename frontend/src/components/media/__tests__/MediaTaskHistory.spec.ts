@@ -160,4 +160,42 @@ describe('Media task table', () => {
     expect(click).toHaveBeenCalled()
     click.mockRestore(); w.unmount()
   })
+
+  it('filters media types on the server and resets the current page without reading any files', async () => {
+    const w = create()
+    await flushPromises()
+    w.getComponent(Pagination).vm.$emit('update:page', 2)
+    await flushPromises()
+    await w.findAll('button').find(b => b.text() === '音频')!.trigger('click')
+    await flushPromises()
+    expect(api.page.mock.lastCall?.[1]).toMatchObject({ media_type: 'audio', page: 1 })
+    expect(api.artifactAccess).not.toHaveBeenCalled()
+    expect(w.find('img, audio, video').exists()).toBe(false)
+    await w.findAll('button').find(b => b.text() === '重置')!.trigger('click')
+    await flushPromises()
+    expect(api.page.mock.lastCall?.[1]).not.toHaveProperty('media_type')
+    w.unmount()
+  })
+
+  it('keeps expired files and financial status distinct in the task list', async () => {
+    api.page.mockResolvedValueOnce({
+      items: [{
+        task: {
+          id: 'expired', model: 'gpt-image-2', status: 'completed', delivery_state: 'expired', created_at: 123,
+          data: [{ key: 'one', type: 'image', available: false, unavailable_reason: 'expired_after_download' }],
+          billing: { state: 'settled', reserved: '0.04', settled: '0.04' }
+        }
+      }], total: 1, pages: 1
+    })
+    const w = create()
+    await flushPromises()
+    const row = w.get('tbody tr')
+    expect(row.text()).toContain('生成完成')
+    expect(row.text()).toContain('成品已过期')
+    expect(row.text()).toContain('已结算')
+    expect(row.text()).toContain('$0.04')
+    expect(row.find('.media-action, .media-link').exists()).toBe(false)
+    expect(row.find('[data-testid="media-task-details"]').exists()).toBe(true)
+    w.unmount()
+  })
 })

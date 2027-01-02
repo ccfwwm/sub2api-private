@@ -47,6 +47,8 @@ const (
 	AirwallexDemoStaticDomain = "https://static-demo.airwallex.com"
 	// AirwallexDemoCheckoutDomain 是 Airwallex 沙箱环境收银台元素和 iframe 域名。
 	AirwallexDemoCheckoutDomain = "https://checkout-demo.airwallex.com"
+	// ZeroWallScienceOrigin is used only by the built-in, credential-free website frame.
+	ZeroWallScienceOrigin = "https://zerowallscience.org"
 )
 
 var requiredCSPDirectiveValues = []struct {
@@ -56,6 +58,7 @@ var requiredCSPDirectiveValues = []struct {
 	// 插件配置 UI 使用同源 iframe；目标响应仍必须显式放开 X-Frame-Options，
 	// 因此这里只允许 'self' 不会使其他默认 DENY 的管理/API 页面可被嵌入。
 	{"frame-src", "'self'"},
+	{"frame-src", ZeroWallScienceOrigin},
 	// Authenticated media previews use local blobs; older tests also return
 	// inline data and HTTPS provider URLs. Upgrade existing CSP configurations.
 	{"media-src", "'self'"},
@@ -132,7 +135,8 @@ func SecurityHeaders(cfg config.CSPConfig, getFrameSrcOrigins func() []string, f
 		finalPolicy := policy
 		if getFrameSrcOrigins != nil {
 			for _, origin := range getFrameSrcOrigins() {
-				if origin != "" {
+				// A legacy custom menu can still include the built-in site.
+				if origin != "" && origin != ZeroWallScienceOrigin {
 					finalPolicy = addToDirective(finalPolicy, "frame-src", origin)
 				}
 			}

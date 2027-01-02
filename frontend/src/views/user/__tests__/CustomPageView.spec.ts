@@ -11,7 +11,8 @@ const { appStore } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/components/layout/AppLayout.vue', () => ({ default: { template: '<div><slot /></div>' } }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: 'docs' } }) }))
+const replace = vi.fn()
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: 'docs' } }), useRouter: () => ({ replace }) }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key, locale: { value: 'en' } }) }))
 vi.mock('@/stores', () => ({ useAppStore: () => appStore }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAdmin: false, user: { id: 7 }, token: 'test-token' }) }))
@@ -66,6 +67,7 @@ function click(button: HTMLElement, detail = 1) {
 
 describe('custom page open button', () => {
   beforeEach(() => {
+    replace.mockClear()
     appStore.cachedPublicSettings.custom_menu_items = [{ id: 'docs', url: 'https://example.com/docs' }]
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: () => void) { notifyResize = callback }
@@ -77,6 +79,22 @@ describe('custom page open button', () => {
   afterEach(() => {
     wrappers.splice(0).forEach(wrapper => wrapper.unmount())
     vi.unstubAllGlobals()
+  })
+
+  it('routes old Science bookmarks to the built-in page without rendering a credentialed iframe', () => {
+    appStore.cachedPublicSettings.custom_menu_items[0].url = 'https://zerowallscience.org/'
+    const wrapper = mountPage()
+    expect(replace).toHaveBeenCalledWith('/zerowallscience')
+    expect(wrapper.find('iframe').exists()).toBe(false)
+  })
+
+  it('keeps a custom Science deep link without sending user or session parameters', () => {
+    const url = 'https://zerowallscience.org/docs/'
+    appStore.cachedPublicSettings.custom_menu_items[0].url = url
+    const wrapper = mountPage()
+    expect(replace).not.toHaveBeenCalled()
+    expect(wrapper.get('iframe').attributes('src')).toBe(url)
+    expect(wrapper.get('.custom-open-fab').attributes('href')).toBe(url)
   })
 
   it.each([undefined, false, true])('honors the per-menu hide button setting %s while keeping the iframe', (hidden) => {

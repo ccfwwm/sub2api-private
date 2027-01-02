@@ -12,6 +12,7 @@ import { useAdminComplianceStore } from '@/stores/adminCompliance'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
+import { sciencePath } from '@/utils/productEntries'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
 import { clearNavigationProblem, reportNavigationProblem } from './recovery'
@@ -37,6 +38,12 @@ const routes: RouteRecordRaw[] = [
   },
 
   // ==================== Public Routes ====================
+  {
+    path: sciencePath,
+    name: 'ZeroWallScience',
+    component: () => import('@/views/public/ZeroWallScienceView.vue'),
+    meta: { requiresAuth: false, title: 'ZeroWall Science', titleKey: 'home.orbit.science' }
+  },
   {
     path: '/home',
     name: 'Home',
@@ -906,6 +913,10 @@ router.beforeEach(async (to, _from, next) => {
 
   // If route doesn't require auth, allow access
   if (!requiresAuth) {
+    if (to.path === sciencePath && appStore.backendModeEnabled && !authStore.isAdmin) {
+      next('/login')
+      return
+    }
     // If already authenticated and trying to access login/register, redirect to appropriate dashboard
     if (authStore.isAuthenticated && (to.path === '/login' || to.path === '/register')) {
       // In backend mode, non-admin users should NOT be redirected away from login

@@ -82,4 +82,17 @@ describe('account model administration', () => {
     expect(wrapper.text()).toContain('不参与调度')
     wrapper.unmount()
   })
+  it('identifies the source of each operation price without treating a free match as missing', async () => {
+    api.pricingStatus.mockResolvedValue([
+      { model: 'public-video', operation: 'video', matched: true, price_id: 'group:19:imagevideo:public-video:video' },
+      { model: 'public-video', operation: 'image', matched: true, price_id: 'channel:33:imagevideo:public-video:image' }
+    ])
+    const wrapper = mount(Manager, options)
+    await flushPromises()
+    expect(wrapper.text()).toContain('分组价 #19')
+    expect(wrapper.text()).toContain('渠道价 #33')
+    expect(wrapper.text()).not.toContain('未匹配价格')
+    wrapper.unmount()
+  })
+
 })

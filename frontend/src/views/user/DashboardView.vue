@@ -1,7 +1,11 @@
 <template>
   <AppLayout>
     <div class="space-y-5">
-      <DashboardHero :title="t('dashboard.userOverview')">
+      <DashboardHero :title="t('dashboard.userOverview')" :products="!appStore.backendModeEnabled">
+        <router-link v-if="showPurchase" to="/purchase">
+          <Icon name="creditCard" size="sm" />{{ t(subscriptionOnly ? 'nav.subscribe' : 'nav.recharge') }}
+        </router-link>
+        <router-link to="/docs"><Icon name="book" size="sm" />{{ t('nav.interfaceDocs') }}</router-link>
         <router-link to="/keys"><Icon name="key" size="sm" />{{ t('dashboard.apiKeys') }}</router-link>
         <router-link v-if="modelPlazaEnabled" to="/model-plaza?embedded=1"><Icon name="grid" size="sm" />{{ t('nav.modelPlaza') }}</router-link>
       </DashboardHero>
@@ -49,6 +53,8 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } fro
 import { useI18n } from 'vue-i18n'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 import { limitedConnection } from '@/utils/network'
+import { useAppStore } from '@/stores/app'
+import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useAuthStore } from '@/stores/auth'
 import { usageAPI } from '@/api/usage'
 import { getMyPlatformQuotas } from '@/api/user'
@@ -81,6 +87,9 @@ onBeforeUnmount(() => chartObserver?.disconnect())
 const UserDashboardCharts = useLazyPanel(() => import('@/components/user/dashboard/UserDashboardCharts.vue'))
 const { t } = useI18n()
 const authStore = useAuthStore()
+const appStore = useAppStore()
+const showPurchase = computed(() => !authStore.isSimpleMode && isFeatureFlagEnabled(FeatureFlags.payment))
+const subscriptionOnly = computed(() => resolveSiteBillingMode(appStore.cachedPublicSettings) === 'subscription_only')
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const { start_date: recentStart, end_date: recentEnd } = recentParams()
 const startDate = ref(recentStart)

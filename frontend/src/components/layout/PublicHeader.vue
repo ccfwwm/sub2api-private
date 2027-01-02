@@ -44,7 +44,7 @@ const loadedLogo = ref('')
 .public-brand { margin-right: auto; min-width: 0; gap: 10px; font-weight: 720; font-size: 19px; }
 .brand-icon { width: 34px; height: 34px; flex: none; position: relative; }
 .brand-icon .orbit-seed { box-shadow: 0 0 8px #83d4ff55; }
-.brand-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 9px; opacity: 0; }
+.brand-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
 .brand-icon img.loaded { opacity: 1; }
 .public-brand span { overflow-wrap: anywhere; }
 .tools { gap: 2px; }

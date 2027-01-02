@@ -115,6 +115,12 @@ func TestInjectSiteTitle(t *testing.T) {
 }
 
 func TestInjectSiteFavicon(t *testing.T) {
+	t.Run("ciyuan_uses_the_vector_mark_before_mount", func(t *testing.T) {
+		html := []byte(`<link rel="icon" href="/logo.svg" />`)
+		result := injectSiteFavicon(html, []byte(`{"site_name":"词元互联","site_logo":"/old.png"}`))
+		assert.Contains(t, string(result), `href="/ciyuan.svg"`)
+	})
+
 	t.Run("replaces_favicon_with_site_logo", func(t *testing.T) {
 		html := []byte(`<html><head><link rel="icon" type="image/png" href="/logo.png" /></head></html>`)
 		settingsJSON := []byte(`{"site_logo":"https://example.com/custom-logo.png"}`)

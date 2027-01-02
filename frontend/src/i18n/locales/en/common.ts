@@ -140,9 +140,10 @@ export default {
     verifying: 'Verifying...',
     processing: 'Processing...',
     wechatSupport: {
+      contact: 'Contact me',
       title: 'WeChat support',
       id: 'WeChat ID',
-      scan: 'Scan to add our support contact on WeChat',
+      scan: 'Scan to add me on WeChat',
       copied: 'WeChat ID copied',
       qr: 'WeChat QR code',
       hint: 'Only signed-in users can see this. Upload the original PNG up to 300 KB and 2048 pixels per side.',

@@ -4,12 +4,14 @@ import { nextTick, reactive } from 'vue'
 import AppSidebar from '../AppSidebar.vue'
 
 const auth = reactive({ isAdmin: true, isSimpleMode: true })
+const customMenuItems = reactive<{ id: string; url: string; visibility: string; label: string }[]>([])
 const app = reactive({
   sidebarScrollTop: 0,
   publicSettingsLoaded: true,
   cachedPublicSettings: {
     available_channels_enabled: true,
-    channel_monitor_enabled: true
+    channel_monitor_enabled: true,
+    custom_menu_items: customMenuItems,
   }
 })
 
@@ -18,7 +20,7 @@ vi.mock('@/stores', () => ({
   useAppStore: () => app,
   useAuthStore: () => auth,
   useOnboardingStore: () => ({}),
-  useAdminSettingsStore: () => ({ customMenuItems: [], fetch: vi.fn() })
+  useAdminSettingsStore: () => ({ customMenuItems, fetch: vi.fn() })
 }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/admin/channels/monitor' }),
@@ -41,7 +43,8 @@ describe('channel navigation', () => {
   beforeEach(() => {
     auth.isAdmin = true
     auth.isSimpleMode = true
-    app.cachedPublicSettings = { available_channels_enabled: true, channel_monitor_enabled: true }
+    customMenuItems.length = 0
+    app.cachedPublicSettings = { available_channels_enabled: true, channel_monitor_enabled: true, custom_menu_items: customMenuItems }
     vi.stubGlobal('matchMedia', () => ({ matches: false }))
   })
 
@@ -56,9 +59,32 @@ describe('channel navigation', () => {
     auth.isSimpleMode = simple
     const paths = renderLinks()()
     expect(paths).not.toContain('/media-capabilities')
-    expect(paths).toContain('/creative-studio?application=canvas')
-    expect(paths).toContain('/presentations')
-    expect(paths).toContain('/media-tasks')
+    // The logo and the brand name precede the navigation links.
+    expect(paths.slice(2, 7)).toEqual([
+      admin ? '/admin/dashboard' : '/dashboard', '/home', '/creative-studio?application=canvas', '/presentations', '/zerowallscience',
+    ])
+    for (const path of ['/media-tasks', '/docs', '/creative-studio?application=canvas', '/presentations', '/zerowallscience']) {
+      expect(paths.filter(link => link === path)).toHaveLength(1)
+    }
+    if (!admin && !simple) {
+      expect(paths.indexOf('/keys')).toBeLessThan(paths.indexOf('/media-tasks'))
+      expect(paths.indexOf('/media-tasks')).toBeLessThan(paths.indexOf('/profile'))
+    }
+  })
+
+  it.each([false, true])('only deduplicates custom links to the Science homepage (admin=%s)', (admin) => {
+    auth.isAdmin = admin
+    auth.isSimpleMode = false
+    const visibility = admin ? 'admin' : 'user'
+    customMenuItems.push(
+      { id: 'old', url: 'https://zerowallscience.org', visibility, label: 'Research' },
+      { id: 'docs', url: 'https://zerowallscience.org/docs/', visibility, label: 'Science Docs' },
+      { id: 'other', url: 'https://zerowallscience.org.example.org/', visibility, label: 'ZeroWall Science' },
+    )
+    const paths = renderLinks()()
+    expect(paths).not.toContain('/custom/old')
+    expect(paths).toContain('/custom/docs')
+    expect(paths).toContain('/custom/other')
   })
 
   it.each([true, false])('honors both public switches independently in simple mode (admin=%s)', async (isAdmin) => {
@@ -76,7 +102,7 @@ describe('channel navigation', () => {
     expect(links()).not.toContain('/monitor')
     expect(links()).not.toContain('/admin/channels/monitor')
 
-    app.cachedPublicSettings = { available_channels_enabled: false, channel_monitor_enabled: true }
+    app.cachedPublicSettings = { available_channels_enabled: false, channel_monitor_enabled: true, custom_menu_items: customMenuItems }
     await nextTick()
     expect(links()).not.toContain('/available-channels')
     expect(links()).toContain('/monitor')

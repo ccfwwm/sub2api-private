@@ -1,10 +1,11 @@
 import { sanitizeUrl } from '@/utils/url'
-import ciyuanLogo from '@/assets/landing/ciyuan.webp'
+
+const ciyuanLogo = '/ciyuan.svg'
 
 export const ciyuanSiteUrl = 'https://code.aicodeme.xyz'
 
 export function isCiyuanBrand(siteName: string, siteOrigin: string): boolean {
-  return siteName.trim() === '词元互联' || siteOrigin === ciyuanSiteUrl
+  return siteName?.trim() === '词元互联' || [ciyuanSiteUrl, 'https://code.aicodeme.cn', 'https://hkcode.aicodeme.xyz'].includes(siteOrigin)
 }
 
 export function gatewayBrandLogo(siteName: string, siteOrigin: string, configuredLogo: string): string {
@@ -12,7 +13,7 @@ export function gatewayBrandLogo(siteName: string, siteOrigin: string, configure
 }
 
 export function consoleBrandLogo(siteName: string, siteOrigin: string, configuredLogo: string): string {
-  return configuredLogo || (isCiyuanBrand(siteName, siteOrigin) ? ciyuanLogo : '/logo.svg')
+  return isCiyuanBrand(siteName, siteOrigin) ? ciyuanLogo : configuredLogo || '/logo.svg'
 }
 
 export function updateFavicon(logoUrl: string): void {

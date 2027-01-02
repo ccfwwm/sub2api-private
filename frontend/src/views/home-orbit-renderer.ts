@@ -223,7 +223,7 @@ export function makeOrbit(stage: HTMLElement) {
   function draw(elapsed: number, yaw: number, pitch: number) {
     pose = [elapsed, yaw, pitch];
     // A settings refresh can replace placeholder spans with model links.
-    if (!satellites[0]?.element.isConnected) satellites = getSatellites();
+    if (satellites.length && !satellites[0].element.isConnected) satellites = getSatellites();
     // The near half travels with the surface. Shear in stage coordinates
     // so both SVG halves, the upright labels and the trails stay registered.
     const phase = elapsed * tau / 92000 - yaw;

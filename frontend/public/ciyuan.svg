@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">词元互联</title>
+  <defs>
+    <linearGradient id="sky" x1="11" y1="41" x2="70" y2="6" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#297AFF"/><stop offset=".55" stop-color="#25D8FF"/><stop offset="1" stop-color="#89FAF3"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".8" y2="1">
+      <stop stop-color="#159DFF"/><stop offset=".54" stop-color="#2455FC"/><stop offset="1" stop-color="#3026CE"/>
+    </linearGradient>
+    <linearGradient id="indigo" x2=".8" y2=".3">
+      <stop stop-color="#3826C9"/><stop offset="1" stop-color="#8461FF"/>
+    </linearGradient>
+    <linearGradient id="inner" x2=".1" y2="1">
+      <stop stop-color="#0455C1"/><stop offset="1" stop-color="#1BC6FF"/>
+    </linearGradient>
+    <linearGradient id="pearl" x2=".4" y2="1">
+      <stop stop-color="#CAFFFF"/><stop offset="1" stop-color="#41D5FD"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#blue)" d="M6 29q0-5 5-8L43 3q5-3 10 0l30 17q4 2 0 5L48 45v48q-2 0-5-2L11 73q-5-3-5-9Z"/>
+  <path fill="url(#sky)" d="M7.3 24q1-1.6 3.7-3L43 3q5-3 10 0l30 17q4 2 0 5L68 34 48 23 26 36.3Z"/>
+  <path fill="url(#inner)" d="M26 36.3 48 23l20 11 15-9q2-1 2-3v13q0 3-3 5l-12 7-22-12-12 7v14l-10 6Z"/>
+  <path fill="url(#indigo)" d="M48 93V72l22-13 16 9q3 2-1 5L53 91q-3 2-5 2Z"/>
+  <path fill="url(#blue)" d="m26 36.3 10 5.7v14l12 7v9L26 60Z"/>
+  <path fill="url(#sky)" d="m26 60 10-4 12 7 13-8 9 4-22 13Z"/>
+  <path fill="#FFF" opacity=".5" d="m8 24 18 11 22-13 20 12-20-10-22 13Z"/>
+  <path fill="#9EE7FF" d="m52 42 18-10 18 10q2 1 2 4v14L70 71 50 60V46q0-3 2-4Z"/>
+  <path fill="url(#pearl)" d="m51 43 19-11 19 11-19 11Z"/>
+  <path fill="url(#blue)" d="m50 44 20 11v17L52 62q-2-1-2-4Z"/>
+  <path fill="url(#indigo)" d="m90 44-20 11v17l18-10q2-1 2-4Z"/>
+  <path fill="#fff" d="m51 43 19 10 19-10-19 13Z" opacity=".85"/>
+</svg>

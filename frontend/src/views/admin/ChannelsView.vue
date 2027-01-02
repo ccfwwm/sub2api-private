@@ -456,6 +456,24 @@
 
             <!-- Model Pricing -->
             <div>
+              <section v-if="section.platform === 'imagevideo'" class="mb-3 space-y-3 rounded-xl border border-primary-100 bg-primary-50/50 p-4 text-xs dark:border-primary-800 dark:bg-primary-950/30">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <h4 class="font-semibold text-primary-800 dark:text-primary-200">{{ tr('媒体模型定价', 'Media pricing') }} · {{ section.group_ids.length }} {{ tr('个分组', 'groups') }}</h4>
+                  <a href="/admin/media?tab=accounts" target="_blank" rel="noopener" class="text-primary-700 dark:text-primary-300">{{ tr('管理模型与协议', 'Models and templates') }} ↗</a>
+                </div>
+                <p class="leading-5 text-gray-600 dark:text-gray-300">{{ tr('按公开模型名精确匹配。分组价优先，零元有效。同步仅添加空价格项，保留已有价格和成本。', 'Match exact public model IDs. Group prices take priority. Zero is valid. Sync adds empty rows and preserves current prices and costs.') }}</p>
+                <div v-if="syncPreview?.section === section" class="space-y-2 rounded-lg bg-white p-3 dark:bg-dark-800" role="status">
+                  <p class="font-semibold">{{ tr('待添加', 'New') }} {{ pendingModels.length }} · {{ tr('已有', 'Existing') }} {{ syncPreview.candidates.length - pendingModels.length }} · {{ tr('待核对', 'Review') }} {{ syncPreview.conflicts.length }}</p>
+                  <p v-if="syncPreview.conflicts.length" class="max-h-20 overflow-y-auto break-all text-amber-700 dark:text-amber-300">{{ tr('类型不明确或冲突，已跳过', 'Skipped due to conflicting or missing media types') }} · {{ syncPreview.conflicts.join(' / ') }}</p>
+                  <ul v-if="pendingModels.length" class="grid max-h-40 gap-2 overflow-auto sm:grid-cols-2">
+                    <li v-for="item in pendingModels" :key="item.name" class="min-w-0 break-all"><span class="mr-2 text-primary-700 dark:text-primary-300">{{ item.mediaType }}</span>{{ item.name }}</li>
+                  </ul>
+                  <div class="flex flex-wrap gap-2">
+                    <button class="btn btn-sm btn-primary" type="button" :disabled="!pendingModels.length" @click="applyChannelModels(sIdx)">{{ tr('确认添加到草稿', 'Add to draft') }}</button>
+                    <button class="btn btn-sm btn-secondary" type="button" @click="syncPreview = null">{{ tr('取消', 'Cancel') }}</button>
+                  </div>
+                </div>
+              </section>
               <div class="mb-1 flex items-center justify-between">
                 <label class="input-label text-xs mb-0">{{ t('admin.channels.form.modelPricing', 'Model Pricing') }}</label>
                 <div class="flex items-center gap-2">
@@ -688,11 +706,14 @@ import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Toggle from '@/components/common/Toggle.vue'
+import { collectChannelModels } from '@/components/media/channelModelSync'
+import { useMediaText } from '@/components/media/useMediaText'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
 
 const { t } = useI18n()
+const tr = useMediaText()
 const appStore = useAppStore()
 
 // Web Search global enabled state (loaded once on mount)
@@ -919,10 +940,10 @@ function toggleGroupInSection(sectionIdx: number, groupId: number) {
 }
 
 // ── Pricing helpers ──
-function addPricingEntry(sectionIdx: number) {
+function addPricingEntry(sectionIdx: number, models: string[] = [], mode: PricingFormEntry['billing_mode'] = 'token') {
   form.platforms[sectionIdx].model_pricing.push({
-    models: [],
-    billing_mode: 'token',
+    models,
+    billing_mode: mode,
     input_price: null,
     output_price: null,
     cache_write_price: null,
@@ -943,34 +964,56 @@ function addPricingEntry(sectionIdx: number) {
 
 const syncingPlatform = ref<string | null>(null)
 
+const syncPreview = ref<(NonNullable<Awaited<ReturnType<typeof collectChannelModels>>> & {
+  section: PlatformSection
+  groups: number[]
+}) | null>(null)
+const pendingModels = computed(() => {
+  const pending = syncPreview.value
+  if (!pending) return []
+  const existing = new Set(pending.section.model_pricing.flatMap(entry => entry.models))
+  return pending.candidates.filter(item => !existing.has(item.name))
+})
+function applyChannelModels(index: number) {
+  const section = form.platforms[index]
+  const pending = syncPreview.value
+  if (!pending || pending.section !== section) return
+  if (JSON.stringify(pending.groups) !== JSON.stringify(section.group_ids)) {
+    appStore.showError(tr('分组已变化，请重新同步。', 'Groups changed. Sync again.'))
+    syncPreview.value = null
+    return
+  }
+  for (const item of pendingModels.value) {
+    addPricingEntry(index, [item.name], item.mediaType === 'video' ? 'video' : 'per_request')
+  }
+  syncPreview.value = null
+}
+
 async function syncLatestModels(sectionIdx: number) {
   const section = form.platforms[sectionIdx]
   if (!section || syncingPlatform.value) return
-  if (section.platform === "imagevideo") {
+  if (section.platform === 'imagevideo') {
+    if (!section.group_ids.length) {
+      appStore.showError(tr('请先选择渠道分组。', 'Choose channel groups first.'))
+      return
+    }
     syncingPlatform.value = section.platform
+    syncPreview.value = null
+    const groups = [...section.group_ids]
     try {
-      const result = await adminAPI.accounts.list(1, 100, {platform:"imagevideo"})
-      const existing = new Set(section.model_pricing.flatMap(p => p.models))
-      for (const account of result.items.filter(a => a.group_ids?.some(g => section.group_ids.includes(g)))) {
-        for (const cap of (account.extra?.media_models || []) as {model:string;media_type:string}[]) {
-          if (!existing.has(cap.model)) {
-            // New media entries use the ordinary Sub2API units. `image` is a
-            // historical billing value and is intentionally not created here.
-            const billingMode = cap.media_type === 'video' ? 'video' : 'per_request'
-            section.model_pricing.push({
-              models: [cap.model], billing_mode: billingMode,
-              input_price: null, output_price: null, cache_write_price: null,
-              cache_write_1h_price: null, cache_read_price: null,
-              fast_multiplier: null, flex_multiplier: null,
-              reasoning_effort_multipliers: null, image_input_price: null,
-              image_output_price: null, per_request_price: null, intervals: [],
-              time_pricing: createDefaultTimePricingForm()
-            })
-            existing.add(cap.model)
-          }
-        }
+      const result = await collectChannelModels(groups, page =>
+        adminAPI.accounts.list(page, 100, { platform: 'imagevideo', sort_by: 'id', sort_order: 'asc' }))
+      if (!form.platforms.includes(section) || !showDialog.value) return
+      if (!result || JSON.stringify(groups) !== JSON.stringify(section.group_ids)) {
+        appStore.showError(tr('分组或账号列表已变化，请重新同步。', 'The groups or account list changed. Sync again.'))
+        return
       }
-    } catch (e) { appStore.showError(String(e)) } finally { syncingPlatform.value = "" }
+      syncPreview.value = { ...result, section, groups }
+    } catch (error) {
+      appStore.showError(extractApiErrorMessage(error, tr('同步失败', 'Sync failed')))
+    } finally {
+      syncingPlatform.value = null
+    }
     return
   }
   if (!supportsPricingModelSync(section.platform)) return
@@ -1594,6 +1637,7 @@ async function populateRuleAccountNameCache() {
 }
 
 function closeDialog() {
+  syncPreview.value = null
   showDialog.value = false
   editingChannel.value = null
   resetForm()
