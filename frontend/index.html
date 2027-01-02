@@ -6,6 +6,20 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sub2API - AI API Gateway</title>
+    <script nonce="__CSP_NONCE_VALUE__">
+      // Match useTheme's Beijing 07:00/19:00 schedule before the app bundle arrives.
+      (() => {
+        const period = Math.floor((Date.now() + 3600000) / 43200000)
+        let dark = period % 2 === 1
+        try {
+          const saved = JSON.parse(localStorage.getItem('theme'))
+          if (saved?.until === (period + 1) * 43200000 - 3600000 && ['light', 'dark'].includes(saved.theme)) {
+            dark = saved.theme === 'dark'
+          }
+        } catch { /* Storage may be disabled. */ }
+        document.documentElement.classList.toggle('dark', dark)
+      })()
+    </script>
     <style>
       /* The boot scene and the first globe frame share this zero-request Earth. */
       .orbit-seed {
@@ -67,6 +81,13 @@
       #boot .track { overflow:hidden; width:clamp(160px,45vw,256px); height:3px; border-radius:4px; background:#94b0d638 }
       #boot .track::before { content:""; display:block; height:100%; width:45%; background:linear-gradient(90deg,transparent,#86cfff,#fff0bd); animation:boot-slide 1.45s ease-in-out infinite alternate }
       #boot .retry { animation:boot-wait 8s step-end }
+      html:not(.dark) #boot {
+        color:#17355a;
+        background:radial-gradient(ellipse at 50% 40%, #fff9, transparent 62%),linear-gradient(#c2dfff,#eff8ff 73%,#ffe8d8);
+      }
+      html:not(.dark) #boot .planet::before { border-color:#3765b786 }
+      html:not(.dark) #boot :is(a, .pending small) { color:#154e9e }
+      html:not(.dark) #boot .track::before { background:linear-gradient(90deg,transparent,#2575de,#52b7dc) }
       #boot.failed .retry { animation:none }
       #boot.failed .track, #boot.failed .pending, #boot:not(.failed) .failure { display:none }
       @keyframes boot-circle { to { offset-distance:100% } }

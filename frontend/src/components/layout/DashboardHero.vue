@@ -1,6 +1,6 @@
 <template>
   <section class="dashboard-hero" aria-labelledby="dashboard-hero-title">
-    <div class="dashboard-hero__art" :class="{ 'dashboard-hero__art--light': limitedConnection() }" aria-hidden="true">
+    <div class="dashboard-hero__art" :class="{ 'dashboard-hero__art--limited': limitedConnection() }" aria-hidden="true">
       <span class="dashboard-hero__orbit"></span>
       <span class="dashboard-hero__orbit dashboard-hero__orbit--outer"></span>
       <img :src="brandLogo" alt="" width="60" height="60" />
@@ -29,20 +29,27 @@ const brandLogo = computed(() => consoleBrandLogo(appStore.siteName || '', windo
 .dashboard-hero__art {
   position: absolute;
   inset: 0 0 0 auto;
-  width: min(57%, 620px);
+  width: min(64%, 880px);
   display: grid;
   place-items: center;
   overflow: hidden;
   pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, #000 32%);
+  background:
+    linear-gradient(90deg, #e0efff7d, transparent 72%),
+    url('@/assets/landing/orbit/dawn-mobile.webp') center 89% / cover no-repeat;
+}
+
+.dark .dashboard-hero__art {
+  width: min(57%, 620px);
   background:
     radial-gradient(ellipse at 58% 46%, #1d286755 4%, transparent 62%),
     linear-gradient(90deg, #111b35 0%, #111b3500 56%),
     url('@/assets/landing/nebula-mobile.webp') center 48% / cover no-repeat;
-  mask-image: linear-gradient(90deg, transparent, #000 24%);
 }
 
-.dashboard-hero__art--light {
-  background: radial-gradient(ellipse at 58% 46%, #25406a 4%, transparent 65%);
+.dashboard-hero__art.dashboard-hero__art--limited {
+  background: radial-gradient(ellipse at 58% 46%, #69b6ff44 4%, transparent 65%);
 }
 
 .dashboard-hero__art img {
@@ -85,12 +92,29 @@ const brandLogo = computed(() => consoleBrandLogo(appStore.siteName || '', windo
 
 .dashboard-hero__orbit--outer::before { animation-delay: -2.5s; animation-duration: 9s; }
 
+html:not(.dark) .dashboard-hero__art img {
+  background: #ffffffed;
+  border-color: white;
+  box-shadow: 0 5px 18px #1254a632, 0 0 32px #ffffffee;
+}
+html:not(.dark) .dashboard-hero__orbit { border-color: #2b6fc56e; }
+html:not(.dark) .dashboard-hero__orbit--outer { border-color: #335dcc40; }
+html:not(.dark) .dashboard-hero__orbit::before {
+  background: #227dee;
+  box-shadow: 0 0 3px 2px #ffffffd9, 0 0 12px 3px #51abff;
+}
+.dashboard-hero__art--limited .dashboard-hero__orbit::before { animation: none; }
+
 @keyframes console-orbit-flow {
   to { offset-distance: 100%; }
 }
 
 @media (max-width: 639px) {
-  .dashboard-hero__art { width: 49%; mask-image: linear-gradient(90deg, transparent, #000 40%); }
+  .dashboard-hero__art, .dark .dashboard-hero__art {
+    width: 43%;
+    mask-image: linear-gradient(90deg, transparent, #000 36%);
+  }
+  .dashboard-hero__art img { align-self: start; margin-top: 15px; }
   .dashboard-hero__art img { width: 43px; height: 43px; }
 }
 

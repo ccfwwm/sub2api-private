@@ -1,4 +1,5 @@
 .public-entry {
+  --dawn: url('../../assets/landing/orbit/dawn.webp');
   --header-height: 76px;
   --paper: #f6f9ff;
   --panel: #fff;
@@ -60,6 +61,7 @@
     var(--stars), var(--sky-dust);
 }
 @media (max-width: 740px) {
+  .public-entry { --day-width: 152%; --dawn: url('../../assets/landing/orbit/dawn-mobile.webp'); }
   .public-entry.space-sky, .public-entry .space-sky {
     --stars: url('../../assets/landing/orbit/starfield-mobile.webp');
     background-image:
@@ -67,4 +69,8 @@
       radial-gradient(ellipse at 50% 68%, #15548e3b, transparent 52%),
       var(--stars), var(--sky-dust);
   }
+}
+html:not(.dark) .public-entry.space-sky {
+  background: linear-gradient(#f5fbff77, transparent 50%, #f6fbffb5),
+    var(--dawn) center bottom / var(--day-width, 100%) 100% no-repeat #dceeff;
 }

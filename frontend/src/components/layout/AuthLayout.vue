@@ -103,7 +103,8 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
 }
-.auth-portal > footer { color: #bdd1ea; }
+.dark .auth-portal > footer { color: #bdd1ea; }
+html:not(.dark) .auth-portal > footer { color: #263f63; }
 .auth-portal-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(375px, 440px);

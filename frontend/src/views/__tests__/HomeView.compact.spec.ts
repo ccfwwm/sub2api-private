@@ -229,9 +229,7 @@ describe('HomeView compact mode', () => {
       expect(section.attributes('aria-labelledby')).toBe(section.get('h2').attributes('id'))
       expect(section.findAll('li')).toHaveLength(3)
       expect(section.findAll('.product-action')).toHaveLength(1)
-      expect(section.get('.product-scene img').attributes()).toMatchObject({
-        loading: 'lazy', fetchpriority: 'low', width: '1200', height: '800',
-      })
+      expect(section.find('.product-scene').exists()).toBe(true)
     })
     expect(products.get('#creative-studio').findAll('li').map(tool => tool.text())).toEqual([
       'home.orbit.createImages', 'home.orbit.createVideo', 'home.orbit.createAudio',
@@ -273,6 +271,54 @@ describe('HomeView compact mode', () => {
     expect(enLanding.home.orbit.scienceCategory).toContain('medicine and life sciences')
   })
 
+  it('uses separate animated product marks and pauses each section outside the viewport', async () => {
+    const seen = new Map<Element, (visible: boolean) => void>()
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private callback: (entries: { target: Element; isIntersecting: boolean }[]) => void) {}
+      observe(target: Element) {
+        seen.set(target, visible => this.callback([{ target, isIntersecting: visible }]))
+      }
+      disconnect() {}
+    })
+    const network = Object.assign(new EventTarget(), { saveData: false })
+    vi.stubGlobal('navigator', { connection: network, onLine: true })
+    const wrapper = mountHome()
+    try {
+      const products = wrapper.get('#products')
+      const marks = products.findAll('.product-mark')
+      expect(marks).toHaveLength(4)
+      expect(new Set(marks.map(mark => mark.html())).size).toBe(4)
+      expect(products.attributes('data-motion')).toBe('')
+      const targets = products.findAll('.product-nav, section.product')
+      expect(targets).toHaveLength(5)
+      for (const target of targets) {
+        seen.get(target.element)!(true)
+        expect(target.attributes('data-visible')).toBe('')
+        seen.get(target.element)!(false)
+        expect(target.attributes('data-visible')).toBeUndefined()
+      }
+      for (const scene of products.findAll('.product-scene')) {
+        expect(scene.find('img').exists()).toBe(false)
+        seen.get(scene.element)!(true)
+        await nextTick()
+        expect(scene.get('img').attributes()).toMatchObject({
+          loading: 'lazy', fetchpriority: 'low', width: '1200', height: '800',
+        })
+        await scene.get('img').trigger('load')
+        expect(scene.find('svg.details').exists()).toBe(true)
+      }
+      network.saveData = true
+      network.dispatchEvent(new Event('change'))
+      expect(products.attributes('data-motion')).toBeUndefined()
+      network.saveData = false
+      network.dispatchEvent(new Event('change'))
+      expect(products.attributes('data-motion')).toBe('')
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('defers each illustration separately and keeps actions usable if an image fails', async () => {
     const observers: ((visible: boolean) => void)[] = []
     const disconnect = vi.fn()
@@ -305,6 +351,7 @@ describe('HomeView compact mode', () => {
       expect(disconnect).toHaveBeenCalledTimes(2)
       await scenes[0].get('img').trigger('error')
       expect(scenes[0].classes()).toContain('failed')
+      expect(scenes[0].find('img').exists()).toBe(false)
       expect(wrapper.get('#creative-studio .product-action').text()).toBe('home.orbit.enterStudio')
       expect(scenes[3].classes()).toContain('loaded')
     } finally {

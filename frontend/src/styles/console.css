@@ -55,8 +55,15 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid #38486b;
+  border: 1px solid #c5daf5;
   border-radius: 18px;
+  background: linear-gradient(108deg, #f9fcff, #e8f2ff 40%, #d2e6ff 84%);
+  color: #102d57;
+  box-shadow: 0 6px 22px #2246750d;
+}
+
+.dark .dashboard-hero {
+  border-color: #38486b;
   background: #111b35;
   color: #f4f7ff;
   box-shadow: 0 12px 32px #18284b20;
@@ -87,18 +94,21 @@
   gap: .4rem;
   min-height: 38px;
   padding: .45rem .75rem;
-  border: 1px solid #8c9de67d;
+  border: 1px solid #b6cbea;
   border-radius: 8px;
-  background: #192745;
-  color: #e7eeff;
+  background: #ffffffeb;
+  color: #1b458f;
   font-size: .8125rem;
   font-weight: 600;
   transition: background-color 160ms ease, color 160ms ease;
 }
 
-.dashboard-hero__actions a:first-child { background: #e6edff; color: #22396b; }
-.dashboard-hero__actions a:hover { background: #31446e; color: white; }
-.dashboard-hero__actions a:focus-visible { outline: 2px solid #a1f3ff; outline-offset: 3px; }
+.dashboard-hero__actions a:first-child { background: #165acf; border-color: transparent; color: white; }
+.dashboard-hero__actions a:hover { background: #1248a9; color: white; }
+.dashboard-hero__actions a:focus-visible { outline: 2px solid var(--console-accent); outline-offset: 3px; }
+.dark .dashboard-hero__actions a { background: #192745; color: #e7eeff; border-color: #8c9de67d; }
+.dark .dashboard-hero__actions a:first-child { background: #e6edff; color: #22396b; }
+.dark .dashboard-hero__actions a:hover { background: #31446e; color: white; }
 
 .dashboard-overview > .card {
   border-top: 2px solid color-mix(in srgb, var(--console-accent) 40%, var(--console-frame));

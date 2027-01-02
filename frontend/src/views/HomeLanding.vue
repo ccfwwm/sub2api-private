@@ -36,12 +36,13 @@
         </div>
       </section>
 
-      <div id="products">
+      <div id="products" ref="showcase">
         <nav class="product-nav" :aria-label="t('home.orbit.products')">
           <div class="shell product-links">
-            <a v-for="product in products" :key="product.id" :href="'#' + product.id">
-              <Icon :name="product.icon" aria-hidden="true" />
+            <a v-for="product in products" :key="product.id" :href="'#' + product.id" :data-product="product.id">
+              <HomeProductMark :product="product.id" />
               <span>{{ t(product.title) }}</span>
+              <Icon class="jump" name="arrowDown" size="sm" aria-hidden="true" />
             </a>
           </div>
         </nav>
@@ -51,6 +52,7 @@
           :id="product.id"
           :key="product.id"
           class="product"
+          :data-product="product.id"
           :aria-labelledby="product.id + '-title'"
           tabindex="-1"
         >
@@ -86,7 +88,7 @@
               </component>
             </div>
             <div class="product-visual">
-              <HomeProductArt :src="product.art">
+              <HomeProductArt :src="product.art" :product="product.id">
                 <Icon :name="product.icon" size="xl" />
               </HomeProductArt>
               <div v-if="product.id === 'coding'" id="client-example" aria-live="polite" aria-atomic="true">
@@ -130,13 +132,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import Icon from '@/components/icons/Icon.vue'
 import PublicHeader from '@/components/layout/PublicHeader.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { sanitizeUrl } from '@/utils/url'
+import { limitedConnection } from '@/utils/network'
 import codexLogo from '@/assets/landing/logos/codex.webp'
 import claudeLogo from '@/assets/landing/logos/claude.svg'
 import scienceLogo from '@/assets/landing/logos/science.webp'
@@ -146,6 +149,7 @@ import scienceArt from '@/assets/landing/product-research.webp'
 import codingArt from '@/assets/landing/product-coding.webp'
 import HomeOrbit from './HomeOrbit.vue'
 import HomeProductArt from './HomeProductArt.vue'
+import HomeProductMark from './HomeProductMark.vue'
 
 const props = defineProps<{
   siteName: string
@@ -160,6 +164,34 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const { copied, copyToClipboard } = useClipboard()
+
+// Only visible sections animate. Keep image loading independent so the static
+// artwork and all links still work with reduced motion or no observer.
+const showcase = ref<HTMLElement>()
+const connection = (navigator as Navigator & { connection?: EventTarget }).connection
+let motionObserver: IntersectionObserver | undefined
+function syncMotion() {
+  showcase.value?.toggleAttribute('data-motion', !document.hidden && !limitedConnection(true))
+}
+onMounted(() => {
+  if (!showcase.value || typeof IntersectionObserver === 'undefined') return
+  motionObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) entry.target.toggleAttribute('data-visible', entry.isIntersecting)
+  })
+  for (const section of showcase.value.children) motionObserver.observe(section)
+  document.addEventListener('visibilitychange', syncMotion)
+  window.addEventListener('online', syncMotion)
+  window.addEventListener('offline', syncMotion)
+  connection?.addEventListener?.('change', syncMotion)
+  syncMotion()
+})
+onBeforeUnmount(() => {
+  motionObserver?.disconnect()
+  document.removeEventListener('visibilitychange', syncMotion)
+  window.removeEventListener('online', syncMotion)
+  window.removeEventListener('offline', syncMotion)
+  connection?.removeEventListener?.('change', syncMotion)
+})
 
 const selectedClient = ref(0)
 const clients = [

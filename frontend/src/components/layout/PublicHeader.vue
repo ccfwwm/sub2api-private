@@ -35,7 +35,7 @@ const loadedLogo = ref('')
   z-index: 5;
   width: min(1120px, 90%);
   min-height: var(--header-height);
-  color: #f2f8ff;
+  color: var(--ink);
   margin-inline: auto;
   gap: 20px;
   font-size: 15px;
@@ -49,8 +49,8 @@ const loadedLogo = ref('')
 .public-brand span { overflow-wrap: anywhere; }
 .tools { gap: 2px; }
 .tools :deep(button) { min-height: 40px; }
-.public-header .tools :deep(button:is(.theme-toggle, [aria-expanded])) { color: #cde0f6; }
-.public-header .tools :deep(button:is(.theme-toggle, [aria-expanded]):hover) { color: white; background: #9bcfff21; }
+.public-header .tools :deep(button:is(.theme-toggle, [aria-expanded])) { color: var(--ink); }
+.public-header .tools :deep(button:is(.theme-toggle, [aria-expanded]):hover) { color: var(--brand); background: var(--wash); }
 .tools :deep(button:focus-visible) { outline-color: currentColor; }
 .public-header :deep(a:focus-visible) { outline: 2px solid currentColor; outline-offset: 3px; }
 @media (max-width: 640px) {

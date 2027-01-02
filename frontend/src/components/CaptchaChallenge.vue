@@ -3,6 +3,7 @@
     v-if="turnstileEnabled && turnstileSiteKey"
     ref="turnstileRef"
     :site-key="turnstileSiteKey"
+    :theme="isDark ? 'dark' : 'light'"
     @verify="(token) => emit('verify', token, '')"
     @expire="emit('expire')"
     @error="emit('error')"
@@ -27,6 +28,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useTheme } from '@/composables/useTheme'
 import TurnstileWidget from '@/components/TurnstileWidget.vue'
 import TencentCaptchaGate from '@/components/TencentCaptchaGate.vue'
 import AliyunCaptchaWidget from '@/components/AliyunCaptchaWidget.vue'
@@ -57,6 +59,8 @@ const emit = defineEmits<{
   error: []
 }>()
 
+// Pick the app theme on render without discarding an existing verification on toggle.
+const { isDark } = useTheme()
 const turnstileRef = ref<InstanceType<typeof TurnstileWidget> | null>(null)
 const tencentRef = ref<InstanceType<typeof TencentCaptchaGate> | null>(null)
 const aliyunRef = ref<InstanceType<typeof AliyunCaptchaWidget> | null>(null)

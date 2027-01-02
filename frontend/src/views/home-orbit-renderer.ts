@@ -202,30 +202,44 @@ function createConnections(svg: SVGSVGElement) {
   };
 }
 
-function makeOrbit(stage: HTMLElement) {
+export function makeOrbit(stage: HTMLElement) {
   const getSatellites = () => [...stage.querySelectorAll<HTMLElement>('.satellite')].map(element => {
     const angle = Number(element.dataset.angle) * radians;
     return { element, angle, x: Math.cos(angle), y: Math.sin(angle) };
   });
   let satellites = getSatellites();
   const moons = [...stage.querySelectorAll<HTMLElement>('.orbit-moon')];
+  const rings = [...stage.querySelectorAll<SVGSVGElement>('.map-orbits, .front-orbit')];
   let width = stage.clientWidth;
   let height = stage.clientHeight;
+  let previousTilt = '';
+  let pose: [number, number, number] = [0, 0, 0];
   const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(([entry]) => {
     width = entry.contentRect.width;
     height = entry.contentRect.height;
+    draw(...pose);
   });
   resize?.observe(stage);
-  function draw(elapsed: number) {
+  function draw(elapsed: number, yaw: number, pitch: number) {
+    pose = [elapsed, yaw, pitch];
     // A settings refresh can replace placeholder spans with model links.
     if (!satellites[0]?.element.isConnected) satellites = getSatellites();
-    const phase = elapsed * tau / 92000;
+    // The near half travels with the surface. Shear in stage coordinates
+    // so both SVG halves, the upright labels and the trails stay registered.
+    const phase = elapsed * tau / 92000 - yaw;
+    const slope = (.19 * Math.sin(pitch) + .065 * Math.sin(yaw)) * height / Math.max(1, width);
+    const tilt = `skewY(${Math.atan(slope)}rad)`;
+    if (tilt !== previousTilt) {
+      for (const ring of rings) ring.style.transform = tilt;
+      previousTilt = tilt;
+    }
     for (const { element, angle, x, y } of satellites) {
       const heading = angle + phase;
       const vertical = Math.sin(heading);
       const depth = (vertical + 1) * .5;
-      const dx = (Math.cos(heading) - x) * width * .44;
-      const dy = (vertical - y) * height * .425;
+      const horizontal = Math.cos(heading) * width * .44;
+      const dx = horizontal - x * width * .44;
+      const dy = (vertical - y) * height * .425 + slope * horizontal;
       // Transform the composited badge as a whole, without invalidating
       // inherited custom properties in all of its descendants every frame.
       element.style.transform = `translate3d(calc(-50% + ${dx.toFixed(2)}px),calc(-50% + ${dy.toFixed(2)}px),0) scale(${(.87 + depth * .22).toFixed(3)})`;
@@ -233,13 +247,13 @@ function makeOrbit(stage: HTMLElement) {
       element.style.zIndex = vertical < 0 ? '1' : '4';
     }
     moons.forEach((moon, index) => {
-      const angle = elapsed * tau / (index ? 10600 : 18700) + (index ? 2.55 : .59);
+      const angle = elapsed * tau / (index ? 10600 : 18700) + (index ? 2.55 : .59) - yaw;
       const vertical = Math.sin(angle);
       const dx = Math.cos(angle) * width * (index ? .259 : .44);
-      const dy = vertical * height * (index ? .1525 : .425);
+      const dy = vertical * height * (index ? .1525 : .425) + slope * dx;
       // Point each trail along the tangent of its projected ellipse.
-      const tangent = Math.atan2(Math.cos(angle) * height * (index ? .1525 : .425),
-        -vertical * width * (index ? .259 : .44));
+      const vx = -vertical * width * (index ? .259 : .44);
+      const tangent = Math.atan2(Math.cos(angle) * height * (index ? .1525 : .425) + slope * vx, vx);
       moon.style.transform = `translate3d(calc(-50% + ${dx.toFixed(2)}px),calc(-50% + ${dy.toFixed(2)}px),0) rotate(${tangent.toFixed(3)}rad)`;
       moon.style.zIndex = vertical < 0 ? '1' : '4';
     });
@@ -263,6 +277,10 @@ export async function createGlobe(
   let yaw = 0;
   let pitch = 0;
   const smallScreen = window.matchMedia('(max-width: 860px)');
+  function render() {
+    orbit.draw(elapsed, yaw, pitch);
+    planet?.paint(elapsed, yaw, pitch);
+  }
   const container = canvas.parentElement;
   const resize = typeof ResizeObserver !== 'undefined' && container
     ? new ResizeObserver(() => {
@@ -286,8 +304,7 @@ export async function createGlobe(
     last = time;
     if (time + .75 >= nextDraw) {
       const framePeriod = 1000 / (smallScreen.matches ? 24 : 30);
-      orbit.draw(elapsed);
-      planet?.paint(elapsed, yaw, pitch);
+      if (!turnFrame) render();
       nextDraw += Math.max(1, Math.floor((time - nextDraw) / framePeriod) + 1) * framePeriod;
     }
     frame = requestAnimationFrame(step);
@@ -311,7 +328,7 @@ export async function createGlobe(
       if (turnFrame) return;
       turnFrame = requestAnimationFrame(() => {
         turnFrame = 0;
-        planet?.paint(elapsed, yaw, pitch);
+        render();
       });
     },
     dispose() {
