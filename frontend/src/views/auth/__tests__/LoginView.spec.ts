@@ -80,7 +80,6 @@ function mountLogin() {
   return mount(LoginView, {
     global: {
       stubs: {
-        AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
         DingTalkOAuthSection: true,
         EmailOAuthButtons: true,
         Icon: true,
@@ -101,7 +100,7 @@ function mountLogin() {
   })
 }
 
-describe('LoginView registration entry', () => {
+describe('LoginView authentication', () => {
   beforeEach(() => {
     query.redirect = ''
     cache.publicSettingsLoaded = false
@@ -181,28 +180,5 @@ describe('LoginView registration entry', () => {
     await flushPromises()
     expect(wrapper.get('[role=alert]').text()).toContain('recovery.settings')
     expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined()
-  })
-
-  it.each(['/keys', '/creative-studio?application=presenton&state=abc'])('preserves %s when switching to registration', async (redirect) => {
-    query.redirect = redirect
-    const wrapper = mountLogin()
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('auth.signUp')
-    expect(wrapper.getComponent({ name: 'RouterLink' }).props('to')).toEqual({
-      path: '/register', query: { redirect }
-    })
-  })
-
-  it('hides the registration entry when registration is disabled', async () => {
-    getPublicSettingsMock.mockResolvedValueOnce({
-      ...publicSettings,
-      registration_enabled: false
-    })
-
-    const wrapper = mountLogin()
-    await flushPromises()
-
-    expect(wrapper.text()).not.toContain('auth.signUp')
   })
 })

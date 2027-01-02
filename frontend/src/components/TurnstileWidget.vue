@@ -109,7 +109,7 @@ const reset = () => {
 }
 
 // Expose reset method to parent
-defineExpose({ reset })
+defineExpose({ reset, failed })
 
 async function initialize() {
   if (!props.siteKey) {

@@ -319,7 +319,10 @@ export default {
       loginFailed: 'Verification failed, please try again',
     },
     portal: {
-      verifyEmail: 'Continue to email verification',
+      tabs: 'Sign in or sign up',
+      newPassword: 'Create a password',
+      repeatPassword: 'Repeat password',
+      verifyEmail: 'Verify email',
       referral: 'Referral code',
       showPassword: 'Show password',
       hidePassword: 'Hide password',

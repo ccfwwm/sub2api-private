@@ -27,7 +27,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useTheme } from '@/composables/useTheme'
 import TurnstileWidget from '@/components/TurnstileWidget.vue'
 import TencentCaptchaGate from '@/components/TencentCaptchaGate.vue'
@@ -97,5 +97,7 @@ async function verifyAction(): Promise<ActionCaptchaResult | null> {
   return null
 }
 
-defineExpose({ reset, verifyAction })
+// The widget already presents its own accessible load error and retry button.
+const hasInlineRetry = computed(() => turnstileRef.value?.failed === true)
+defineExpose({ reset, verifyAction, hasInlineRetry })
 </script>

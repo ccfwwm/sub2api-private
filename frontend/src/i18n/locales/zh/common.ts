@@ -319,6 +319,9 @@ export default {
       loginFailed: '验证失败，请重试',
     },
     portal: {
+      tabs: '登录或注册',
+      newPassword: '设置登录密码',
+      repeatPassword: '再次输入密码',
       verifyEmail: '继续验证邮箱',
       referral: '推荐码',
       showPassword: '显示密码',

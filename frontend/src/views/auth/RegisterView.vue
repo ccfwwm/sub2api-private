@@ -1,416 +1,402 @@
 <template>
-  <AuthLayout portal>
-    <div class="auth-content">
-      <div class="auth-heading">
-        <h1>{{ t('auth.createAccount') }}</h1>
-        <p>
-          {{ t('auth.alreadyHaveAccount') }}
-          <router-link :to="registrationLink('/login', route.query.redirect)">
-            {{ t('auth.signIn') }}
-          </router-link>
+  <div class="auth-content">
+    <div v-if="settingsFailed" role="alert" class="auth-notice">
+      <p>{{ t('recovery.settings') }}</p>
+      <button type="button" class="btn btn-secondary" @click="loadAuthSettings(true)">{{ t('recovery.retry') }}</button>
+    </div>
+
+    <p v-else-if="!settingsLoaded" role="status" class="auth-pending">{{ t('common.loading') }}</p>
+
+    <!-- Registration Disabled Message -->
+    <div
+      v-if="!registrationEnabled && settingsLoaded"
+      class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800/50 dark:bg-amber-900/20"
+    >
+      <div class="flex items-start gap-3">
+        <div class="flex-shrink-0">
+          <Icon name="exclamationCircle" size="md" class="text-amber-500" />
+        </div>
+        <p class="text-sm text-amber-700 dark:text-amber-400">
+          {{ t('auth.registrationDisabled') }}
         </p>
-      </div>
-      <div v-if="settingsFailed" role="alert" class="space-y-2 text-sm text-red-600 dark:text-red-300">
-        <p>{{ t('recovery.settings') }}</p>
-        <button type="button" class="btn btn-secondary" @click="loadAuthSettings(true)">{{ t('recovery.retry') }}</button>
-      </div>
-
-      <p v-else-if="!settingsLoaded" role="status" class="text-sm text-gray-500">{{ t('common.loading') }}</p>
-
-      <!-- Registration Disabled Message -->
-      <div
-        v-if="!registrationEnabled && settingsLoaded"
-        class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800/50 dark:bg-amber-900/20"
-      >
-        <div class="flex items-start gap-3">
-          <div class="flex-shrink-0">
-            <Icon name="exclamationCircle" size="md" class="text-amber-500" />
-          </div>
-          <p class="text-sm text-amber-700 dark:text-amber-400">
-            {{ t('auth.registrationDisabled') }}
-          </p>
-        </div>
-      </div>
-
-      <!-- Registration Form -->
-      <form v-else @submit.prevent="handleRegister" class="auth-form" :aria-busy="isLoading" @input="errorMessage = ''">
-        <!-- Email Input -->
-        <div>
-          <label for="email" class="input-label">
-            {{ t('auth.emailLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="mail" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <input
-              id="email"
-              v-model="formData.email"
-              type="email"
-              required
-              autocomplete="email"
-              :aria-invalid="Boolean(errors.email)"
-              :aria-describedby="errors.email ? 'email-error' : undefined"
-              @input="errors.email = ''"
-              :disabled="registrationActionDisabled"
-              class="input pl-11"
-              :class="{ 'input-error': errors.email }"
-              :placeholder="t('auth.emailPlaceholder')"
-            />
-          </div>
-          <p v-if="errors.email" id="email-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
-            {{ errors.email }}
-          </p>
-        </div>
-
-        <!-- Password Input -->
-        <div>
-          <label for="password" class="input-label">
-            {{ t('auth.passwordLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="lock" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <input
-              id="password"
-              v-model="formData.password"
-              :type="showPassword ? 'text' : 'password'"
-              required
-              autocomplete="new-password"
-              :aria-invalid="Boolean(errors.password)"
-              :aria-describedby="errors.password ? 'password-error register-password-hint' : 'register-password-hint'"
-              @input="errors.password = ''"
-              :disabled="registrationActionDisabled"
-              class="input pl-11 pr-11"
-              :class="{ 'input-error': errors.password }"
-              :placeholder="t('auth.createPasswordPlaceholder')"
-            />
-            <button
-              type="button"
-              :aria-label="t(showPassword ? 'auth.portal.hidePassword' : 'auth.portal.showPassword')"
-              aria-controls="password"
-              :disabled="registrationActionDisabled"
-              @click="showPassword = !showPassword"
-              class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-dark-300"
-            >
-              <Icon v-if="showPassword" name="eyeOff" size="md" />
-              <Icon v-else name="eye" size="md" />
-            </button>
-          </div>
-          <p v-if="errors.password" id="password-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
-            {{ errors.password }}
-          </p>
-          <p id="register-password-hint" class="input-hint">
-            {{ t('auth.passwordHint') }}
-          </p>
-        </div>
-
-        <!-- Confirm Password Input -->
-        <div>
-          <label for="confirmPassword" class="input-label">
-            {{ t('auth.confirmPassword') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="lock" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <input
-              id="confirmPassword"
-              v-model="confirmPassword"
-              :type="showConfirmPassword ? 'text' : 'password'"
-              required
-              autocomplete="new-password"
-              :aria-invalid="Boolean(errors.confirmPassword)"
-              :aria-describedby="errors.confirmPassword ? 'confirmPassword-error' : undefined"
-              @input="errors.confirmPassword = ''"
-              :disabled="registrationActionDisabled"
-              class="input pl-11 pr-11"
-              :class="{ 'input-error': errors.confirmPassword }"
-              :placeholder="t('auth.confirmPasswordPlaceholder')"
-            />
-            <button
-              type="button"
-              :aria-label="t(showConfirmPassword ? 'auth.portal.hidePassword' : 'auth.portal.showPassword')"
-              aria-controls="confirmPassword"
-              :disabled="registrationActionDisabled"
-              @click="showConfirmPassword = !showConfirmPassword"
-              class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-dark-300"
-            >
-              <Icon v-if="showConfirmPassword" name="eyeOff" size="md" />
-              <Icon v-else name="eye" size="md" />
-            </button>
-          </div>
-          <p v-if="errors.confirmPassword" id="confirmPassword-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
-            {{ errors.confirmPassword }}
-          </p>
-        </div>
-
-        <!-- Invitation Code Input (Required when enabled) -->
-        <div v-if="invitationCodeEnabled">
-          <label for="invitation_code" class="input-label">
-            {{ t('auth.invitationCodeLabel') }}
-          </label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="key" size="md" :class="invitationValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'" />
-            </div>
-            <input
-              id="invitation_code"
-              aria-required="true"
-              :aria-invalid="Boolean(errors.invitation_code || invitationValidation.invalid)"
-              :aria-describedby="errors.invitation_code || invitationValidation.invalid ? 'invitation-error' : undefined"
-              v-model="formData.invitation_code"
-              type="text"
-              :disabled="registrationActionDisabled"
-              class="input pl-11 pr-10"
-              :class="{
-                'border-green-500 focus:border-green-500 focus:ring-green-500': invitationValidation.valid,
-                'border-red-500 focus:border-red-500 focus:ring-red-500': invitationValidation.invalid || errors.invitation_code
-              }"
-              :placeholder="t('auth.invitationCodePlaceholder')"
-              @input="handleInvitationCodeInput"
-            />
-            <!-- Validation indicator -->
-            <div v-if="invitationValidating" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <svg class="h-4 w-4 animate-spin text-gray-400" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-            </div>
-            <div v-else-if="invitationValidation.valid" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <Icon name="checkCircle" size="md" class="text-green-500" />
-            </div>
-            <div v-else-if="invitationValidation.invalid || errors.invitation_code" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <Icon name="exclamationCircle" size="md" class="text-red-500" />
-            </div>
-          </div>
-          <p v-if="errors.invitation_code || invitationValidation.invalid" id="invitation-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
-            {{ errors.invitation_code || invitationValidation.message }}
-          </p>
-          <!-- Invitation code validation result -->
-          <transition name="fade">
-            <div v-if="invitationValidation.valid" class="mt-2 flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 dark:bg-green-900/20">
-              <Icon name="checkCircle" size="sm" class="text-green-600 dark:text-green-400" />
-              <span class="text-sm text-green-700 dark:text-green-400">
-                {{ t('auth.invitationCodeValid') }}
-              </span>
-            </div>
-          </transition>
-        </div>
-
-        <!-- Affiliate Invitation Code Input (Optional) -->
-        <details
-          v-else-if="affiliateEnabled"
-          data-testid="affiliate-invitation-field"
-          class="auth-option"
-          :open="affiliateExpanded"
-          @toggle="affiliateExpanded = ($event.target as HTMLDetailsElement).open"
-        >
-          <summary>{{ t('auth.portal.referral') }} ({{ t('common.optional') }})</summary>
-          <label for="affiliate_code" class="sr-only">{{ t('auth.portal.referral') }}</label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="key" size="md" class="text-gray-400 dark:text-dark-500" />
-            </div>
-            <input
-              id="affiliate_code"
-              v-model="formData.aff_code"
-              type="text"
-              :disabled="registrationActionDisabled"
-              class="input pl-11"
-              :placeholder="t('auth.portal.referral')"
-            />
-          </div>
-        </details>
-
-        <!-- Promo Code Input (Optional) -->
-        <details
-          v-if="promoCodeEnabled"
-          class="auth-option"
-          :open="promoExpanded"
-          @toggle="promoExpanded = ($event.target as HTMLDetailsElement).open"
-        >
-          <summary>{{ t('auth.promoCodeLabel') }} ({{ t('common.optional') }})</summary>
-          <label for="promo_code" class="sr-only">{{ t('auth.promoCodeLabel') }}</label>
-          <div class="relative">
-            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-              <Icon name="gift" size="md" :class="promoValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'" />
-            </div>
-            <input
-              id="promo_code"
-              :aria-invalid="promoValidation.invalid"
-              :aria-describedby="promoValidation.invalid ? 'promo-error' : undefined"
-              v-model="formData.promo_code"
-              type="text"
-              :disabled="registrationActionDisabled"
-              class="input pl-11 pr-10"
-              :class="{
-                'border-green-500 focus:border-green-500 focus:ring-green-500': promoValidation.valid,
-                'border-red-500 focus:border-red-500 focus:ring-red-500': promoValidation.invalid
-              }"
-              :placeholder="t('auth.promoCodePlaceholder')"
-              @input="handlePromoCodeInput"
-            />
-            <!-- Validation indicator -->
-            <div v-if="promoValidating" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <svg class="h-4 w-4 animate-spin text-gray-400" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-            </div>
-            <div v-else-if="promoValidation.valid" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <Icon name="checkCircle" size="md" class="text-green-500" />
-            </div>
-            <div v-else-if="promoValidation.invalid" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
-              <Icon name="exclamationCircle" size="md" class="text-red-500" />
-            </div>
-          </div>
-          <p v-if="promoValidation.invalid" id="promo-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
-            {{ promoValidation.message }}
-          </p>
-          <!-- Promo code validation result -->
-          <transition name="fade">
-            <div v-if="promoValidation.valid" class="mt-2 flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 dark:bg-green-900/20">
-              <Icon name="gift" size="sm" class="text-green-600 dark:text-green-400" />
-              <span class="text-sm text-green-700 dark:text-green-400">
-                {{ t('auth.promoCodeValid', { amount: promoValidation.bonusAmount?.toFixed(2) }) }}
-              </span>
-            </div>
-          </transition>
-        </details>
-
-        <!-- Turnstile Widget -->
-        <div v-if="captchaEnabled" data-testid="registration-turnstile">
-          <TurnstileWidget
-            ref="turnstileRef"
-            :turnstile-enabled="turnstileEnabled"
-            :turnstile-site-key="turnstileSiteKey"
-            :tencent-enabled="tencentCaptchaEnabled"
-            :tencent-app-id="tencentCaptchaAppId"
-            :tencent-region="tencentCaptchaRegion"
-            :aliyun-enabled="aliyunCaptchaEnabled"
-            :aliyun-scene-id="aliyunCaptchaSceneId"
-            :aliyun-prefix="aliyunCaptchaPrefix"
-            :aliyun-region="aliyunCaptchaRegion"
-            @verify="onTurnstileVerify"
-            @expire="onTurnstileExpire"
-            @error="onTurnstileError"
-          />
-        </div>
-
-        <LoginAgreementPrompt
-          v-if="loginAgreementEnabled"
-          :accepted="agreementAccepted"
-          :documents="loginAgreementDocuments"
-          :mode="loginAgreementMode"
-          :updated-at="loginAgreementUpdatedAt"
-          :visible="showAgreementModal"
-          @accept="acceptLoginAgreement"
-          @reject="rejectLoginAgreement"
-          @open="showAgreementModal = true"
-        />
-
-        <p v-if="errors.turnstile" role="alert" class="text-sm text-red-600 dark:text-red-300">{{ errors.turnstile }}</p>
-        <p v-else-if="errorMessage" role="alert" class="text-sm text-red-600 dark:text-red-300">{{ errorMessage }}</p>
-        <p v-if="promoValidating || invitationValidating" class="text-sm text-gray-500 dark:text-dark-300" role="status">
-          {{ t(promoValidating ? 'auth.promoCodeValidating' : 'auth.invitationCodeValidating') }}
-        </p>
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          :disabled="registrationActionDisabled || promoValidating || invitationValidating || (turnstileEnabled && !turnstileToken)"
-          class="btn btn-primary w-full"
-        >
-          <svg
-            v-if="isLoading"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            ></circle>
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            ></path>
-          </svg>
-          <Icon v-else name="userPlus" size="md" class="mr-2" />
-          {{
-            isLoading
-              ? t('auth.processing')
-              : emailVerifyEnabled
-                ? t('auth.portal.verifyEmail')
-                : t('auth.createAccount')
-          }}
-        </button>
-      </form>
-
-      <div v-if="registrationEnabled && showOAuthLogin" class="space-y-3 pt-1">
-        <div class="flex items-center gap-3">
-          <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-          <span class="auth-divider">
-            {{ t('auth.oauthOrContinue') }}
-          </span>
-          <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
-        </div>
-
-        <div v-if="showOAuthLogin && (githubOAuthEnabled || googleOAuthEnabled || linuxdoOAuthEnabled)" class="auth-providers">
-          <EmailOAuthButtons
-            compact
-            :disabled="registrationActionDisabled"
-            :aff-code="formData.aff_code"
-            :promo-code="formData.promo_code"
-            :github-enabled="githubOAuthEnabled"
-            :google-enabled="googleOAuthEnabled"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-
-          <LinuxDoOAuthSection
-            compact
-            v-if="linuxdoOAuthEnabled"
-            :disabled="registrationActionDisabled"
-            :aff-code="formData.aff_code"
-            :promo-code="formData.promo_code"
-            :show-divider="false"
-            @start="handleOAuthStart"
-          />
-        </div>
-        <WechatOAuthSection
-          v-if="wechatOAuthEnabled"
-          :disabled="registrationActionDisabled"
-          :aff-code="formData.aff_code"
-          :show-divider="false"
-          @start="handleOAuthStart"
-        />
-        <OidcOAuthSection
-          v-if="oidcOAuthEnabled"
-          :disabled="registrationActionDisabled"
-          :provider-name="oidcOAuthProviderName"
-          :aff-code="formData.aff_code"
-          :show-divider="false"
-          @start="handleOAuthStart"
-        />
       </div>
     </div>
-  </AuthLayout>
+
+    <!-- Registration Form -->
+    <form v-else @submit.prevent="handleRegister" class="auth-form" :aria-busy="isLoading" @input="errorMessage = ''">
+      <!-- Email Input -->
+      <div>
+        <label for="email" class="input-label">
+          {{ t('auth.emailLabel') }}
+        </label>
+        <div class="relative">
+          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+            <Icon name="mail" size="md" class="text-gray-400 dark:text-dark-500" />
+          </div>
+          <input
+            id="email"
+            v-model="formData.email"
+            type="email"
+            required
+            autocomplete="email"
+            :aria-invalid="Boolean(errors.email)"
+            :aria-describedby="errors.email ? 'email-error' : undefined"
+            @input="errors.email = ''"
+            :disabled="registrationActionDisabled"
+            class="input pl-11"
+            :class="{ 'input-error': errors.email }"
+            :placeholder="t('auth.emailPlaceholder')"
+          />
+        </div>
+        <p v-if="errors.email" id="email-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+          {{ errors.email }}
+        </p>
+      </div>
+
+      <!-- Password Input -->
+      <div>
+        <div class="password-label">
+          <label for="password" class="input-label">{{ t('auth.passwordLabel') }}</label>
+          <span id="register-password-hint" class="input-hint">{{ t('auth.passwordHint') }}</span>
+        </div>
+        <div class="relative">
+          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+            <Icon name="lock" size="md" class="text-gray-400 dark:text-dark-500" />
+          </div>
+          <input
+            id="password"
+            v-model="formData.password"
+            :type="showPassword ? 'text' : 'password'"
+            required
+            autocomplete="new-password"
+            :aria-invalid="Boolean(errors.password)"
+            :aria-describedby="errors.password ? 'password-error register-password-hint' : 'register-password-hint'"
+            @input="errors.password = ''"
+            :disabled="registrationActionDisabled"
+            class="input pl-11 pr-11"
+            :class="{ 'input-error': errors.password }"
+            :placeholder="t('auth.portal.newPassword')"
+          />
+          <button
+            type="button"
+            :aria-label="t(showPassword ? 'auth.portal.hidePassword' : 'auth.portal.showPassword')"
+            aria-controls="password"
+            :disabled="registrationActionDisabled"
+            @click="showPassword = !showPassword"
+            class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-dark-300"
+          >
+            <Icon v-if="showPassword" name="eyeOff" size="md" />
+            <Icon v-else name="eye" size="md" />
+          </button>
+        </div>
+        <p v-if="errors.password" id="password-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+          {{ errors.password }}
+        </p>
+      </div>
+
+      <!-- Confirm Password Input -->
+      <div>
+        <label for="confirmPassword" class="input-label">
+          {{ t('auth.confirmPassword') }}
+        </label>
+        <div class="relative">
+          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+            <Icon name="lock" size="md" class="text-gray-400 dark:text-dark-500" />
+          </div>
+          <input
+            id="confirmPassword"
+            v-model="confirmPassword"
+            :type="showConfirmPassword ? 'text' : 'password'"
+            required
+            autocomplete="new-password"
+            :aria-invalid="Boolean(errors.confirmPassword)"
+            :aria-describedby="errors.confirmPassword ? 'confirmPassword-error' : undefined"
+            @input="errors.confirmPassword = ''"
+            :disabled="registrationActionDisabled"
+            class="input pl-11 pr-11"
+            :class="{ 'input-error': errors.confirmPassword }"
+            :placeholder="t('auth.portal.repeatPassword')"
+          />
+          <button
+            type="button"
+            :aria-label="t(showConfirmPassword ? 'auth.portal.hidePassword' : 'auth.portal.showPassword')"
+            aria-controls="confirmPassword"
+            :disabled="registrationActionDisabled"
+            @click="showConfirmPassword = !showConfirmPassword"
+            class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-dark-300"
+          >
+            <Icon v-if="showConfirmPassword" name="eyeOff" size="md" />
+            <Icon v-else name="eye" size="md" />
+          </button>
+        </div>
+        <p v-if="errors.confirmPassword" id="confirmPassword-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+          {{ errors.confirmPassword }}
+        </p>
+      </div>
+
+      <!-- Invitation Code Input (Required when enabled) -->
+      <div v-if="invitationCodeEnabled">
+        <label for="invitation_code" class="input-label">
+          {{ t('auth.invitationCodeLabel') }}
+        </label>
+        <div class="relative">
+          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+            <Icon name="key" size="md" :class="invitationValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'" />
+          </div>
+          <input
+            id="invitation_code"
+            aria-required="true"
+            :aria-invalid="Boolean(errors.invitation_code || invitationValidation.invalid)"
+            :aria-describedby="errors.invitation_code || invitationValidation.invalid ? 'invitation-error' : undefined"
+            v-model="formData.invitation_code"
+            type="text"
+            :disabled="registrationActionDisabled"
+            class="input pl-11 pr-10"
+            :class="{
+              'border-green-500 focus:border-green-500 focus:ring-green-500': invitationValidation.valid,
+              'border-red-500 focus:border-red-500 focus:ring-red-500': invitationValidation.invalid || errors.invitation_code
+            }"
+            :placeholder="t('auth.invitationCodePlaceholder')"
+            @input="handleInvitationCodeInput"
+          />
+          <!-- Validation indicator -->
+          <div v-if="invitationValidating" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
+            <svg class="h-4 w-4 animate-spin text-gray-400" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+          </div>
+          <div v-else-if="invitationValidation.valid" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
+            <Icon name="checkCircle" size="md" class="text-green-500" />
+          </div>
+          <div v-else-if="invitationValidation.invalid || errors.invitation_code" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
+            <Icon name="exclamationCircle" size="md" class="text-red-500" />
+          </div>
+        </div>
+        <p v-if="errors.invitation_code || invitationValidation.invalid" id="invitation-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+          {{ errors.invitation_code || invitationValidation.message }}
+        </p>
+        <!-- Invitation code validation result -->
+        <transition name="fade">
+          <div v-if="invitationValidation.valid" class="mt-2 flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 dark:bg-green-900/20">
+            <Icon name="checkCircle" size="sm" class="text-green-600 dark:text-green-400" />
+            <span class="text-sm text-green-700 dark:text-green-400">
+              {{ t('auth.invitationCodeValid') }}
+            </span>
+          </div>
+        </transition>
+      </div>
+
+      <!-- Affiliate Invitation Code Input (Optional) -->
+      <details
+        v-else-if="affiliateEnabled"
+        data-testid="affiliate-invitation-field"
+        class="auth-option"
+        :open="affiliateExpanded"
+        @toggle="affiliateExpanded = ($event.target as HTMLDetailsElement).open"
+      >
+        <summary>{{ t('auth.portal.referral') }} ({{ t('common.optional') }})</summary>
+        <label for="affiliate_code" class="sr-only">{{ t('auth.portal.referral') }}</label>
+        <div class="relative">
+          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+            <Icon name="key" size="md" class="text-gray-400 dark:text-dark-500" />
+          </div>
+          <input
+            id="affiliate_code"
+            v-model="formData.aff_code"
+            type="text"
+            :disabled="registrationActionDisabled"
+            class="input pl-11"
+            :placeholder="t('auth.portal.referral')"
+          />
+        </div>
+      </details>
+
+      <!-- Promo Code Input (Optional) -->
+      <details
+        v-if="promoCodeEnabled"
+        class="auth-option"
+        :open="promoExpanded"
+        @toggle="promoExpanded = ($event.target as HTMLDetailsElement).open"
+      >
+        <summary>{{ t('auth.promoCodeLabel') }} ({{ t('common.optional') }})</summary>
+        <label for="promo_code" class="sr-only">{{ t('auth.promoCodeLabel') }}</label>
+        <div class="relative">
+          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+            <Icon name="gift" size="md" :class="promoValidation.valid ? 'text-green-500' : 'text-gray-400 dark:text-dark-500'" />
+          </div>
+          <input
+            id="promo_code"
+            :aria-invalid="promoValidation.invalid"
+            :aria-describedby="promoValidation.invalid ? 'promo-error' : undefined"
+            v-model="formData.promo_code"
+            type="text"
+            :disabled="registrationActionDisabled"
+            class="input pl-11 pr-10"
+            :class="{
+              'border-green-500 focus:border-green-500 focus:ring-green-500': promoValidation.valid,
+              'border-red-500 focus:border-red-500 focus:ring-red-500': promoValidation.invalid
+            }"
+            :placeholder="t('auth.promoCodePlaceholder')"
+            @input="handlePromoCodeInput"
+          />
+          <!-- Validation indicator -->
+          <div v-if="promoValidating" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
+            <svg class="h-4 w-4 animate-spin text-gray-400" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+          </div>
+          <div v-else-if="promoValidation.valid" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
+            <Icon name="checkCircle" size="md" class="text-green-500" />
+          </div>
+          <div v-else-if="promoValidation.invalid" class="absolute inset-y-0 right-0 flex items-center pr-3.5">
+            <Icon name="exclamationCircle" size="md" class="text-red-500" />
+          </div>
+        </div>
+        <p v-if="promoValidation.invalid" id="promo-error" class="mt-1 text-sm text-red-600 dark:text-red-300" role="alert">
+          {{ promoValidation.message }}
+        </p>
+        <!-- Promo code validation result -->
+        <transition name="fade">
+          <div v-if="promoValidation.valid" class="mt-2 flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 dark:bg-green-900/20">
+            <Icon name="gift" size="sm" class="text-green-600 dark:text-green-400" />
+            <span class="text-sm text-green-700 dark:text-green-400">
+              {{ t('auth.promoCodeValid', { amount: promoValidation.bonusAmount?.toFixed(2) }) }}
+            </span>
+          </div>
+        </transition>
+      </details>
+
+      <!-- Turnstile Widget -->
+      <div v-if="captchaEnabled" class="auth-challenge" data-testid="registration-turnstile">
+        <TurnstileWidget
+          ref="turnstileRef"
+          :turnstile-enabled="turnstileEnabled"
+          :turnstile-site-key="turnstileSiteKey"
+          :tencent-enabled="tencentCaptchaEnabled"
+          :tencent-app-id="tencentCaptchaAppId"
+          :tencent-region="tencentCaptchaRegion"
+          :aliyun-enabled="aliyunCaptchaEnabled"
+          :aliyun-scene-id="aliyunCaptchaSceneId"
+          :aliyun-prefix="aliyunCaptchaPrefix"
+          :aliyun-region="aliyunCaptchaRegion"
+          @verify="onTurnstileVerify"
+          @expire="onTurnstileExpire"
+          @error="onTurnstileError"
+        />
+      </div>
+
+      <LoginAgreementPrompt
+        v-if="loginAgreementEnabled"
+        :accepted="agreementAccepted"
+        :documents="loginAgreementDocuments"
+        :mode="loginAgreementMode"
+        :updated-at="loginAgreementUpdatedAt"
+        :visible="showAgreementModal"
+        @accept="acceptLoginAgreement"
+        @reject="rejectLoginAgreement"
+        @open="showAgreementModal = true"
+      />
+
+      <p v-if="errors.turnstile" role="alert" class="auth-notice">{{ errors.turnstile }}</p>
+      <p v-else-if="errorMessage" role="alert" class="auth-notice">{{ errorMessage }}</p>
+      <p v-if="promoValidating || invitationValidating" class="text-sm text-gray-500 dark:text-dark-300" role="status">
+        {{ t(promoValidating ? 'auth.promoCodeValidating' : 'auth.invitationCodeValidating') }}
+      </p>
+      <!-- Submit Button -->
+      <button
+        type="submit"
+        :disabled="registrationActionDisabled || promoValidating || invitationValidating || (turnstileEnabled && !turnstileToken)"
+        class="btn btn-primary w-full"
+      >
+        <svg
+          v-if="isLoading"
+          class="-ml-1 mr-2 h-4 w-4 animate-spin"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <circle
+            class="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            stroke-width="4"
+          ></circle>
+          <path
+            class="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+          ></path>
+        </svg>
+        <Icon v-else :name="emailVerifyEnabled ? 'mail' : 'userPlus'" size="md" class="mr-2" />
+        {{
+          isLoading
+            ? t('auth.processing')
+            : emailVerifyEnabled
+              ? t('auth.portal.verifyEmail')
+              : t('auth.createAccount')
+        }}
+      </button>
+    </form>
+
+    <div v-if="registrationEnabled && showOAuthLogin" class="space-y-3 pt-1">
+      <div class="flex items-center gap-3">
+        <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
+        <span class="auth-divider">
+          {{ t('auth.oauthOrContinue') }}
+        </span>
+        <div class="h-px flex-1 bg-gray-200 dark:bg-dark-700"></div>
+      </div>
+
+      <div v-if="showOAuthLogin && (githubOAuthEnabled || googleOAuthEnabled || linuxdoOAuthEnabled)" class="auth-providers">
+        <EmailOAuthButtons
+          compact
+          :disabled="registrationActionDisabled"
+          :aff-code="formData.aff_code"
+          :promo-code="formData.promo_code"
+          :github-enabled="githubOAuthEnabled"
+          :google-enabled="googleOAuthEnabled"
+          :show-divider="false"
+          @start="handleOAuthStart"
+        />
+
+        <LinuxDoOAuthSection
+          compact
+          v-if="linuxdoOAuthEnabled"
+          :disabled="registrationActionDisabled"
+          :aff-code="formData.aff_code"
+          :promo-code="formData.promo_code"
+          :show-divider="false"
+          @start="handleOAuthStart"
+        />
+      </div>
+      <WechatOAuthSection
+        v-if="wechatOAuthEnabled"
+        :disabled="registrationActionDisabled"
+        :aff-code="formData.aff_code"
+        :show-divider="false"
+        @start="handleOAuthStart"
+      />
+      <OidcOAuthSection
+        v-if="oidcOAuthEnabled"
+        :disabled="registrationActionDisabled"
+        :provider-name="oidcOAuthProviderName"
+        :aff-code="formData.aff_code"
+        :show-divider="false"
+        @start="handleOAuthStart"
+      />
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { readAuthSettings, usableRegistrationSettings } from './publicSettings'
 import { computed, ref, reactive, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { registrationLink, registrationRedirect } from '@/utils/authRedirect'
+import { registrationRedirect } from '@/utils/authRedirect'
 import { useI18n } from 'vue-i18n'
-import AuthLayout from '@/components/layout/AuthLayout.vue'
 import LinuxDoOAuthSection from '@/components/auth/LinuxDoOAuthSection.vue'
 import OidcOAuthSection from '@/components/auth/OidcOAuthSection.vue'
 import WechatOAuthSection from '@/components/auth/WechatOAuthSection.vue'
@@ -543,8 +529,9 @@ const invitationValidation = reactive({
 let invitationRevision = 0
 let invitationValidateTimeout: ReturnType<typeof setTimeout> | null = null
 
+const email = defineModel<string>('email', { default: '' })
 const formData = reactive({
-  email: '',
+  email,
   password: '',
   promo_code: '',
   invitation_code: '',
@@ -566,7 +553,6 @@ const validationToastMessage = computed(() =>
   (invitationValidation.invalid ? invitationValidation.message : '') ||
   errors.invitation_code ||
   (promoValidation.invalid ? promoValidation.message : '') ||
-  errors.turnstile ||
   ''
 )
 
@@ -582,6 +568,8 @@ const showOAuthLogin = computed(
 const agreementGateActive = computed(
   () => loginAgreementEnabled.value && !agreementAccepted.value
 )
+
+defineExpose({ busy: isLoading })
 
 const registrationActionDisabled = computed(
   () => isLoading.value || !settingsLoaded.value || agreementGateActive.value
@@ -883,7 +871,7 @@ function onTurnstileExpire(): void {
 function onTurnstileError(): void {
   turnstileToken.value = ''
   tencentCaptchaRandstr.value = ''
-  errors.turnstile = t('auth.turnstileFailed')
+  errors.turnstile = turnstileRef.value?.hasInlineRetry ? '' : t('auth.turnstileFailed')
 }
 
 function resetCaptchaProof(): void {

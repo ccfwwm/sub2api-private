@@ -48,23 +48,22 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/login',
-    name: 'Login',
-    component: () => import('@/views/auth/LoginView.vue'),
-    meta: {
-      requiresAuth: false,
-      title: 'Login',
-      titleKey: 'home.login'
-    }
-  },
-  {
-    path: '/register',
-    name: 'Register',
-    component: () => import('@/views/auth/RegisterView.vue'),
-    meta: {
-      requiresAuth: false,
-      title: 'Register',
-      titleKey: 'auth.createAccount'
-    }
+    component: () => import('@/views/auth/AuthPortal.vue'),
+    meta: { requiresAuth: false },
+    children: [
+      {
+        path: '',
+        name: 'Login',
+        component: () => import('@/views/auth/LoginView.vue'),
+        meta: { title: 'Login', titleKey: 'home.login' }
+      },
+      {
+        path: '/register',
+        name: 'Register',
+        component: () => import('@/views/auth/RegisterView.vue'),
+        meta: { title: 'Register', titleKey: 'auth.createAccount' }
+      }
+    ]
   },
   {
     path: '/email-verify',
@@ -804,7 +803,10 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior(to, _from, savedPosition) {
+  scrollBehavior(to, from, savedPosition) {
+    // Switching tabs keeps the auth card in place, including on small screens.
+    if ((to.name === 'Login' && from.name === 'Register') ||
+        (to.name === 'Register' && from.name === 'Login')) return false
     // Scroll to saved position when using browser back/forward
     if (savedPosition) {
       return savedPosition
